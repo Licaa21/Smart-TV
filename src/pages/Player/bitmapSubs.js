@@ -146,7 +146,13 @@ export const tick = (seconds) => {
       return
     }
     pgs.renderAtTimestamp(clock)
-    if (look && look.settings.pgsSubtitleBackground > 0) drawBox()
+    // libpgs draws on the next frame, so the area to put the box behind is read once that has happened.
+    if (look && look.settings.pgsSubtitleBackground > 0 && !boxFrame) {
+      boxFrame = requestAnimationFrame(() => {
+        boxFrame = 0
+        if (look && look.settings.pgsSubtitleBackground > 0) drawBox()
+      })
+    }
   }
 }
 
@@ -170,14 +176,20 @@ export const setFontScale = (scale) => {
 // controls or the track change; the box follows the picture on each tick.
 let look = null
 let box = null
+let boxFrame = 0
 export const isPgs = () => !!pgs
 export const setLook = (settings, controlsTop) => {
   look = { settings, controlsTop }
   if (!ass && !pgs) return
   const canvas = subtitleCanvas()
   const picture = !!pgs
-  const lift = canvasLift(settings, picture, controlsTop, window.innerHeight || 1080)
-  const transform = canvasTransform(settings, lift, picture, window.innerHeight || 1080)
+  // The canvas covers the picture's box in a web player, which is shorter than the screen on a letterboxed film, and the
+  // controls' top is measured on the 1080 high layout.
+  const rect = subtitleRect()
+  const screen = window.innerHeight || 1080
+  const height = rect ? rect.h : screen
+  const lift = canvasLift(settings, picture, Number.isFinite(controlsTop) ? (controlsTop * screen) / 1080 : controlsTop, height, rect ? rect.y : 0)
+  const transform = canvasTransform(settings, lift, picture, height)
   const st = canvas.style
   const dim = picture ? pgsPictureStyle(settings) : { opacity: '', filter: '' }
   // About the bottom centre of the canvas, which is what the scale is measured from

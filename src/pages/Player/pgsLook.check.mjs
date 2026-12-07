@@ -20,3 +20,5 @@ assert.equal(box.left, 19)
 assert.equal(box.width, 62)
 assert.match(box.background, /rgba\(0, 0, 0, 0\.5\)/)
 console.log('pgsLook ok')
+
+assert.equal(canvasLift({pgsSubtitlePosition: 'bottom'}, false, 900, 810, 135), Math.max(0, Math.round(135 + 810 * 0.94 - 900)), 'a letterboxed canvas is measured from its own top and height')

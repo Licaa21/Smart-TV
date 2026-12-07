@@ -7,6 +7,7 @@ import $L from '../services/i18n.js'
 const STREAM_LIMIT = 32
 // Jellyfin writes a level as the number times 30, so 5.1 is 153 and 5.2 is 156.
 const HEVC_LEVEL_51 = 153
+const HEVC_LEVEL_52 = 156
 const lower = (value) => String(value || '').toLowerCase()
 
 // Each note is { id, settingKey, title, text, tone }, the key being the setting it is about. A tip is something a
@@ -79,7 +80,7 @@ export const buildForkNotes = ({ method, source, reasonKeys = [], settings = {},
   }
 
   // The Tizen profile stops 4K HEVC at level 5.1.
-  if (lower(video && video.Codec) === 'hevc' && video.Level > HEVC_LEVEL_51 && video.Width > 1920) {
+  if (lower(video && video.Codec) === 'hevc' && video.Level > HEVC_LEVEL_51 && video.Level <= HEVC_LEVEL_52 && video.Width > 1920) {
     const level = (video.Level / 30).toFixed(1)
     if (settings.allowHevcLevel52 === true && method === 'direct') {
       notes.push({

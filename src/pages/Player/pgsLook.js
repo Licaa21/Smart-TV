@@ -15,9 +15,11 @@ export const canvasRestingPercent = (settings, isPgs) =>
 
 // How far the canvas has to go up so its resting bottom edge sits on the top of the controls. Zero without controls
 // or when it already rests above them.
-export const canvasLift = (settings, isPgs, controlsTop, screenHeight = 1080) => {
+// screenHeight is the canvas's height and top its distance from the top of the screen, which differ from the screen's
+// when the canvas covers a letterboxed picture.
+export const canvasLift = (settings, isPgs, controlsTop, screenHeight = 1080, top = 0) => {
   if (!Number.isFinite(controlsTop)) return 0
-  return Math.max(0, Math.round(screenHeight * (1 - canvasRestingPercent(settings, isPgs) / 100) - controlsTop))
+  return Math.max(0, Math.round(top + screenHeight * (1 - canvasRestingPercent(settings, isPgs) / 100) - controlsTop))
 }
 
 // The canvas's transform, about its bottom edge: up by the lift and the PGS position, and scaled by the PGS size.

@@ -450,6 +450,8 @@ export default function Player(props) {
     // playback.js holds one session, so music playing behind has to report its stop first.
     stopAudio()
     const mine = ++my.startGen
+    if (my.standby) my.standby.forget()
+    my.standbyPaused = false
     my.audioAsk = null
     my.pinVersion = !!picks.pinVersion
     s.error = ''

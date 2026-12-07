@@ -141,4 +141,15 @@ assert.deepEqual([0, 1, 2, 3, 9].map(retryDelay), [5000, 10000, 20000, 30000, 30
   await h.advance(60000)
   assert.equal(h.calls.length, 1)
 }
+// Another item starting drops the waiting retry and orphans a reload still running.
+{
+  const h = harness([async () => false, async () => true])
+  h.rec.run()
+  await flush()
+  h.rec.forget()
+  assert.equal(h.pending(), 0)
+  await h.advance(60000)
+  assert.equal(h.calls.length, 1)
+  assert.equal(h.calls[0].overtaken(), true)
+}
 console.log('standbyRecovery ok', RECHECK_MS)
