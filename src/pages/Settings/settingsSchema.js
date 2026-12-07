@@ -84,6 +84,7 @@ import {
 	getScreensaverDimmingOptions,
 	getScreensaverMovementOptions,
 	getScreensaverPositionOptions,
+	getSkipOverlayLayoutOptions,
 	getScreensaverSizeOptions,
 	getScreensaverTimeoutOptions,
 	getSeasonalDensityOptions,
@@ -124,7 +125,8 @@ import {
 } from './settingsOptions.js';
 import {overlaySwatchColor} from '../../theme/overlayColors.js';
 import {ACCENT_ALL_KEYS, ACCENT_SURFACES} from '../../theme/accentSurfaces.js';
-import {themeOwnColor} from '../../ui/theme.js';
+import {theme, themeOwnColor} from '../../ui/theme.js';
+import {skipDefaultFill, skipDefaultText} from '../../ui/components/player/skipLook.js';
 import * as settingsState from '../../state/settings.js';
 import {getKeyboardStyleOptions} from '../../ui/components/account/keyboardStyles.js';
 import {MAX_SUBTITLE_DOWNLOAD_LANGUAGES} from '../../ui/components/modals/remoteSubtitleUtils.js';
@@ -1253,6 +1255,7 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.TOGGLE, key: 'cinemaModeSkipEnabled', label: () => $L('Cinema Mode Skip Button'), desc: () => $L('Show a Skip button during Cinema Mode trailers, commercials, and other pre-rolls.'), icon: 'skip_next', when: (ctx) => ctx.settings.cinemaModeEnabled},
 					{kind: KIND.OPTION, key: 'introAction', label: () => $L('Intro Segments'), options: getMediaSegmentActionOptions, fallback: () => $L('Ask to Skip'), icon: 'content_cut', padded: true},
 					{kind: KIND.OPTION, key: 'outroAction', label: () => $L('Outro Segments'), options: getMediaSegmentActionOptions, fallback: () => $L('Ask to Skip'), icon: 'content_cut', padded: true},
+					{kind: KIND.NAV, id: 'skipSegments', label: () => $L('Skip Intro/Recap/Credits'), desc: () => $L('Layout, position, size and colors of the skip button'), icon: 'skip_next', action: (ctx) => ctx.actions.openScreen('playback', 'skipSegments', 'setting-skipSegments')},
 					{kind: KIND.OPTION, key: 'mediaSegmentAutoHide', label: () => $L('Auto Hide Skip Button'), desc: () => $L('Automatically dismiss the skip intro and outro button after a few seconds.'), options: getMediaSegmentAutoHideOptions, fallback: () => $L('Off'), icon: 'visibility_off_outlined', when: (ctx) => ctx.settings.introAction === 'ask' || ctx.settings.outroAction === 'ask'},
 					{kind: KIND.SECTION, id: 'automaticQueuing', label: () => $L('Automatic Queuing')},
 					{kind: KIND.TOGGLE, key: 'autoPlay', label: () => $L('Autoplay Next Episode'), desc: () => $L('Automatically play the next episode when available.'), icon: 'play_circle'},
@@ -1262,6 +1265,23 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.TOGGLE, key: 'replaceSkipOutroWithNextUp', label: () => $L('Replace Skip Outro with Next Up Display'), desc: () => $L('Show the Next Up overlay instead of the Skip Outro button.'), icon: 'skip_next', when: (ctx) => ctx.settings.outroAction !== 'none'},
 					{kind: KIND.TOGGLE, key: 'showNextAirDate', label: () => $L('Next air date at the end'), desc: () => $L("When the next episode isn't in your library yet, the end of episode card says when it airs"), icon: 'event_available_outlined', when: (ctx) => ctx.settings.nextUpBehavior !== 'disabled'},
 					{kind: KIND.OPTION, key: 'stillWatchingBehavior', label: () => $L('Still Watching Prompt'), options: getStillWatchingBehaviorOptions, fallback: () => $L('3 episodes'), desc: () => $L('Prompt to Continue Watching after X consecutive episodes.'), icon: 'visibility'}
+				]
+			},
+			{
+				id: 'skipSegments',
+				icon: 'skip_next',
+				menu: false,
+				label: () => $L('Skip Intro/Recap/Credits'),
+				description: () => $L('Layout, position, size and colors of the skip button'),
+				keywords: () => ['skip', 'intro', 'recap', 'credits', 'outro', 'button', 'prompt', 'overlay'],
+				rows: [
+					{kind: KIND.OPTION, key: 'skipOverlayLayout', label: () => $L('Layout'), options: getSkipOverlayLayoutOptions, fallback: () => $L('Capsule'), icon: 'view_carousel', padded: true},
+					{kind: KIND.OPTION, key: 'skipOverlayPosition', label: () => $L('Position'), options: getScreensaverPositionOptions, fallback: () => $L('Bottom-Right'), icon: 'grid_view_outlined', padded: true},
+					{kind: KIND.OPTION, key: 'skipOverlaySize', label: () => $L('Size'), options: getScreensaverSizeOptions, fallback: () => $L('Medium'), icon: 'photo_size_select_large', padded: true},
+					{kind: KIND.OPTION, key: 'skipOverlayBackground', label: () => $L('Background Color'), options: getAccentColorOptions, fallback: () => $L('Default'), icon: 'format_color_fill', padded: true, swatchOf: (value) => value || skipDefaultFill(settingsState.get('skipOverlayLayout')), swatchEdge: true},
+					{kind: KIND.SLIDER, key: 'skipOverlayOpacity', label: () => $L('Background Opacity'), min: 20, max: 100, step: 2, format: percent, icon: 'opacity'},
+					{kind: KIND.OPTION, key: 'skipOverlayAccent', label: () => $L('Accent Color'), options: getAccentColorOptions, fallback: () => $L('Default'), icon: 'palette', padded: true, swatchOf: (value) => value || theme('skip').accent, swatchEdge: true},
+					{kind: KIND.OPTION, key: 'skipOverlayText', label: () => $L('Text Color'), options: getAccentColorOptions, fallback: () => $L('Default'), icon: 'format_color_text', padded: true, swatchOf: (value) => value || skipDefaultText(settingsState.get('skipOverlayLayout')), swatchEdge: true}
 				]
 			},
 			{

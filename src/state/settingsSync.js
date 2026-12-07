@@ -365,6 +365,8 @@ export const SYNCABLE_KEYS = [
   'focusBorderColor',
   'accentNavigation', 'accentHome', 'accentSettings', 'accentSettingsFocus', 'accentAchievements',
   'accentDetails', 'accentPlayer', 'accentSkip', 'accentLiveTv', 'accentOther',
+  'skipOverlayLayout', 'skipOverlayPosition', 'skipOverlaySize', 'skipOverlayBackground', 'skipOverlayOpacity',
+  'skipOverlayAccent', 'skipOverlayText',
   'cardFocusZoom',
   'navbarOpacity',
   'navbarColor',

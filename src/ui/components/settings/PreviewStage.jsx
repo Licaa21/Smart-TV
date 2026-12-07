@@ -20,16 +20,19 @@ import { over } from './look.js'
 // This renderer has no rounded clip, so with [radius] the stage covers its own corners in
 // [behind], the page's color under the frame, as it shows over the black under the canvas. Its
 // holder draws the frame's shadow and ring after it.
+// The part of the app each preview shows, whose picked accent it wears.
+const SURFACE_OF_KIND = { home: 'home', rows: 'home', mediaBar: 'home', navbar: 'navigation', details: 'details', player: 'player' }
+
 export default function PreviewStage(props) {
   const [items, setItems] = createSignal(getPreviewItems())
   const s = createMemo(() => {
     const all = settings.all()
     return props.tried ? { ...all, ...props.tried } : all
   })
-  const t = createMemo(() => previewPalette(s()))
   const scale = () => (props.w || DESIGN_W) / DESIGN_W
   const p = () => props.pick || {}
   const kind = () => p().kind || ''
+  const t = createMemo(() => previewPalette(s(), SURFACE_OF_KIND[kind()] || 'other'))
   const rows = () => (p().homeRows ? props.homeRows || null : null)
   const saver = () => kind() === 'home' && !!p().screensaver && s().screensaverEnabled !== false
   const corners = () => [cornerMask(), { x: 0, y: 0, w: props.w, h: props.h, radius: props.radius }]

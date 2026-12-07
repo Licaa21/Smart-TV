@@ -783,6 +783,12 @@ export const getUiLanguageOptions = () => [
 	{ value: 'ko', label: '한국어' }
 ];
 
+export const getSkipOverlayLayoutOptions = () => [
+	{ value: 'capsule', label: $L('Capsule') },
+	{ value: 'rectangle', label: $L('Rectangle') },
+	{ value: 'sweep', label: $L('Sweep') }
+];
+
 export const getNextUpCountdownStyleOptions = () => [
 	{ value: 'progressBar', label: $L('Progress Bar') },
 	{ value: 'timer', label: $L('Timer') },

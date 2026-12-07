@@ -482,6 +482,14 @@ export const defaultSettings = {
 	accentSkip: '',
 	accentLiveTv: '',
 	accentOther: '',
+	// The skip prompt's own look. An empty color keeps the theme's.
+	skipOverlayLayout: 'capsule',
+	skipOverlayPosition: 'bottomRight',
+	skipOverlaySize: 'medium',
+	skipOverlayBackground: '',
+	skipOverlayOpacity: 88,
+	skipOverlayAccent: '',
+	skipOverlayText: '',
 	navbarOpacity: 50,
 	navbarColor: 'gray',
 	// When the webOS WebView rejects a server's certificate (net::ERR_INSECURE_RESPONSE), this lets

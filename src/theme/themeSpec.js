@@ -320,3 +320,26 @@ export const contrastRatio = (hex, other) => {
 	const second = relativeLuminance(other);
 	return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
 };
+
+const toHex6 = (channels) => `#${channels.map((value) => `0${Math.round(value).toString(16)}`.slice(-2)).join('')}`;
+const MIX_STEP = 0.08;
+const MIX_STEPS = 20;
+
+// A picked color that can be seen against the surfaces it sits on. It stays exactly as picked while it reads, and only when it
+// would vanish (black on near black, white on white) is it moved toward light or dark, just far enough to reach minContrast.
+// The direction follows the surfaces, lighter over dark ones. Returns '#rrggbb'.
+export const ensureVisible = (hex, backgrounds, minContrast = MIN_BUTTON_CONTRAST) => {
+	const surfaces = (backgrounds || []).filter(Boolean);
+	if (surfaces.length === 0) return hex;
+	const worst = (color) => Math.min(...surfaces.map((surface) => contrastRatio(color, surface)));
+	if (worst(hex) >= minContrast) return hex;
+	const overDark = surfaces.every((surface) => inkOn(surface) === '255, 255, 255');
+	const target = overDark ? [255, 255, 255] : [0, 0, 0];
+	const start = toRgbTriplet(hex).split(', ').map(Number);
+	let current = toHex6(start);
+	// Capped at 1, since MIX_STEP * MIX_STEPS is 1.6 and past 1 it would run beyond the target.
+	for (let step = 1; step <= MIX_STEPS && worst(current) < minContrast; step += 1) {
+		current = toHex6(start.map((value, i) => value + ((target[i] - value) * Math.min(1, MIX_STEP * step))));
+	}
+	return current;
+};

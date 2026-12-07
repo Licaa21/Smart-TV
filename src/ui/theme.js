@@ -85,7 +85,7 @@ const pageSurface = createRoot(() => createMemo(() => {
 
 // A theme with a surface's picked accent laid over its accent colors. The ink on the accent stays the theme's where it reads at
 // 3:1 and turns black or white where it would not. Settings Focus fills the focused row, which a theme takes from its button.
-const withAccents = (base, s, surface) => {
+export const withAccents = (base, s, surface) => {
   const pick = effectiveAccent(s, surface)
   const focus = surface === 'settings' || surface === 'achievements' ? pickedAccent(s, 'settingsFocus') : ''
   if (!pick && !focus) return base

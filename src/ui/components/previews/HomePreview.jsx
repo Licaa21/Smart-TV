@@ -99,7 +99,7 @@ export default function HomePreview(props) {
   const heights = {}
   const semi = uiFont('bold')
   const regular = uiFont()
-  const t = createMemo(() => previewPalette(props.s))
+  const t = createMemo(() => previewPalette(props.s, props.pick && props.pick.kind === 'navbar' ? 'navigation' : 'home'))
   const p = () => props.pick || {}
   const kind = () => p().kind || 'home'
   const list = () => props.items || []

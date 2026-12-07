@@ -102,6 +102,11 @@ export const SCENE_BY_KEY = {
 	navbarColor: 'home',
 	navbarOpacity: 'home',
 	focusBorderColor: 'home',
+	accentNavigation: 'home',
+	accentHome: 'home',
+	accentDetails: 'details',
+	accentPlayer: 'player',
+	accentSkip: 'player',
 	oledMode: 'home',
 	uiScale: 'home',
 	backdropBlurHome: 'home',
@@ -145,7 +150,8 @@ export const SCENE_BY_KEY = {
 	subtitleLanguage: 'player',
 	...sceneFor([
 		'introAction', 'outroAction', 'nextUpBehavior', 'nextUpCountdownStyle', 'nextUpTimeout', 'replaceSkipOutroWithNextUp', 'showNextAirDate',
-		'dateFormat'
+		'dateFormat',
+		'skipOverlayLayout', 'skipOverlayPosition', 'skipOverlaySize', 'skipOverlayBackground', 'skipOverlayOpacity', 'skipOverlayAccent', 'skipOverlayText'
 	], 'player'),
 	...sceneFor([...LOADING_KEYS, 'loadingAnimation', ...TRICKPLAY_KEYS], 'player'),
 	...sceneFor([...SUBTITLE_LOOK_KEYS, 'subtitleCustomization'], 'player'),

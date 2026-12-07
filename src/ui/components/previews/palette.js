@@ -4,7 +4,8 @@ import { resolveThemeById } from '../../../theme/themeRegistry.js'
 import { isValidHexColor } from '../../../theme/themeSpec.js'
 import { makdTint, resolveOverlayColor } from '../../../theme/overlayColors.js'
 import { applyOledMode } from '../../../utils/oledMode.js'
-import { activeThemeId, navPillLook, navSurfaceFill, navSurfacePanel } from '../../theme.js'
+import { activeThemeId, navPillLook, navSurfaceFill, navSurfacePanel, withAccents } from '../../theme.js'
+import { ACCENT_KEYS } from '../../../theme/accentSurfaces.js'
 import { lc, hex2 } from '../../themeColor.js'
 
 // The color's own alpha is dropped for [a].
@@ -16,13 +17,15 @@ let lastKey = null
 let lastSpec = null
 let last = null
 
-export const previewPalette = (s) => {
+// [surface] is the part of the app the preview shows, so a picked accent for it is worn (theme/accentSurfaces.js).
+export const previewPalette = (s, surface) => {
   const id = activeThemeId(s)
-  const key = [id, s.oledMode, s.focusBorderColor, s.mediaBarOverlayColor, s.mediaBarOverlayOpacity, s.navbarColor, s.navbarOpacity].join('|')
+  const key = [id, s.oledMode, s.focusBorderColor, s.mediaBarOverlayColor, s.mediaBarOverlayOpacity, s.navbarColor, s.navbarOpacity, surface || '', ...ACCENT_KEYS.map((k) => s[k])].join('|')
   // A server theme edited under the same id is a new spec.
   const spec = resolveThemeById(id)
   if (key === lastKey && spec === lastSpec && last) return last
-  const theme = applyOledMode(spec, s.oledMode)
+  const themed = applyOledMode(spec, s.oledMode)
+  const theme = surface ? withAccents(themed, s, surface) : themed
   const c = theme.colors
   const b = theme.borders
   const overlayHex = resolveOverlayColor(s.mediaBarOverlayColor) || '#6B7280'

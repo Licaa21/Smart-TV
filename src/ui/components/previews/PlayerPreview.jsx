@@ -265,7 +265,7 @@ export default function PlayerPreview(props) {
         </view>
         <view>
           <Show when={skip()} keyed>
-            {(sk) => <SkipPrompt prompt={sk.prompt} show />}
+            {(sk) => <SkipPrompt prompt={sk.prompt} s={props.s} show />}
           </Show>
         </view>
         <view>
