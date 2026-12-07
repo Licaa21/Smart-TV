@@ -63,6 +63,13 @@ const resolutionConditions = ({width, height}) => ([
 	{Condition: 'LessThanEqual', Property: 'Height', Value: String(height), IsRequired: false}
 ]);
 
+// Jellyfin writes a level as the number times 30, so 5.2 is 156.
+const HEVC_LEVEL_52 = '156';
+
+const isLowHevcLevel = (codecProfile) => codecProfile.Type === 'Video' && codecProfile.Codec === 'hevc'
+	&& (codecProfile.Conditions || []).some((condition) =>
+		condition.Property === 'VideoLevel' && condition.Condition === 'LessThanEqual' && parseInt(condition.Value, 10) < parseInt(HEVC_LEVEL_52, 10));
+
 // A cap is a landscape box, but a portrait source is the same box turned on its side.
 // Conditions can't swap width and height, so it goes out as two profiles and the source's
 // width picks one. A source no wider than the short side is portrait and gets the long side.
@@ -95,8 +102,26 @@ export const applyProfileTuning = (profile, settings = {}, capabilities, {isLive
 	const dropAss = settings.assDirectPlay === false;
 	const dropPgs = settings.enablePgsRendering === false;
 	const transcodeAudio = (settings.transcodeAudioCodecs || []).length > 0;
+	// The Tizen AV1 transcoding profile copies the video stream untouched into fMP4-segmented HLS,
+	// which some Tizen sets fail to play a few seconds in regardless of the AV1 encode. Dropping
+	// this single-codec profile (only Tizen's lists just 'av1') sends those transcodes through the
+	// ts/hevc profile instead.
+	const dropAv1Transcode = settings.forceCompatibleAv1Transcode === true;
+	// A Dolby Vision file with an enhancement layer has an HDR10 base layer, which a set that reports
+	// HDR10 but not Dolby Vision plays by itself. Left off, the server strips the layer and remuxes it.
+	const allowDoviEl = settings.dolbyVisionAsHdr10 === true && capabilities?.hdr10 === true;
+	// Older Tizen sets are kept to 32 streams in a file, which sends a remux with many subtitle tracks
+	// through the server. Dropping the limit lets the set try the file, and it is only there when the
+	// profile carries it.
+	const dropStreamLimit = settings.allowManyStreams === true
+		&& (profile.ContainerProfiles || []).some((container) => (container.Conditions || []).some((condition) => condition.Property === 'NumStreams'));
+	// The Tizen profile stops 4K HEVC at level 5.1 to be safe, which sends a 5.2 file to the server
+	// for re-encoding although it is still 2160p. Only a profile that is below 5.2 on a 4K set is raised.
+	const raiseHevcLevel = settings.allowHevcLevel52 === true && capabilities?.uhd === true
+		&& (profile.CodecProfiles || []).some(isLowHevcLevel);
 
-	if (!resolution && !channelCap && !dropAss && !dropPgs && !transcodeAudio) return profile;
+	if (!resolution && !channelCap && !dropAss && !dropPgs && !transcodeAudio
+		&& !dropAv1Transcode && !allowDoviEl && !dropStreamLimit && !raiseHevcLevel) return profile;
 
 	const tuned = {...profile};
 
@@ -159,6 +184,42 @@ export const applyProfileTuning = (profile, settings = {}, capabilities, {isLive
 		const dropped = [...(dropAss ? ASS_FORMATS : []), ...(dropPgs ? PGS_FORMATS : [])];
 		tuned.SubtitleProfiles = (tuned.SubtitleProfiles || [])
 			.filter((subtitleProfile) => dropped.indexOf(subtitleProfile.Format) < 0);
+	}
+
+	if (allowDoviEl) {
+		const added = capabilities.hdr10Plus ? ['DOVIWithEL', 'DOVIWithELHDR10Plus'] : ['DOVIWithEL'];
+		tuned.CodecProfiles = (tuned.CodecProfiles || []).map((codecProfile) => {
+			if (codecProfile.Type !== 'Video' || codecProfile.Codec !== 'hevc') return codecProfile;
+			return {
+				...codecProfile,
+				Conditions: (codecProfile.Conditions || []).map((condition) => {
+					if (condition.Property !== 'VideoRangeType' || condition.Condition !== 'EqualsAny') return condition;
+					const present = String(condition.Value).split('|');
+					return {...condition, Value: present.concat(added.filter((type) => present.indexOf(type) < 0)).join('|')};
+				})
+			};
+		});
+	}
+
+	if (raiseHevcLevel) {
+		tuned.CodecProfiles = (tuned.CodecProfiles || []).map((codecProfile) => {
+			if (!isLowHevcLevel(codecProfile)) return codecProfile;
+			return {
+				...codecProfile,
+				Conditions: codecProfile.Conditions.map((condition) =>
+					(condition.Property === 'VideoLevel' && condition.Condition === 'LessThanEqual' ? {...condition, Value: HEVC_LEVEL_52} : condition))
+			};
+		});
+	}
+
+	if (dropStreamLimit) {
+		tuned.ContainerProfiles = (tuned.ContainerProfiles || []).filter((container) =>
+			!(container.Conditions || []).some((condition) => condition.Property === 'NumStreams'));
+	}
+
+	if (dropAv1Transcode) {
+		tuned.TranscodingProfiles = (tuned.TranscodingProfiles || [])
+			.filter((transcodingProfile) => transcodingProfile.VideoCodec !== 'av1');
 	}
 
 	return tuned;

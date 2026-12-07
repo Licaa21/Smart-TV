@@ -4,6 +4,11 @@ import {DEFAULT_HOME_ROWS} from '../utils/homeLayout';
 export const defaultSettings = {
 	preferTranscode: false,
 	forceDirectPlay: false,
+	// The fork's four direct play toggles for Tizen, applied in applyProfileTuning.
+	forceCompatibleAv1Transcode: false,
+	dolbyVisionAsHdr10: false,
+	allowManyStreams: false,
+	allowHevcLevel52: false,
 	experimentalTruehd: false,
 	maxBitrate: 0,
 	audioLanguage: '',

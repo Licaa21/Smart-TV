@@ -322,6 +322,7 @@ export const SYNCABLE_KEYS = [
   'subtitleBold', 'subtitleBoldHdr', 'subtitleStrokeWidth', 'subtitleDropShadow', 'subtitleDropShadowIntensity',
   'subtitleDropShadowOffset', 'subtitleDropShadowBlur', 'subtitleFont',
   'assDirectPlay',
+  'forceCompatibleAv1Transcode', 'dolbyVisionAsHdr10', 'allowManyStreams', 'allowHevcLevel52',
   'resumeSubtractDuration', 'unpauseRewind', 'skipBackLength', 'skipForwardLength', 'showChapterMarkers',
   'controlsHideDelay', 'hdrControlsDimming',
   'maxVideoResolution', 'playerZoomMode', 'mediaSegmentAutoHide',
