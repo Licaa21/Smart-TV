@@ -27,6 +27,8 @@ import { buildCollectionIndex, collectionPlaylistItems, fetchCollectionPage, ind
 import { DEFAULT_SORT, SORT_CUSTOM, mergeSavedOrder, orderCollectionIndex } from './nouveau/nouveauCollectionSort.js'
 import { boxSetPeople } from './detailsMedia.js'
 import { trailerChoicesFor } from './trailerChoices.js'
+import { pickPreviewAudioIndex } from '../../services/mediaPreviewSource.js'
+import { audioSettingsForItem } from '../../services/playback.js'
 import { trailersOf } from '../../utils/seerrDetailItem.js'
 import * as seerrApi from '../../services/seerrApi.js'
 import { getApiForItem } from '../../services/connectionPool.js'
@@ -80,7 +82,8 @@ export const loadRecord = async (id, seed, server) => {
 }
 
 // Which version, audio and subtitle the page shows as picked before the viewer chooses: a remembered
-// track for the title or its series, else the server's default, and the subtitle playback starts on.
+// track for the title or its series, else the one the player would start on (the codec order, Prefer Stereo and anime audio
+// language rules), else the server's default, and the subtitle playback starts on.
 export const initialTracks = async (data) => {
   const ms = data.MediaSources && data.MediaSources[0]
   if (!ms) return { version: 0, audio: 0, subtitle: -1 }
@@ -92,7 +95,13 @@ export const initialTracks = async (data) => {
     ? itemPref
     : seriesPref ? matchSeriesTrackIndex(audios.map(fromServerStream), seriesPref) : null
   const remembered = matched !== null && matched >= 0 ? audios.findIndex((s) => s.Index === matched) : -1
-  const shown = remembered >= 0 ? remembered : audios.findIndex((s) => s.Index === ms.DefaultAudioStreamIndex)
+  let shown = remembered
+  if (shown < 0) {
+    const settings = await audioSettingsForItem(all(), data).catch(() => all())
+    const index = pickPreviewAudioIndex(ms, settings, data.OriginalLanguage)
+    shown = audios.findIndex((s) => s.Index === index)
+  }
+  if (shown < 0) shown = audios.findIndex((s) => s.Index === ms.DefaultAudioStreamIndex)
   const subtitle = await detailsSubtitlePosition(data, ms, all(), audios[shown])
   return { version: 0, audio: Math.max(0, shown), subtitle }
 }

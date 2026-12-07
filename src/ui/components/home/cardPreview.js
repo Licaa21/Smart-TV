@@ -9,6 +9,7 @@
 // the current one, so a stop can never be overtaken by the start it interrupted.
 // shortcut: it doesn't hold theme music, since Home doesn't play any yet.
 import { getDeviceId } from '../../../services/jellyfinApi.js'
+import { audioSettingsForItem } from '../../../services/playback.js'
 import { getDeviceCapabilities } from '../../../services/deviceProfile.js'
 import { volumeLevel } from '../../../utils/volumeLevel.js'
 import {
@@ -217,6 +218,9 @@ export const createCardPreview = ({ getSettings, api, platform, onPhase, onActiv
         const target = picked && picked.target
         if (!target || !server.serverUrl || !server.token) return stop('unavailable')
         const source = target.MediaSources[0]
+        // The same audio settings the player picks with, anime's own audio language included.
+        const audioSettings = await audioSettingsForItem(getSettings() || {}, target).catch(() => getSettings() || {})
+        if (!isActive(id)) return
         entry.playSessionId = newPlaySessionId()
         entry.startTime = entry.trailer ? 0 : previewStartSeconds(target)
         entry.url =
@@ -230,7 +234,7 @@ export const createCardPreview = ({ getSettings, api, platform, onPhase, onActiv
                 playSessionId: entry.playSessionId,
                 itemId: target.Id,
                 mediaSourceId: isStreamlessStaticSource(target, source.Id) ? undefined : source.Id,
-                audioStreamIndex: pickPreviewAudioIndex(source, getSettings() || {}, target.OriginalLanguage),
+                audioStreamIndex: pickPreviewAudioIndex(source, audioSettings, target.OriginalLanguage),
                 segmentContainer: previewSegmentContainer(platform, caps),
               })
         if (!isActive(id)) return
