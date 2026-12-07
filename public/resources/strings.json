@@ -899,6 +899,7 @@
     "Re-encode AV1 to HEVC when transcoding instead of copying it. Fixes playback failures on some Tizen sets, at the cost of a slower transcode": "Re-encode AV1 to HEVC when transcoding instead of copying it. Fixes playback failures on some Tizen sets, at the cost of a slower transcode",
     "Remember Audio Track per Series": "Remember Audio Track per Series",
     "Same as default": "Same as default",
+    "Search tracks": "Search tracks",
     "Shows in a SyncPlay group, or where you can pick for a Watch Party": "Shows in a SyncPlay group, or where you can pick for a Watch Party",
     "Only the host can control playback.": "Only the host can control playback.",
     "Only the host controls playback now": "Only the host controls playback now",

@@ -72,6 +72,8 @@ import { audioTrackDetail, numberedTrackName, sortSubtitleStreams, subtitleTrack
 import { getItemSecondarySubtitlePref, saveSecondarySubtitlePref, saveSubtitlePref, saveAudioPref } from '../../services/subtitlePrefs.js'
 import { resolveInitialSubtitle, rewindSeek, rewindSubtitle } from './initialSubtitle.js'
 import { asServerAudioStream, directPlayAudio, resolveSeriesAudio } from './initialAudio.js'
+import Keyboard from '../../ui/components/Keyboard.jsx'
+import { openNativeInput, usesNativeKeyboard } from '../../ui/components/account/nativeInput.js'
 import { createStandbyRecovery } from './standbyRecovery.js'
 import { PENDING_BACKGROUND_STOP_LOOKS, watchReporting } from './reportingWatch.js'
 import { osdButtons } from './osdButtons.js'
@@ -1879,6 +1881,7 @@ export default function Player(props) {
             label: numberedTrackName(i + 1, st.displayTitle, $L('Audio')),
             detail: audioTrackDetail({ language: st.language, displayTitle: st.displayTitle, codec: st.codec, channels: st.channels }),
             selected: st.index === my.audioIndex,
+            track: { language: st.language, text: trackSearchText(st) },
           }))
           .concat(cancelRows),
       })
@@ -1962,8 +1965,24 @@ export default function Player(props) {
     cancel(my.osdTimer)
     focusDefault()
   }
+  // What a track's search matches: its name and the line under it.
+  function trackSearchText(st) {
+    return `${st.displayTitle || ''} ${st.language || ''} ${st.codec || ''}`
+  }
+  // The search button of a long track list: the keyboard opens over the player, and each change narrows the list.
+  function openTrackSearch(value, set) {
+    my.trackSearchSet = set
+    if (usesNativeKeyboard()) {
+      const opened = openNativeInput({ value, rect: { x: 640, y: 150, w: 640, h: 66 }, onChange: (text) => set(text), onClose: () => focusDefault() })
+      if (!opened) focusDefault()
+      return
+    }
+    refs.kb.open({ value })
+    refs.kb.setFocus()
+  }
   function subtitleRow(st, i) {
     return {
+      track: { language: st.language, text: trackSearchText(st) },
       id: st.index,
       label: numberedTrackName(i + 1, st.displayTitle, $L('Subtitle')),
       detail: subtitleTrackDetail({
@@ -3369,7 +3388,7 @@ export default function Player(props) {
       </view>
       <view>
         <Show when={trackShown()}>
-          <TrackModal ref={(n) => (refs.track = n)} onTrackRow={onTrackRow} />
+          <TrackModal ref={(n) => (refs.track = n)} onTrackRow={onTrackRow} onTrackSearch={openTrackSearch} />
         </Show>
       </view>
       <view>
@@ -3431,6 +3450,13 @@ export default function Player(props) {
           )}
         </Show>
       </view>
+      <Keyboard
+        ref={(n) => (refs.kb = n)}
+        overlay
+        onKeyboardChange={(text) => my.trackSearchSet && my.trackSearchSet(text)}
+        onKeyboardClose={() => focusDefault()}
+        onKeyboardNative={() => openTrackSearch(refs.track && refs.track.query ? refs.track.query() : '', my.trackSearchSet)}
+      />
 
       <view>
         <For each={loaderList.keys()}>

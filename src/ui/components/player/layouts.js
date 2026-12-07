@@ -44,7 +44,7 @@ export const trackLayout = (title, rows, footers, details = []) => {
       y += 9
       return it
     }
-    const h = r.detail ? 94 : 72
+    const h = r.h || (r.detail ? 94 : 72)
     const it = { ...r, i, key: `row${r.id}`, y, h }
     y += h
     return it
