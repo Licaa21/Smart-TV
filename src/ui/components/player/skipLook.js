@@ -41,12 +41,13 @@ const colorOf = (value) => (isValidHexColor(value) ? value : '')
 
 // The picks as the prompt draws them. `fill` is '' to keep the theme's panel fill, else '#rrggbb' with `fillAlpha` in 0 to 1. `text`
 // and `accent` are '' to keep the theme's own, else '#rrggbb' nudged just far enough to be read on the fill.
-export const resolveSkipLook = (settings = {}) => {
+// [panel] is the theme's own panel fill as '#rrggbb', what the text and accent are read against while no background is picked.
+export const resolveSkipLook = (settings = {}, panel = '') => {
   const layout = SKIP_LAYOUTS.includes(settings.skipOverlayLayout) ? settings.skipOverlayLayout : SKIP_DEFAULTS.layout
   const opacity = Number.isFinite(settings.skipOverlayOpacity) ? settings.skipOverlayOpacity : SKIP_DEFAULTS.opacity
   const background = colorOf(settings.skipOverlayBackground)
   const fill = background || (layout === 'rectangle' ? LIGHT_FILL : '')
-  const under = background || skipDefaultFill(layout)
+  const under = background || (layout === 'rectangle' ? LIGHT_FILL : panel || DARK_FILL)
   const text = colorOf(settings.skipOverlayText)
   const accent = colorOf(settings.skipOverlayAccent)
   const ownFill = !!background || opacity !== SKIP_DEFAULTS.opacity
@@ -55,7 +56,8 @@ export const resolveSkipLook = (settings = {}) => {
     position: settings.skipOverlayPosition || SKIP_DEFAULTS.position,
     size: settings.skipOverlaySize || SKIP_DEFAULTS.size,
     // The rectangle is always its light fill, at its own near-opaque alpha unless the opacity was moved.
-    fill: ownFill || layout === 'rectangle' ? '#' + toRgbTriplet(fill || under).split(', ').map((n) => ('0' + Number(n).toString(16)).slice(-2)).join('') : '',
+    // With no background picked the theme's own panel takes the opacity (fill stays '').
+    fill: background || layout === 'rectangle' ? '#' + toRgbTriplet(fill).split(', ').map((n) => ('0' + Number(n).toString(16)).slice(-2)).join('') : '',
     fillAlpha: ownFill ? Math.min(1, Math.max(0, opacity / 100)) : layout === 'rectangle' ? 0.96 : 0,
     text: text ? ensureVisible(text, [under]) : '',
     accent: accent ? ensureVisible(accent, [under]) : '',

@@ -8,6 +8,8 @@ import { exifOrientation, needsRedraw, orientationMatrix } from './avatarOrienta
 
 const SIZE = 256
 const HEAD_BYTES = 64 * 1024
+// A picture that has not come out in this long is shown as it is, so one stuck on a slow set does not hold the others behind it.
+const GIVE_UP_MS = 8000
 
 const done = new Map()
 const pending = new Map()
@@ -53,7 +55,7 @@ export const uprightAvatar = (url) => {
   if (done.has(url)) return Promise.resolve(done.get(url))
   if (!pending.has(url)) {
     const job = line
-      .then(() => render(url))
+      .then(() => Promise.race([render(url), new Promise((resolve) => setTimeout(() => resolve(url), GIVE_UP_MS))]))
       .catch(() => url)
       .then((result) => {
         done.set(url, result)

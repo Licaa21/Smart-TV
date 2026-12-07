@@ -498,7 +498,7 @@ export default function Details(props) {
     const cast = showsSection('cast') ? split.cast : []
     const crew = showsSection('crew') ? split.crew : []
     const similar = isPerson || showsSection('moreLikeThis') ? L.similar : []
-    const filmography = isPerson ? splitFilmography(L.similar, showsSection, s.personPageSortOption) : null
+    const filmography = isPerson ? splitFilmography(L.similar, showsSection, s.personPageSortOption, L.personRanking) : null
     const parentCollections = showsSection('collections') ? L.parentCollections : []
     const showsMissing = s.seerrShowMissingCollectionItems !== false
     const collectionSections = parentCollections.map((c) => ({

@@ -13,10 +13,13 @@ assert.equal(skipDefaultText('rectangle'), '#14161c'); assert.equal(skipDefaultF
 l = resolveSkipLook({ skipOverlayBackground: '#336699', skipOverlayOpacity: 50 })
 assert.deepEqual([l.fill, l.fillAlpha], ['#336699', 0.5])
 l = resolveSkipLook({ skipOverlayOpacity: 60 })
-assert.deepEqual([l.fill, l.fillAlpha], ['#1e1e28', 0.6])
+assert.deepEqual([l.fill, l.fillAlpha], ['', 0.6])
 // Black text on a black fill is moved just far enough to read, text that reads stays
 l = resolveSkipLook({ skipOverlayBackground: '#000000', skipOverlayText: '#000000', skipOverlayAccent: '#ffffff' })
 assert.notEqual(l.text, '#000000'); assert.equal(l.accent, '#ffffff')
+// On a light panel, text that would vanish on it is moved; the same text reads on the default dark one
+assert.notEqual(resolveSkipLook({ skipOverlayText: '#ffffff' }, '#f0f0f0').text, '#ffffff')
+assert.equal(resolveSkipLook({ skipOverlayText: '#ffffff' }).text, '#ffffff')
 // An invalid colour is ignored
 assert.equal(resolveSkipLook({ skipOverlayText: 'red' }).text, '')
 // Placement: the default corner, the others, and the pivots

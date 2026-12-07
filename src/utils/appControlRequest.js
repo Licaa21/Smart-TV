@@ -35,6 +35,9 @@ const keyOf = (detail) => `${detail.id}|${detail.type}|${detail.serverId}|${deta
 // (`n`) is told from the last one by it, so the same title pressed again is new whichever way it arrives.
 export const makeDeepLinkGate = () => {
 	let last = {key: null, at: 0};
+	// Every request already acted on, so a look that finds the platform still answering with an older one (the request the app
+	// started with, after a newer one came) does not take it for new.
+	const handled = new Set();
 	// The newest stamp seen: a look that finds an older one has found the stale request the platform keeps answering with
 	let newest = -Infinity;
 	const stamped = (detail) => (detail.n !== undefined && Number.isFinite(Number(detail.n)) ? Number(detail.n) : null);
@@ -45,9 +48,10 @@ export const makeDeepLinkGate = () => {
 	const gate = (detail, {onlyNew = false, now = Date.now()} = {}) => {
 		if (!detail?.id) return false;
 		const key = keyOf(detail);
-		if (key === last.key && (onlyNew || now - last.at < SAME_REQUEST_MS)) return false;
+		if (onlyNew ? handled.has(key) : key === last.key && now - last.at < SAME_REQUEST_MS) return false;
 		if (onlyNew && stamped(detail) !== null && stamped(detail) < newest) return false;
 		last = {key, at: now};
+		handled.add(key);
 		note(detail);
 		return true;
 	};
@@ -56,6 +60,7 @@ export const makeDeepLinkGate = () => {
 	gate.markHandled = (detail) => {
 		if (detail?.id) {
 			last = {key: keyOf(detail), at: 0};
+			handled.add(last.key);
 			note(detail);
 		}
 	};

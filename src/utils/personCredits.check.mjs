@@ -29,4 +29,11 @@ assert.equal(rankLibraryItems([lib('a', '10')], null).length, 1)
 const films = [{ Id: '1', Type: 'Movie', Name: 'Zed', ProductionYear: 2000 }, { Id: '2', Type: 'Movie', Name: 'zed', ProductionYear: 2000 }, { Id: '3', Type: 'Movie', Name: 'Abe', ProductionYear: 1990 }]
 assert.deepEqual(splitFilmography(films, undefined, 'popularity').movies.map((m) => m.Id), ['1', '3'])
 assert.deepEqual(splitFilmography(films, undefined, 'alphabetical').movies.map((m) => m.Id), ['3', '1'])
+// Popularity re-ranks the library's titles by Seerr's ranking once it is known, and two titles with one name and year but
+// different TMDB ids are two cards.
+const ranked = [lib('a', '10'), lib('b', '11'), lib('c', '12')].map((m, i) => ({ ...m, Name: 'T' + i, ProductionYear: 2001 }))
+assert.deepEqual(splitFilmography(ranked, undefined, 'popularity', ranking).movies.map((m) => m.Id), ['b', 'a', 'c'])
+assert.deepEqual(splitFilmography(ranked, undefined, 'popularity').movies.map((m) => m.Id), ['a', 'b', 'c'])
+const twins = [{ Id: 'x', Type: 'Movie', Name: 'Dune', ProductionYear: 1984, ProviderIds: { Tmdb: '1' } }, { Id: 'y', Type: 'Movie', Name: 'Dune', ProductionYear: 1984, ProviderIds: { Tmdb: '2' } }]
+assert.equal(splitFilmography(twins).movies.length, 2)
 console.log('personCredits ok')

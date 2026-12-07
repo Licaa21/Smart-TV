@@ -31,9 +31,9 @@ export default function SkipPrompt(props) {
   const shadow = panelShadow()
   const look = createMemo(() => {
     const p = props.prompt || NO_PROMPT
-    const sk = resolveSkipLook(all())
-    const layout = sk.layout
     const th = t()
+    const sk = resolveSkipLook(all(), th.surface.slice(0, 7))
+    const layout = sk.layout
     // The settings preview hands over the countdown style being tried.
     const style = p.countdownStyle || all().nextUpCountdownStyle || 'both'
     const bar = style === 'progressBar' || style === 'both'
@@ -51,7 +51,7 @@ export default function SkipPrompt(props) {
     const text = sk.text || (light ? '#14161c' : '')
     // The settings preview wears the accent being tried, which the saved theme doesn't know yet.
     const accent = sk.accent || (props.s ? previewPalette(props.s, 'skip').accent : th.accent)
-    const fill = sk.fill ? rgba(sk.fill, sk.fillAlpha) : panelFill(th)
+    const fill = sk.fill ? rgba(sk.fill, sk.fillAlpha) : sk.fillAlpha ? rgba(th.surface, sk.fillAlpha) : panelFill(th)
     let w, h, labelX, ringX = 0, glyphX = 30, glyphSize = 29
     if (capsule) {
       // 1 border, 29 padding, the 29 glyph and 13 to the label.

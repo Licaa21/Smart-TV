@@ -71,9 +71,9 @@ export const personDateLines = (birthValue, deathValue) => {
 
 const itemDate = (item) => parseServerDate(item.PremiereDate) || (item.ProductionYear ? new Date(item.ProductionYear, 0, 1) : null);
 
-export const sortFilmography = (items, sortOption = 'alphabetical') => (sortOption === 'popularity'
-	// the server's own order, newest first, which the person page then ranks by what Seerr says of the titles
-	? (Array.isArray(items) ? items.slice() : [])
+// Popularity is what Seerr says of the same titles (`ranking`, from seerrPersonCredits), over the server's own order, newest first.
+export const sortFilmography = (items, sortOption = 'alphabetical', ranking = null) => (sortOption === 'popularity'
+	? rankLibraryItems(Array.isArray(items) ? items.slice() : [], ranking)
 	: sortByOption(items, sortOption, (item) => item.Name || '', itemDate));
 
 // The filmography comes back as one list, and each kind of work gets its own
@@ -81,8 +81,8 @@ export const sortFilmography = (items, sortOption = 'alphabetical') => (sortOpti
 // that series, so only the rest count as a guest appearance. Guest appearances
 // and music videos each have a switch in the detail sections setting, and a
 // hidden one comes back empty.
-export const splitFilmography = (items, showsSection = SHOWS_EVERYTHING, sortOption = 'alphabetical') => {
-	const all = sortFilmography(Array.isArray(items) ? items : [], sortOption);
+export const splitFilmography = (items, showsSection = SHOWS_EVERYTHING, sortOption = 'alphabetical', ranking = null) => {
+	const all = sortFilmography(Array.isArray(items) ? items : [], sortOption, ranking);
 	// The same title held twice, in two libraries or as two copies, is one card. The first is kept,
 	// which is the most recent since the list comes newest first.
 	const distinct = (list, keyOf) => {
@@ -94,7 +94,8 @@ export const splitFilmography = (items, showsSection = SHOWS_EVERYTHING, sortOpt
 			return true;
 		});
 	};
-	const titled = (item) => `${item.Type}|${item.Name || item.Id}|${item.ProductionYear || ''}`;
+	// Two titles with one name and year are told apart by their TMDB id when the server has it.
+	const titled = (item) => `${item.Type}|${(item.ProviderIds && item.ProviderIds.Tmdb) || `${item.Name || item.Id}|${item.ProductionYear || ''}`}`;
 	const movies = distinct(all.filter((item) => item.Type === 'Movie'), titled);
 	const series = distinct(all.filter((item) => item.Type === 'Series'), titled);
 	const musicVideos = showsSection('musicVideos') ? distinct(all.filter((item) => item.Type === 'MusicVideo'), titled) : [];

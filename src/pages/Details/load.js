@@ -11,7 +11,7 @@ import { getItemAudioPref, getSeriesAudioPref, syncSeriesTrackChoices } from '..
 import { fromServerStream, matchSeriesTrackIndex } from '../../utils/seriesTrackPrefs.js'
 import { isStreamlessStaticSource, probedSources } from '../../utils/placeholderSource.js'
 import { mergeEpisodeCast, mergeEpisodePeople, resolveParentCast } from '../../utils/episodeCast.js'
-import { rankLibraryItems, withPersonRoles } from '../../utils/personCredits.js'
+import { withPersonRoles } from '../../utils/personCredits.js'
 import { loadSeerrPersonCredits } from './seerrPersonCredits.js'
 import { sectionVisibility } from '../../utils/detailSectionLayout.js'
 import { loadTmdbReviews, reviewsQuery } from '../../utils/tmdbReviews.js'
@@ -41,7 +41,7 @@ export const emptyLists = () => ({
   seasons: [], episodes: [], seriesEpisodes: [], similar: [], similarLoaded: false, playListsLoaded: false, extras: [], seasonExtras: [], cast: [],
   nextUp: [], nextEpisode: null, collectionItems: [], collectionMembers: [], missingCollectionItems: [], parentCollections: [],
   similarSource: 'jellyfin', albumTracks: [], artistAlbums: [], playlistItems: [], collectionSort: DEFAULT_SORT,
-  collectionPlaylistLoading: false, episodeRatings: {}, reviews: [],
+  collectionPlaylistLoading: false, episodeRatings: {}, reviews: [], personRanking: null,
 })
 
 // An item from another server is read, with everything under it, through that server.
@@ -316,16 +316,18 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
     const films = await api.getItemsByPerson(id, 50).catch(() => null)
     if (!alive()) return
     if (films) {
-      let titles = withPersonRoles(keep(films), id)
-      // Popularity is what Seerr says of the same titles, so the library's own are ranked by it once Seerr answers.
+      const titles = withPersonRoles(keep(films), id)
+      set({ similar: titles })
+      // Popularity is what Seerr says of the same titles. The rows show at once and take that ranking when Seerr answers (the
+      // credits are read once and kept, so this is no request beyond the person's Seerr rows), and a later pick of the
+      // Popularity sort finds it ready.
       const tmdbId = data.ProviderIds && data.ProviderIds.Tmdb
-      if (all().personPageSortOption === 'popularity' && tmdbId) {
+      if (tmdbId) {
         const seerr = await Promise.resolve(checkSeerr()).catch(() => null)
         const credits = seerr && seerr.available ? await loadSeerrPersonCredits(tmdbId).catch(() => null) : null
         if (!alive()) return
-        if (credits) titles = rankLibraryItems(titles, credits.ranking)
+        if (credits) set({ personRanking: credits.ranking })
       }
-      set({ similar: titles })
     }
   }
 }
