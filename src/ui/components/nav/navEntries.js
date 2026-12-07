@@ -147,10 +147,10 @@ export const openEntry = (nav, entry) => {
     nav.$router.to('/settings', { initial: 'friends' })
     return
   }
-  // Home from Home refreshes the media bar and goes nowhere, and the other pages reopen only when
-  // they aren't already showing.
+  // Home from Home refreshes the whole of Home (every row, the Seerr and list rows, the media bar) and goes nowhere, which is the
+  // fork's rule; upstream only draws a new media bar set. The other pages reopen only when they aren't already showing.
   if (entry.route && nav.$router.currentRoute && nav.$router.currentRoute.path === entry.route) {
-    if (entry.route === '/home') browseRefresh({ newMediaBar: true })
+    if (entry.route === '/home') browseRefresh({ libraries: true, featured: true })
     focusActivePage()
     return
   }
