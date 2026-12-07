@@ -267,6 +267,7 @@ export const serverLogger = {
 	documentRequest,
 
 	debug: (category, message, context) => log(LOG_LEVELS.DEBUG, category, message, context),
+	info: (category, message, context) => log(LOG_LEVELS.INFO, category, message, context),
 	warn: (category, message, context) => log(LOG_LEVELS.WARNING, category, message, context),
 	error: (category, message, context, immediate = true) => log(LOG_LEVELS.ERROR, category, message, context, immediate),
 

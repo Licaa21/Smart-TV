@@ -9,6 +9,8 @@ import { loadStrings } from './services/i18n.js'
 import { initStorage, getFromStorage } from './services/storage.js'
 import { loadSettings } from './state/settings.js'
 import { paceArrowKeys, registerKeys } from './utils/keys.js'
+import { watchArrowHolds, watchArrowResponse } from './utils/arrowWatch.js'
+import serverLogger from './services/serverLogger.js'
 import { isTizen, isWebOS, isXbox } from './platform.js'
 import { installGamepadKeys } from './platform/xbox/keys.js'
 import { legacy } from './ui/tier.js'
@@ -76,6 +78,9 @@ const boot = async () => {
   if (isTizen()) enforceTizenViewport()
   // A held arrow's repeats wait for the last move to draw, so focus stops when the key is let go.
   paceArrowKeys()
+  // What the set sent for a held arrow and how the page answered each press, for the diagnostic report.
+  watchArrowHolds(window, (hold) => serverLogger.info('Navigation', 'Arrow held', hold))
+  watchArrowResponse(window, (summary) => serverLogger.info('Navigation', 'Move timing', summary), 10)
   // Roboto's advances are measured before the first text lays out (ui/text.js), loading meanwhile.
   const measured = measureFonts(FONTS)
   try {
