@@ -11,7 +11,7 @@ import { reactive } from '../../../state/reactive.js'
 import * as settings from '../../../state/settings.js'
 import { router } from '../../../app/router.js'
 import { focusNav } from '../../../app/focus.js'
-import { inLibrary, nextOf, pad, readyToWatchOf, thisWeekOf } from '../../../utils/calendarEntries.js'
+import { backdropOf, inLibrary, nextOf, pad, posterOf, readyToWatchOf, stillOf, thisWeekOf } from '../../../utils/calendarEntries.js'
 import { calendarNow, filterCalendar } from './calendarData.js'
 import {
   KICKER_LS, LH, LS, insets, READY_COLOR, argb, artIcon, artUrl, calendarActions, calendarLook, calendarSubtitle, calendarWhen, dp,
@@ -153,7 +153,7 @@ export default function CalCountdown(props) {
     my.now = data.now
     my.today = data.today
     const next = nextOf(entries, data.now)
-    const ready = readyToWatchOf(entries, data.today)
+    const ready = readyToWatchOf(entries, data.today, (x) => x.watched)
     const hero = next || ready[0] || null
     if (data.loading || data.problem || !hero) {
       st.shown = false
@@ -217,7 +217,7 @@ export default function CalCountdown(props) {
     // The art is sized by the hero's width alone, so the 16:9 backdrop sits centered with bands above and below.
     const artW = W * 0.68
     const artH = (artW * 9) / 16
-    const artSrc = e.backdropUrl || (!spoilers ? e.stillUrl : null)
+    const artSrc = backdropOf(e)[0] || stillOf(e, spoilers)[0]
     st.art = { x: W - artW, y: (HERO_H - artH) / 2, w: artW, h: artH, src: artUrl(artSrc), icon: `icons/${artIcon(e)}.webp` }
     const x38 = W * 0.38
     const x75 = W * 0.75
@@ -351,7 +351,7 @@ export default function CalCountdown(props) {
         line: fitLine(line, dp(12), 'regular', size.w),
         lineFont: fontFor(line),
         color: look.color(e, my.now).slice(0, 7) + 'e6',
-        src: artUrl(poster ? e.posterUrl : thumbOf(e, spoilers), true),
+        src: artUrl(poster ? posterOf(e)[0] : thumbOf(e, spoilers), true),
         icon: `icons/${artIcon(e)}.webp`,
         w: size.w,
         h: size.h,

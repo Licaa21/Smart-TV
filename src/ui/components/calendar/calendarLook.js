@@ -8,7 +8,7 @@ import { textReady, textWidth as themedWidth, themeSpacing } from '../../text.js
 import { formatClockTime } from '../../../utils/clock.js'
 import { formatShortDayName } from '../../../utils/dateFormat.js'
 import { uiLocale } from '../../../utils/uiLocale.js'
-import { BADGE, PROBLEM, daysBetween, inLibrary, isEpisode, isMovie, playableId, statusAt } from '../../../utils/calendarEntries.js'
+import { BADGE, PROBLEM, daysBetween, inLibrary, isEpisode, isMovie, playableId, statusAt, thumbOf } from '../../../utils/calendarEntries.js'
 import { hex2 } from '../../themeColor.js'
 
 // The calendar sets its own letter spacing, which replaces the theme's (Neon Pulse's 0.6px).
@@ -124,7 +124,7 @@ export const calendarSubtitle = (e, hideSpoilers) => {
 }
 
 /** The episode still when spoilers allow it, otherwise the series or movie backdrop. */
-export const thumbOf = (e, hideSpoilers) => (!hideSpoilers && e.stillUrl) || e.backdropUrl || e.posterUrl
+export { thumbOf }
 
 // TMDB sizes the artwork by its path, and a thumbnail this small doesn't need the big file. The
 // hero and preview art is at most 1133 px wide, so it asks for TMDB's 1280 rather than the original,
@@ -132,7 +132,8 @@ export const thumbOf = (e, hideSpoilers) => (!hideSpoilers && e.stillUrl) || e.b
 // Radarr's IMDb art comes from Amazon at full size, which takes the same kind of size suffix.
 const sized = (url, size) =>
   url ? url.replace(/\/t\/p\/(original|w\d+)\//, `/t/p/${size}/`).replace(/\._V1_\.(jpg|png)$/, `._V1_UX${size.slice(1)}_.$1`) : null
-export const artUrl = (url, thumb) => (url ? seerrImage(sized(url, thumb ? 'w300' : 'w1280')) || '' : '')
+// The server's own picture is drawn as it is, and any other is TMDB's or Radarr's.
+export const artUrl = (url, thumb) => (!url ? '' : //Items/[^/]+/Images//.test(url) ? url : seerrImage(sized(url, thumb ? 'w300' : 'w1280')) || '')
 
 const problemText = (problem) => {
   switch (problem) {

@@ -178,6 +178,37 @@ export const isMovie = (e) => e.kind === 'movie';
 export const playableId = (e) => (isEpisode(e) ? e.episodeId : (e.hasFile ? e.itemId : null));
 export const inLibrary = (e) => playableId(e) != null;
 
+/**
+ * The server's own pictures for an entry it holds: the series or movie poster and backdrop, and the still of a downloaded
+ * episode, each only when the server has it (`facts(id)` is the item as the server sent it, with its image tags), and
+ * whether the episode or movie is watched. imageUrl(id, type, options) builds the address. An entry the server has
+ * nothing on comes back as it was.
+ */
+export const withLibraryArt = (e, facts, imageUrl) => {
+	if (!e.itemId && !e.episodeId) return e;
+	const title = e.itemId ? facts(e.itemId) : null;
+	const episode = e.episodeId ? facts(e.episodeId) : null;
+	const has = (item, type) => (type === 'Backdrop' ? !!(item && item.BackdropImageTags && item.BackdropImageTags.length) : !!(item && item.ImageTags && item.ImageTags.Primary));
+	const played = facts(playableId(e));
+	return {
+		...e,
+		library: {
+			poster: has(title, 'Primary') ? imageUrl(e.itemId, 'Primary', {maxHeight: 450, tag: title.ImageTags.Primary}) : null,
+			backdrop: has(title, 'Backdrop') ? imageUrl(e.itemId, 'Backdrop', {maxWidth: 1280, tag: title.BackdropImageTags[0]}) : null,
+			still: has(episode, 'Primary') ? imageUrl(e.episodeId, 'Primary', {maxWidth: 780, tag: episode.ImageTags.Primary}) : null
+		},
+		watched: !!(played && played.UserData && played.UserData.Played)
+	};
+};
+
+// Pictures to try in order, the server's own first, so a title the server has none for falls back to Sonarr's or Radarr's.
+const pictures = (...urls) => urls.filter(Boolean);
+export const posterOf = (e) => pictures(e.library?.poster, e.posterUrl);
+export const backdropOf = (e) => pictures(e.library?.backdrop, e.backdropUrl);
+export const stillOf = (e, hideSpoilers) => (hideSpoilers ? [] : pictures(e.library?.still, e.stillUrl));
+/** The episode still when spoilers allow it, then the backdrop, then the poster. */
+export const thumbOf = (e, hideSpoilers) => [...stillOf(e, hideSpoilers), ...backdropOf(e), ...posterOf(e)][0] || null;
+
 // Movies have no time of day, so one counts as aired once its day is over.
 const airedAt = (e) => (e.hasTime ? e.date : addDays(e.day, 1));
 
@@ -270,9 +301,11 @@ export const recentOf = (entries, today) => entries.filter((e) => e.day < today)
 
 export const nextOf = (entries, now) => entries.find((e) => !inLibrary(e) && airedAt(e) > now) || null;
 
-export const readyToWatchOf = (entries, today) => {
+// What aired and is on the server and is not watched yet, newest first. [isWatched] says whether an entry's episode or movie
+// is watched, and without it everything on the server counts as not watched.
+export const readyToWatchOf = (entries, today, isWatched) => {
 	const cutoff = addDays(today, 1);
-	return entries.filter((e) => e.day < cutoff && inLibrary(e)).reverse();
+	return entries.filter((e) => e.day < cutoff && inLibrary(e) && !(isWatched && isWatched(e))).reverse();
 };
 
 export const thisWeekOf = (entries, today, now) => {

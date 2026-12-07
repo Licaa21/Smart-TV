@@ -11,7 +11,7 @@ import { reactive } from '../../../state/reactive.js'
 import * as settings from '../../../state/settings.js'
 import { router } from '../../../app/router.js'
 import { focusNav } from '../../../app/focus.js'
-import { inLibrary, recentOf, sameDay, upcomingOf } from '../../../utils/calendarEntries.js'
+import { backdropOf, inLibrary, recentOf, sameDay, stillOf, upcomingOf } from '../../../utils/calendarEntries.js'
 import { formatShortDayName, localeDate } from '../../../utils/dateFormat.js'
 import { filterCalendar } from './calendarData.js'
 import { nextStop } from '../settings/focusStops.js'
@@ -291,7 +291,7 @@ export default function CalAgenda(props) {
     const now = my.now
     const kicker = [look.badgeOf(e), calendarWhen(e, my.today, s.clockDisplay, s.dateFormat)].filter(Boolean).join(' · ').toUpperCase()
     const subtitle = calendarSubtitle(e, spoilers)
-    const art = (!spoilers && e.stillUrl) || e.backdropUrl
+    const art = stillOf(e, spoilers)[0] || backdropOf(e)[0]
     const actions = calendarActions(router, s)
     const buttons = []
     if (inLibrary(e)) buttons.push({ id: 'play', label: $L('Play'), icon: 'play_arrow_rounded', primary: true })

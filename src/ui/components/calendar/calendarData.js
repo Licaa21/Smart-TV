@@ -3,7 +3,8 @@ import { checkSeerr, seerrState } from '../../../state/seerr.js'
 import { api, getServerUrl, getApiKey } from '../../../services/jellyfinApi.js'
 import { loadCalendar, seriesProgress } from '../../../services/calendarApi.js'
 import { shiftedNow } from '../../../utils/clock.js'
-import { addDays, behindOnSeries, calendarAllows, followsSeries, isEpisode, startOfDay } from '../../../utils/calendarEntries.js'
+import { getImageUrl } from '../../../utils/helpers.js'
+import { addDays, behindOnSeries, calendarAllows, followsSeries, isEpisode, playableId, startOfDay, withLibraryArt } from '../../../utils/calendarEntries.js'
 
 // The whole calendar window loaded once and filtered with the calendar settings. loadCalendar
 // caches the fetch, so each screen asks on its own.
@@ -12,6 +13,23 @@ const count = (value, fallback) => (typeof value === 'number' && value >= 0 ? Ma
 
 // Watch state per series, fetched once and kept between screens.
 let progress = {}
+
+// The server's own copy of what the calendar lists (a title, an episode, a movie) with its pictures and whether it is
+// watched, read 50 at a time. The pictures are the server's own first, and Sonarr's or Radarr's only for what it has none of.
+const readServerCopies = async (entries) => {
+  const ids = []
+  entries.forEach((e) => {
+    ;[e.itemId, playableId(e)].forEach((id) => {
+      if (id && ids.indexOf(id) < 0) ids.push(id)
+    })
+  })
+  const found = new Map()
+  for (let i = 0; i < ids.length; i += 50) {
+    const page = await api.getItems({ Ids: ids.slice(i, i + 50).join(','), EnableUserData: true, EnableTotalRecordCount: false }).catch(() => null)
+    ;((page && page.Items) || []).forEach((item) => found.set(item.Id, item))
+  }
+  return found
+}
 
 export const calendarNow = () => shiftedNow(settings.get('timeOffsetHours'))
 
@@ -39,8 +57,12 @@ export const loadCalendarData = async (refresh = false, s = settings.all()) => {
     })
     if (ids.length) progress = { ...progress, ...(await seriesProgress(api, ids)) }
   }
+  // A read that fails leaves the entries with Sonarr's and Radarr's pictures and nothing watched.
+  const copies = result.entries.length ? await readServerCopies(result.entries).catch(() => new Map()) : new Map()
+  const url = getServerUrl()
+  const withArt = result.entries.map((e) => withLibraryArt(e, (id) => copies.get(id), (id, type, options) => getImageUrl(url, id, type, options)))
   const at = calendarNow()
-  return { loading: false, problem: result.problem, all: result.entries, now: at, today: startOfDay(at), windowStart, windowEnd }
+  return { loading: false, problem: result.problem, all: withArt, now: at, today: startOfDay(at), windowStart, windowEnd }
 }
 
 /** The entries the calendar settings keep, and whether an entry hides its spoilers. */
