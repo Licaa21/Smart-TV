@@ -14,6 +14,7 @@ import { showsWatchedCheck } from '../../../utils/playedState.js'
 import { reviewMeta, reviewPreview, reviewInitial } from '../../../utils/tmdbReviews.js'
 import { buildMediaFacts } from '../../../utils/seerrMediaFacts.js'
 import * as seerrApi from '../../../services/seerrApi.js'
+import { seerrOnlySeasons } from '../../../utils/seerrSeasons.js'
 import { castPhotoUrl, hidesMediaDescription, seriesThumbUrl } from '../detailsMedia.js'
 import { clip } from './layout.js'
 import { splitAdditionalParts } from '../extraCategories.js'
@@ -103,7 +104,7 @@ const seasonCells = (seasons, server, s, seerr) => {
     const nameW = Math.min(180, textWidth(name, 18))
     return {
       k: `sn${i}-${season.Id}`, kind: 'season', idx: i, w: 224, h: 375, item: season, name: clip(name, 18, 'regular', 180), nameFont: fontFor(name), nameX: (224 - nameW) / 2,
-      img: season.ImageTags && season.ImageTags.Primary ? getImageUrl(server, season.Id, 'Primary', { maxHeight: 350, quality: 80 }) : '',
+      img: season._externalPosterUrl || (season.ImageTags && season.ImageTags.Primary ? getImageUrl(server, season.Id, 'Primary', { maxHeight: 350, quality: 80 }) : ''),
       played, unplayed: !played && unplayed > 0 ? String(unplayed) : '', countW: Math.max(24, textWidth(String(unplayed), 14, 'bold')) + 15,
       markY: banner ? 28 : 8, dot,
     }
@@ -272,7 +273,8 @@ export const layoutSections = (d, contentW, top) => {
   const server = d.server
   const rows = []
   if (d.nextUp.length) rows.push(nextUpRow('nextUp', $L('Next Up'), d.nextUp[0], server, s, contentW, d.anime && d.anime.series))
-  if (it.Type === 'Series' && L.seasons.length) rows.push(scrollRowFor('seasons', 'season', $L('Seasons'), seasonCells(L.seasons, server, s, d.seerr), 16))
+  const seasons = L.seasons.length ? L.seasons : seerrOnlySeasons(it, d.seerr && d.seerr.details)
+  if (it.Type === 'Series' && seasons.length) rows.push(scrollRowFor('seasons', 'season', $L('Seasons'), seasonCells(seasons, server, s, d.seerr), 16))
   if (it.Type === 'Episode' && L.nextEpisode) rows.push(nextUpRow('nextEp', $L('Next Episode'), L.nextEpisode, server, s, contentW, d.anime && d.anime.series))
   if (it.Type === 'Episode' && d.showsSection('moreEpisodes') && L.episodes.length) {
     const title = it.ParentIndexNumber !== undefined ? $L('Season {number} Episodes').replace('{number}', it.ParentIndexNumber) : $L('Episodes')

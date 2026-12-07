@@ -915,6 +915,11 @@ export const getTv = async (tmdbId, language) => {
 	return request(inLanguage(`/tv/${tmdbId}`, language));
 };
 
+// One season with its episodes, which the series payload only counts.
+export const getTvSeason = async (tmdbId, seasonNumber, language) => {
+	return request(inLanguage(`/tv/${tmdbId}/season/${seasonNumber}`, language));
+};
+
 export const getPerson = async (tmdbId) => {
 	return request(`/person/${tmdbId}`);
 };
@@ -1162,6 +1167,7 @@ export default {
 	search,
 	getMovie,
 	getTv,
+	getTvSeason,
 	getPerson,
 	getPersonCombinedCredits,
 	getRequests,

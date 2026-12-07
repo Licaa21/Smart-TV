@@ -86,7 +86,7 @@ const subtitleNeedsBurnIn = (subtitleProfiles, format) => {
 
 // Every reason the source can't direct play, the server's first and then whatever the profile
 // shows, each carrying what its message needs.
-const resolveDirectPlayFailureDetails = ({
+export const resolveDirectPlayFailureDetails = ({
 	serverReasons = [],
 	mediaStreams = [],
 	container,
@@ -262,7 +262,7 @@ export const directPlayReasonLabel = (reason) => reason === 'VideoRangeTypeNotSu
 const mbps = (bitrate) => `${(bitrate / 1000000).toFixed(1)} Mbps`;
 
 // The sentence for one reason, and the hint when a setting on this set would change it.
-const formatDirectPlayReason = (detail, settings = {}) => {
+export const formatDirectPlayReason = (detail, settings = {}) => {
 	const reason = detail.reason;
 	const codec = detail.codec ? detail.codec.toUpperCase() : null;
 	const key = lower(reason);

@@ -21,7 +21,8 @@ import { areAnimeMarkersEnabled, fetchSeriesMarkers, markerForEpisode } from '..
 const cache = {}
 
 const thumb = (ep) =>
-  ep.ImageTags && ep.ImageTags.Primary ? getImageUrl(getServerUrl(), ep.Id, 'Primary', { maxWidth: 320, quality: 70, tag: ep.ImageTags.Primary }) : ''
+  ep._externalPosterUrl ||
+  (ep.ImageTags && ep.ImageTags.Primary ? getImageUrl(getServerUrl(), ep.Id, 'Primary', { maxWidth: 320, quality: 70, tag: ep.ImageTags.Primary }) : '')
 
 const TITLE_LINE = EB.TITLE_SIZE * 1.17
 const BAR_MAX_W = EB.LIST_W
@@ -69,6 +70,8 @@ export default function EpisodeBrowser(props) {
   let seasonId = null
   let markers = null
   let seasons = []
+  // A series the library has no record of (a Seerr title) hands its seasons and a way to read one: { key, name, seasons, startSeasonId, load(season) }.
+  let source = null
 
   // The theme colors the panel, its title and rule, the season tabs and the focus ring. The row
   // fills and the progress stay the default blue.
@@ -150,7 +153,7 @@ export default function EpisodeBrowser(props) {
     episodes = list || []
     const at = (id) => episodes.findIndex((e) => String(e.Id) === String(id))
     const marks = markers
-    const laid = episodeRows(episodes, item.Id, {
+    const laid = episodeRows(episodes, source ? null : item.Id, {
       thumb,
       hideOverview: hidesMediaDescription({ Type: 'Episode' }, kidsModeSettings(settings.all())),
       pillsFor: (ep) => (marks ? markerPills(markerForEpisode(marks, ep.Id), null, true) : []),
@@ -174,11 +177,13 @@ export default function EpisodeBrowser(props) {
     if (id == null || asked[id]) return
     asked[id] = true
     const mine = gen
-    api
-      .getEpisodes(item.SeriesId, id)
+    const read = source
+      ? Promise.resolve().then(() => source.load(seasons.find((x) => String(x.Id) === String(id)))).then((list) => ({ Items: list }))
+      : api.getEpisodes(item.SeriesId, id)
+    read
       .then((data) => {
         if (!alive || mine !== gen) return
-        heldEntry.bySeason[id] = { items: browsableEpisodes((data && data.Items) || []) }
+        heldEntry.bySeason[id] = { items: source ? (data && data.Items) || [] : browsableEpisodes((data && data.Items) || []) }
         if (String(id) === String(seasonId)) show()
       })
       .catch(() => {
@@ -190,8 +195,9 @@ export default function EpisodeBrowser(props) {
       })
   }
   // Starts on the playing season and asks for its episodes together with the season list.
-  const open = (it) => {
-    const key = `${getServerUrl()}|${getUserId()}|${it.SeriesId}`
+  const open = (it, from) => {
+    source = from || null
+    const key = source ? source.key : `${getServerUrl()}|${getUserId()}|${it.SeriesId}`
     item = it
     heldEntry = cache[key] || (cache[key] = { seasons: null, bySeason: {} })
     gen++
@@ -205,14 +211,15 @@ export default function EpisodeBrowser(props) {
     setScroll(0)
     setTabScroll(0)
     setLogoW(0)
-    setLogo(logoUrl(it, 1185))
-    const heading = it.SeriesName || $L('Episodes')
+    setLogo(source ? '' : logoUrl(it, 1185))
+    const heading = (source && source.name) || it.SeriesName || $L('Episodes')
     setName(heading)
     setNameFont(fontFor(heading, 'bold'))
     const known = heldEntry.seasons
-    seasonId = known ? initialSeasonId(known, it) : seasonIdOf(it)
+    if (source) heldEntry.seasons = source.seasons
+    seasonId = source ? source.startSeasonId : known ? initialSeasonId(known, it) : seasonIdOf(it)
     markers = null
-    if (areAnimeMarkersEnabled(settings.all()) && it.SeriesId) {
+    if (!source && areAnimeMarkersEnabled(settings.all()) && it.SeriesId) {
       fetchSeriesMarkers(it.SeriesId, { serverUrl: it._serverUrl })
         .then((m) => {
           if (!alive || mine !== gen || !m) return
@@ -221,8 +228,9 @@ export default function EpisodeBrowser(props) {
         })
         .catch(() => {})
     }
-    updateSeasons(known)
+    updateSeasons(source ? source.seasons : known)
     show()
+    if (source) return loadSeason(seasonId)
     loadSeason(seasonIdOf(it))
     loadSeason(seasonId)
     api

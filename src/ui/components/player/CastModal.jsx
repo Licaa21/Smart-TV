@@ -63,6 +63,7 @@ export default function CastModal(props) {
       unknown: $L('Unknown'),
       cast: $L('Cast'),
       image: (p) =>
+        p._photoUrl ||
         getImageUrl(p._serverUrl || item._serverUrl || getServerUrl(), p.Id, 'Primary', {
           maxHeight: 220,
           quality: 90,
@@ -96,7 +97,8 @@ export default function CastModal(props) {
     setCur(-1)
   }
   const open = (item) => {
-    const heading = $L('Cast & Crew')
+    // A Seerr episode lists its guest stars, whose pictures come as finished addresses.
+    const heading = item._seerrPseudo ? $L('Guest Stars') : $L('Cast & Crew')
     const foot = $L('Press BACK to close')
     setTitle(heading)
     setFooter(foot)
@@ -110,7 +112,7 @@ export default function CastModal(props) {
     held.item = item
     const seasonId = item.SeasonId || item.ParentId
     const seriesId = item.SeriesId
-    const asks = item.Type === 'Episode' && !!(seasonId || seriesId) && held.resolved !== item.Id
+    const asks = !item._seerrPseudo && item.Type === 'Episode' && !!(seasonId || seriesId) && held.resolved !== item.Id
     fill(asks)
     setCur(0)
     setOn(false)

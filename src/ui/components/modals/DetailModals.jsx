@@ -5,6 +5,7 @@ import PanelDialog, { layoutPanelDialog } from './PanelDialog.jsx'
 import ItemMenu from './ItemMenu.jsx'
 import ArtworkModal from './ArtworkModal.jsx'
 import PlaybackInfoModal from './PlaybackInfoModal.jsx'
+import SeerrSeasonsModal from './SeerrSeasonsModal.jsx'
 import IdentifyModal from './IdentifyModal.jsx'
 import SeerrSheets from './SeerrSheets.jsx'
 import SubtitleSearch from './SubtitleSearch.jsx'
@@ -639,6 +640,8 @@ export default function DetailModals(props) {
     })
   }
 
+  // A Seerr series' seasons and their episodes, from a season card or the Seasons tab.
+  h.openSeerrSeasons = (seerr, item, season) => raise('seerrSeasons', { seerr, item, season })
   h.openArtwork = (item) => raise('artwork', { item })
   // How the server would play it with the tracks picked on the screen, from a dry run of the real start.
   h.openPlaybackInfo = (item, tracks) => raise('playbackInfo', { item, tracks, mediaSource: (item.MediaSources || [])[(tracks && tracks.version) || 0] || (item.MediaSources || [])[0] })
@@ -829,6 +832,18 @@ export default function DetailModals(props) {
           onArtworkClose={(changed) => {
             close()
             if (changed && p.onItemRefreshed) p.onItemRefreshed()
+          }}
+        />
+      </Match>
+      <Match when={mode() === 'seerrSeasons'}>
+        <SeerrSeasonsModal
+          setRef={ref}
+          seerr={a().seerr}
+          season={a().season}
+          onClose={close}
+          onPerson={(person) => {
+            close()
+            router.to(`/seerr/person/${person.Id}`, { name: person.Name })
           }}
         />
       </Match>

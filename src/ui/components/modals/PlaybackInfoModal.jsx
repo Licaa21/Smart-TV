@@ -1,88 +1,77 @@
-import $L from '../../../services/i18n.js'
-import { onCleanup, onMount } from 'solid-js'
-import PlaybackInfo from '../player/PlaybackInfo.jsx'
-import { buildPlaybackInfo } from '../../../utils/playbackInfo.js'
-import { buildForkNotes } from '../../../utils/playbackInfoNotes.js'
+import { createMemo, createSignal, onCleanup, onMount } from 'solid-js'
+import PanelDialog from './PanelDialog.jsx'
+import { layoutPlaybackInfo } from './playbackInfoLayout.js'
+import { buildPlaybackInfo } from '../../../pages/Details/playbackInfoRows.js'
 import { fetchDetailPlaybackInfo } from '../../../pages/Details/detailPlaybackInfo.js'
 import * as settings from '../../../state/settings.js'
 import { getPlatform } from '../../../platform.js'
 import { getServerType } from '../../../services/jellyfinApi.js'
 
-// How the server would play the file with the tracks the details screen has picked, drawn with the player's Playback
-// Information panel. The answer comes from a dry run of the real start, so it says what Play would do. When one of this
-// app's own settings is behind a line of it, the button under the list opens that screen of Settings.
+// How the server would play the file with the tracks the details screen has picked: a verdict, why, the settings of this
+// app behind it, and the video, audio and subtitle it would use. The answer comes from a dry run of the real start, so it
+// says what Play would do. OK on a setting's note closes this and opens that screen of Settings.
+// Props: `api`, `item`, `tracks`, `mediaSource`, `setRef`. onClose(openSettings) is called when it closes.
 export default function PlaybackInfoModal(props) {
-  let box
+  const [status, setStatus] = createSignal('loading')
+  const [result, setResult] = createSignal(null)
   let gone = false
   onCleanup(() => (gone = true))
 
-  const methodOf = (r) => (r.supportsDirectPlay ? 'DirectPlay' : r.supportsDirectStream ? 'DirectStream' : 'Transcode')
-  const load = async () => {
-    const item = props.item
+  const trackIndexes = () => {
     const streams = (props.mediaSource && props.mediaSource.MediaStreams) || []
     const audio = streams.filter((x) => x.Type === 'Audio')
     const subs = streams.filter((x) => x.Type === 'Subtitle')
     const tracks = props.tracks || {}
-    const activeAudio = audio[tracks.audio] && audio[tracks.audio].Index
-    const activeSub = tracks.subtitle >= 0 && subs[tracks.subtitle] ? subs[tracks.subtitle].Index : undefined
-    let result = null
+    return {
+      audio: audio[tracks.audio] && audio[tracks.audio].Index,
+      subtitle: tracks.subtitle >= 0 && subs[tracks.subtitle] ? subs[tracks.subtitle].Index : undefined,
+    }
+  }
+
+  const load = async () => {
+    const item = props.item
+    const at = trackIndexes()
+    setStatus('loading')
+    let got = null
     try {
-      result = await fetchDetailPlaybackInfo(props.api, {
+      got = await fetchDetailPlaybackInfo(props.api, {
         item,
         itemId: item.Id,
         serverType: item._serverType || getServerType(),
         mediaSourceId: props.mediaSource && props.mediaSource.Id,
-        audioStreamIndex: activeAudio,
-        subtitleStreamIndex: activeSub,
+        audioStreamIndex: at.audio,
+        subtitleStreamIndex: at.subtitle,
         maxBitrate: settings.get('maxBitrate'),
       })
     } catch (e) {
-      result = null
+      if (gone) return
+      return setStatus('failed')
     }
-    if (gone || !box) return
-    if (!result) {
-      box.setSections([{ id: 'playback', title: $L('Playback'), rows: [{ note: $L('The server did not answer.') }] }])
-      return
-    }
+    if (gone) return
+    setResult(got)
+    setStatus(got ? 'ready' : 'empty')
+  }
+  onMount(load)
+
+  const info = createMemo(() => {
+    const r = result()
+    if (!r || status() !== 'ready') return null
     const s = settings.all()
-    const method = methodOf(result)
-    const sections = buildPlaybackInfo({
-      session: { mediaSource: result.source, capabilities: {} },
-      playMethod: method,
-      selectedAudioIndex: result.audioStreamIndex != null ? result.audioStreamIndex : activeAudio,
-      selectedSubtitleIndex: activeSub != null ? activeSub : -1,
-      maxBitrate: result.maxStreamingBitrate || s.maxBitrate,
-      transcodeForced: !!s.preferTranscode,
-      isLiveTV: false,
-      item,
-      isTizen: getPlatform() === 'tizen',
-      settings: { allowManyStreams: s.allowManyStreams, forceCompatibleAv1Transcode: s.forceCompatibleAv1Transcode, dolbyVisionAsHdr10: s.dolbyVisionAsHdr10, allowHevcLevel52: s.allowHevcLevel52 },
-    })
-    box.setSections(sections)
-    const notes = buildForkNotes({
-      method: method === 'DirectPlay' ? 'direct' : 'server',
-      source: result.source,
-      reasonKeys: (result.transcodeReasons || []).map((x) => String(x).toLowerCase()),
-      settings: { allowManyStreams: s.allowManyStreams, forceCompatibleAv1Transcode: s.forceCompatibleAv1Transcode, dolbyVisionAsHdr10: s.dolbyVisionAsHdr10, allowHevcLevel52: s.allowHevcLevel52 },
+    const at = trackIndexes()
+    return buildPlaybackInfo(r, {
+      audioStreamIndex: r.audioStreamIndex != null ? r.audioStreamIndex : at.audio,
+      subtitleStreamIndex: at.subtitle,
+      settings: { ...s },
       tizen: getPlatform() === 'tizen',
     })
-    // The button is there once the answer says a setting is involved.
-    if (notes.length) box.open(sections, $L('Open Playback Settings'))
-  }
-
-  onMount(() => {
-    box.open([{ id: 'playback', title: $L('Playback'), rows: [{ note: $L('Loading...') }] }], '')
-    load()
   })
+  const layout = createMemo(() => layoutPlaybackInfo({ status: status(), info: info() }))
+  // Focus starts on Close, and again whenever what shows changes, since the stops change with it.
+  const dialog = createMemo(() => ({ initial: 'close', status: status(), info: info() }))
 
-  return (
-    <view
-      onBack={() => {
-        props.onClose(false)
-        return true
-      }}
-    >
-      <PlaybackInfo ref={(n) => ((box = n), props.setRef && props.setRef(n))} closePanel={() => props.onClose(false)} onAction={() => props.onClose(true)} />
-    </view>
-  )
+  const pick = (id) => {
+    if (id === 'retry') return load()
+    props.onClose(id.indexOf('note:') === 0)
+  }
+  return <PanelDialog ref={props.setRef} dialog={dialog()} layout={layout} onDialogPick={pick} onDialogClose={() => props.onClose(false)} />
 }

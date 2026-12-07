@@ -68,6 +68,7 @@ import {
 } from './load.js'
 import { idleSeerr, loadSeerrOverlay } from './seerr.js'
 import { isSeerrOnlyItem } from '../../utils/seerrTarget.js'
+import { seerrOnlySeasons } from '../../utils/seerrSeasons.js'
 import { bookSeriesFor, openBookSeries } from './bookSeries.js'
 import { detailsData, playRoute, withServer } from '../../state/libraryRoutes.js'
 import { bookReader } from '../../utils/books.js'
@@ -699,7 +700,7 @@ export default function Details(props) {
     const contentW = SCREEN_W - PAD_RIGHT - left
     const tabData = {
       item: it, settings: s, showsSection, extras, supportsMediaSourceSelection: supportsSelection, mediaSource: ms,
-      collectionSections, seasons: L.seasons, episodes: L.episodes, personMovies: filmography ? filmography.movies : [],
+      collectionSections, seasons: L.seasons.length ? L.seasons : seerrOnlySeasons(it, m.seerr.details), episodes: L.episodes, personMovies: filmography ? filmography.movies : [],
       personSeries: filmography ? filmography.series : [], albumTracks: L.albumTracks, artistAlbums: L.artistAlbums,
       collectionItems, cast, crew, studios, studioCards, chapters: showsSection('chapters') ? it.Chapters : undefined,
       similar, reviews: L.reviews, seerr: m.seerr, tracks: t === 'Playlist' ? playlistTracks : L.albumTracks,
@@ -946,6 +947,7 @@ export default function Details(props) {
       return playFromList(t === 'Playlist' ? m.shownTracks : m.lists.albumTracks, it)
     }
     if (it && it._seerr && it._seerrRaw) return onSeerrCardSelect(it)
+    if (it && it._seerrPseudo && it.Type === 'Season') return modal('openSeerrSeasons', m.seerr, m.item, it.IndexNumber)
     if (cell.kind === 'episode' && t === 'Episode' && it.Id === m.item.Id) return playOwn(shouldResumeTarget(it))
     if (it) open(it)
   }
@@ -1414,8 +1416,11 @@ export default function Details(props) {
     moveCard,
     onSeerrCardSelect,
     onSeerrPiece,
-    // A Seerr season card opens the request sheet with just that season ticked.
-    onSeerrSeasonSelect: (season) => modal('openSeerr', 'seerrRequestSeason', m.seerr, m.item, season),
+    // A Seerr season card opens its episodes, and one with none yet (announced) opens the request sheet with just that season ticked.
+    onSeerrSeasonSelect: (season) => {
+      const known = ((m.seerr.details && m.seerr.details.seasons) || []).find((x) => x.seasonNumber === season)
+      return known && known.episodeCount > 0 ? modal('openSeerrSeasons', m.seerr, m.item, season) : modal('openSeerr', 'seerrRequestSeason', m.seerr, m.item, season)
+    },
     onSeerrWatchlist: (onList) => {
       m.seerr = { ...m.seerr, onWatchlist: onList }
       paint()

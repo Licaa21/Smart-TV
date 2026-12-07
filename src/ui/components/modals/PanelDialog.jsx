@@ -178,7 +178,8 @@ const moveIn = (all, f, dx, dy) => {
 export default function PanelDialog(props) {
   const [cur, setCur] = createSignal(0)
   const [scroll, setScroll] = createSignal(0)
-  const laid = createMemo(() => layoutPanelDialog(props.dialog || { kind: 'confirm', title: '' }))
+  // A dialog with a layout of its own (Playback Info) brings it as `layout`, read reactively.
+  const laid = createMemo(() => (props.layout ? props.layout() : layoutPanelDialog(props.dialog || { kind: 'confirm', title: '' })))
   const focus = () => laid().focusables[cur()] || null
   // The name field shows focus in its own box.
   const boxes = createMemo(() => {
