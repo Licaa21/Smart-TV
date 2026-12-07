@@ -420,7 +420,7 @@ export const buildPrivateSubnetCandidates = ({prefixes, currentHostByPrefix, ori
 
 	// The ports a server is likely on go first, on every address, so one high in the subnet is reached after a few hundred
 	// requests and not after the whole walk.
-	const likely = schemes.indexOf('http') >= 0 ? /^http:\/\/[^/]+:(8096|2364)$/ : /^https:\/\/[^/]+:8096$/;
+	const likely = schemes.indexOf('http') >= 0 ? /^(http:\/\/[^/]+:(8096|2364)|https:\/\/[^/]+:(8096|8920))$/ : /^https:\/\/[^/]+:8096$/;
 	return candidates.filter((url) => likely.test(url)).concat(candidates.filter((url) => !likely.test(url)));
 };
 

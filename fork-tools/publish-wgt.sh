@@ -18,7 +18,7 @@ if ! command -v gh >/dev/null 2>&1; then
 fi
 REPO="$(git remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#\.git$##')"
 # The last version released, the highest of the fork-v tags that are there
-tags="$(gh release list --repo "$REPO" --limit 500 --json tagName --jq '.[].tagName')"
+tags="$(gh release list --repo "$REPO" --limit 500 --json tagName --jq '.[].tagName')" || { echo "gh could not list the releases (signed out or offline), so no version was worked out and nothing was published." >&2; exit 1; }
 last="$(echo "$tags" | grep -E '^fork-v[0-9]+\.[0-9]+(\.[0-9]+)?$' | sed 's/^fork-v//' | sort -V | tail -1 || true)"
 if [ -n "${FORK_VERSION:-}" ]; then
   n="$FORK_VERSION"
@@ -51,6 +51,12 @@ if [ -z "$prev" ] && [ -n "$last" ]; then
   prev="fork-v$last"
 fi
 git rev-parse -q --verify "$prev^{commit}" >/dev/null 2>&1 || prev="$from~30"
+# A last release this branch does not contain (the first release of the SolidTV line follows the Enact line's) would list
+# the whole of upstream's history as the changes, so it has to be told where to start.
+if [ -z "${PREV:-}" ] && ! git merge-base --is-ancestor "$prev" "$from" 2>/dev/null; then
+  echo "The last release ($prev) is not part of this branch, so the description would list everything. Say where it starts: PREV=<commit> bash fork-tools/publish-wgt.sh" >&2
+  exit 1
+fi
 
 notes="$(mktemp)"
 log="$(mktemp)"

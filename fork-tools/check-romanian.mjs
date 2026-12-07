@@ -13,7 +13,8 @@ const romanian = JSON.parse(readFileSync(join(root, 'public', 'resources', 'ro',
 
 const literal = /\$L\(\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|`((?:[^`\\$]|\\.)*)`)/g
 // The source text is read, not run, so a · in a string is turned into the character the key holds.
-const unescape = (text) => text.replace(/\\(u[0-9a-fA-F]{4}|['"`\\])/g, (_, esc) => (esc[0] === 'u' ? String.fromCharCode(parseInt(esc.slice(1), 16)) : esc))
+const simple = { n: '\n', t: '\t', r: '\r' }
+const unescape = (text) => text.replace(/\\(u[0-9a-fA-F]{4}|[ntr'"`\\])/g, (_, esc) => (esc[0] === 'u' ? String.fromCharCode(parseInt(esc.slice(1), 16)) : simple[esc] ?? esc))
 
 const sources = []
 const walk = (dir) => {

@@ -47,7 +47,7 @@ The checklist of everything the fork changed, and where each item stands in this
 - There is no linter. `npm run build:tizen` (and `:legacy`) compiles everything and is the closest thing to a lint of a file that no
   check imports.
 - Dev server: `node scripts/vite.mjs tizen modern --port 8124 --host 127.0.0.1` (a change to `vite.config.js` needs it restarted).
-  Sign in to the real server with `node fork-tools/make-real-session.js` (as Claude, or `Lica` for what only an administrator
+  Sign in to the real server with `node fork-tools/make-real-session.cjs` (as Claude, or `Lica` for what only an administrator
   sees) and run the file it writes with the Playwright tool, then reload. The login is in `local/test-server.md` and is never
   written in a tracked file. The app draws on a canvas, so a screenshot is the way to see it, and `await import('/src/...')` in
   the page runs a module.
@@ -133,7 +133,7 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
   on the TV. Check: `src/services/serverDiscovery.check.mjs`. **On a merge:** keep all four in `serverDiscovery.js`.
 
 ### Build, packaging and strings (ported 2026-12-07)
-- `fork-tools/build-wgt.sh`, `publish-wgt.sh`, `check-romanian.mjs`, `make-real-session.js`, and `scripts/package.mjs` taking
+- `fork-tools/build-wgt.sh`, `publish-wgt.sh`, `check-romanian.mjs`, `make-real-session.cjs`, and `scripts/package.mjs` taking
   `FORK_VERSION` for the version in `config.xml`. The Romanian file is upstream's plus the fork's translations (the fork's wins where
   both exist) and 300 strings translated by hand; the strings the code asks for that upstream leaves out of `strings.json` were added.
   **On a merge:** run the Romanian check and translate what it lists, and keep `FORK_VERSION` in `package.mjs`.

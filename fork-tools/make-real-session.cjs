@@ -1,7 +1,7 @@
 // Signs in to the user's own Jellyfin server and Seerr for the Playwright browser tool (see "Testing against the real
 // server" in CLAUDE.md). The tool's code cannot read files, so this writes the snippet to run into .playwright-mcp/, which
 // git ignores, with the session in it, and the tool runs that file the way it runs browser-mock.js:
-//   node fork-tools/make-real-session.js [Claude|Lica]
+//   node fork-tools/make-real-session.cjs [Claude|Lica]
 // The dev server's port is PORT (default 8124). The new app keeps its servers under the same storage keys as the old one.
 // The address and the login are read from local/test-server.md, which git ignores, so no secret is ever in this file. It
 // signs in as the test user Claude, or as the administrator Lica for what only an administrator sees. Prints no secret.
@@ -33,7 +33,7 @@ const call = async (url, options = {}, token) => {
 	if (!status.authenticated) await call('/Moonfin/Seerr/Login', {method: 'POST', body: JSON.stringify({username: as, password, authType: 'jellyfin'})}, token);
 
 	const session = {base, as, token, userId, serverId: info.Id, serverName: info.ServerName};
-	const snippet = `// Made by fork-tools/make-real-session.js, with a session in it. Ignored by git, never commit it.
+	const snippet = `// Made by fork-tools/make-real-session.cjs, with a session in it. Ignored by git, never commit it.
 async (page) => {
 	const s = ${JSON.stringify(session)};
 	await page.goto('http://127.0.0.1:${port}/');

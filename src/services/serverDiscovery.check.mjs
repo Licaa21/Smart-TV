@@ -22,10 +22,12 @@ assert.ok(https.every((url) => url.startsWith('https://')))
 
 // The likely ports come first on every address, so a server high in the subnet shows after a few hundred requests.
 const file = walk('file', { '192.168.1': true }, {})
-const likely = (url) => /^http:\/\/[^/]+:(8096|2364)$/.test(url)
-assert.ok(file.slice(0, 254 * 2).every(likely))
-assert.ok(!file.slice(254 * 2).some(likely))
-assert.ok(file.indexOf('http://192.168.1.142:2364') < 254 * 2)
+const likely = (url) => /^(http:\/\/[^/]+:(8096|2364)|https:\/\/[^/]+:(8096|8920))$/.test(url)
+assert.ok(file.slice(0, 254 * 4).every(likely), 'http 8096 and 2364, https 8096 and 8920 come first')
+assert.ok(!file.slice(254 * 4).some(likely))
+assert.ok(file.indexOf('http://192.168.1.142:2364') < 254 * 4)
+assert.ok(file.indexOf('https://192.168.1.142:8920') < 254 * 4, 'an https-only server is reached early too')
+assert.ok(file.indexOf('http://192.168.1.1:32400') >= 254 * 4, 'Plex and Silo come after')
 assert.ok(walk('https', { '10.0.0': true }, {}).slice(0, 254).every((url) => /^https:\/\/[^/]+:8096$/.test(url)))
 
 assert.deepEqual(walk('http', {}, {}), [], 'nothing to walk without a prefix')

@@ -171,6 +171,7 @@ const exportText = () => {
 `=== Moonfin for ${platformName} diagnostic report ===`,
 `Generated: ${getTimestamp()}`,
 `App Version: ${device?.appVersion || APP_VERSION}`,
+`Fork: ${process.env.REACT_APP_FORK_VERSION || 'none'} (build ${process.env.REACT_APP_BUILD_ID || 'dev'})`,
 `TV Version: ${device?.tvVersion || 'Unknown'}`,
 `Model: ${device?.modelName || 'Unknown'}`,
 `User Agent: ${device?.userAgent || 'Unknown'}`,
