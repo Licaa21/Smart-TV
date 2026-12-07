@@ -37,6 +37,7 @@ import { cssShift, fontFor, uiFont } from '../../ui/text.js'
 import { api, getServerType, getServerUrl } from '../../services/jellyfinApi.js'
 import { getApiForItem } from '../../services/connectionPool.js'
 import * as playback from '../../services/playback.js'
+import { audioStartNeedsServer } from '../../utils/audioStartPlan.js'
 import serverLogger from '../../services/serverLogger.js'
 import {
   initVideo,
@@ -540,6 +541,10 @@ export default function Player(props) {
         mediaSourceId: picks.mediaSourceId,
         pinVersion: picks.pinVersion,
         stereoUpmixEnabled: st.stereoUpmixEnabled,
+        // AVPlay opens a direct play on the file's first track and switches dependably only inside that track's codec, so
+        // a pick in another codec is asked of the server, which builds it with the picture copied.
+        directPlayOpensFirstAudio: tizen,
+        switchInPlayer: tizen,
       }
       let info = await playback.getPlaybackInfo(itemId, opts)
       if (mine !== my.startGen || gone) return
@@ -570,6 +575,21 @@ export default function Player(props) {
       // AVPlay leaves a track the set can't decode out of its list, so direct play starts on the server's pick instead.
       if (tizen && autoAudio && info.playMethod === PM.DirectPlay && !transcodesAudioCodec(st, autoAudio.codec)) {
         autoAudio = await directPlayAudio(autoAudio, audioStreams, info.selectedAudioStreamIndex, (x) => playback.canPlayAudioStreamNatively(asServerAudioStream(x)))
+      }
+      // The track the preferences pick is asked of the server the same way, and the server's answer is the stream whether or
+      // not it had to build the track, since the ask replaced the session.
+      if (tizen && picks.audioStreamIndex == null && autoAudio && !s.isLive && info.playMethod === PM.DirectPlay && !(info.mediaSource && info.mediaSource.SiloDelivery) &&
+          !transcodesAudioCodec(st, autoAudio.codec) &&
+          audioStartNeedsServer({ wanted: autoAudio, audioStreams, allowSameCodec: true, forceDirectPlay: st.forceDirectPlay,
+            canDecode: (x) => !/^(truehd|mlp)$/i.test(x.codec || '') && playback.canPlayAudioStreamNatively(asServerAudioStream(x)) })) {
+        try {
+          const asked = { ...opts, audioStreamIndex: autoAudio.index, mediaSourceId: opts.mediaSourceId || info.mediaSourceId }
+          info = await playback.getPlaybackInfo(itemId, asked)
+          opts = asked
+        } catch (e) {
+          if (playback.isEndedOnServer(e)) throw e
+        }
+        if (mine !== my.startGen || gone) return
       }
       const startingAudio = picks.audioStreamIndex != null ? audioStreams.find((a) => a.index === picks.audioStreamIndex) : autoAudio
       // A remux or transcode carries only the track the server built it around, and a codec the server converts
@@ -644,7 +664,8 @@ export default function Player(props) {
       if (keepStartTrack && startsOn && siloOriginal(info)) playback.updateCurrentSession({ audioStreamIndex: startsOn.index })
       // Direct play always sets the picked track, since the TV can start on another one whatever the file flags.
       // A negotiated track is in the stream, unless Silo answered with the original file.
-      my.startAudio = keepStartTrack
+      // A track the server built is the one the stream carries, so nothing is put on.
+      my.startAudio = keepStartTrack || info.audioBuilt
         ? null
         : picks.audioStreamIndex != null
           ? picks.audioStreamIndex

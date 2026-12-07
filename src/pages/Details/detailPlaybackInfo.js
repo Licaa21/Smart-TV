@@ -1,6 +1,7 @@
 import * as playback from '../../services/playback';
 import {getDeviceProfile} from '../../services/deviceProfile';
 import {getFromStorage} from '../../services/storage';
+import {isTizen} from '../../platform';
 
 // Some servers list the reasons on the source. Jellyfin leaves them off and only writes them into
 // the url it would transcode from.
@@ -69,6 +70,9 @@ export const fetchDetailPlaybackInfo = async (api, {
 		enableDirectStream: !settings.preferTranscode,
 		forceDirectPlay: settings.forceDirectPlay,
 		stereoUpmixEnabled: settings.stereoUpmixEnabled,
+		// The Samsung player opens a file on its first audio track, and queues a switch to the pick.
+		directPlayOpensFirstAudio: isTizen(),
+		switchInPlayer: isTizen(),
 		dryRun: true
 	});
 	if (!preview?.mediaSource) return null;
@@ -84,6 +88,9 @@ export const fetchDetailPlaybackInfo = async (api, {
 		deviceProfile: preview.deviceProfile,
 		maxStreamingBitrate: preview.maxBitrate,
 		// The track the start would use, which is not the one asked for when that one cannot be played.
-		audioStreamIndex: preview.audioStreamIndex
+		audioStreamIndex: preview.audioStreamIndex,
+		// The server builds the picked track, because the player opens on another codec.
+		audioBuilt: preview.audioBuilt,
+		openingAudioCodec: preview.openingAudioCodec
 	};
 };

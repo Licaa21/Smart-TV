@@ -5,6 +5,7 @@ import {getFromStorage} from './storage';
 import {describeSegments, mergeOverlappingSegments} from '../utils/mediaSegments';
 import {siloServerKey} from './siloSession';
 import {selectCompatibleAlternateAudio} from '../utils/alternateAudio';
+import {audioStartNeedsServer, openingAudioStream} from '../utils/audioStartPlan';
 import {serverLogger} from './serverLogger';
 import {TEXT_SUBTITLE_CODECS, isAssSubtitleCodec, isPgsSubtitleCodec, isBurnInSubtitleCodec, isInBandSubtitleTrack, isEmbedDeliveredText, isMatroskaContainer} from '../utils/subtitleCodecs';
 import {applyProfileTuning, preferMpegTsHlsForLive, transcodesAudioCodec} from '../utils/deviceProfileTuning';
@@ -564,6 +565,19 @@ const getAutoMaxBitrate = (capabilities) => {
 	return 40_000_000;
 };
 
+// The indexes of the audio streams the set decodes, worked out with the capabilities and passthrough settings the
+// request itself was made with, since a probe made on its own can answer from different ones. AVPlay opens a file
+// on the first of these.
+// TrueHD can be called playable by the capabilities while AVPlay still leaves it out of its own track list, as it
+// did on a Q67A that opened a TrueHD-first file on its AC3 track, so it is never counted as a track a file opens on.
+const NEVER_OPENED_ON = ['truehd', 'mlp'];
+const decodableAudioOf = (mediaSource, capabilities, passthroughSettings) => new Set(
+	(mediaSource?.MediaStreams || [])
+		.filter((s) => s.Type === 'Audio' && NEVER_OPENED_ON.indexOf(String(s.Codec || '').toLowerCase()) < 0
+			&& isAudioStreamPlayable(s, capabilities, passthroughSettings))
+		.map((s) => s.Index)
+);
+
 // Where the platform asks for it, the automatic bitrate also stays under what the
 // link to the server was measured to carry.
 const autoMaxBitrate = async (capabilities, creds, canMeasure, api) => {
@@ -872,6 +886,75 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 
 	let playMethod = determinePlayMethod(mediaSource, capabilities, options, passthroughSettings);
 
+	// A set that opens a file on its first audio track whatever it is asked for cannot take direct play
+	// for any other track. The answer is then asked for again with direct play off, which builds the
+	// track, and every caller that names an audio track gets that, a reload, a fallback and a subtitle
+	// change included. The server calling a direct play "selected track 6" does not make it so.
+	const directPlayOpensFirstAudio = options.directPlayOpensFirstAudio ?? playing?.directPlayOpensFirstAudio ?? false;
+	// Force Direct Play is remembered with the session, since a reload or a subtitle change does not repeat it
+	// Only a start has the player's own switch queued for a pick in the opening codec, so this is not kept with the
+	// session: a reload or a subtitle change builds the track.
+	const switchInPlayer = Boolean(options.switchInPlayer);
+	const directPlayForced = Boolean(options.forceDirectPlay ?? playing?.directPlayForced);
+	let audioRebuilt = false;
+	// The codec the file opens on, kept for a preview to say why the picked track was built by the server.
+	let openingAudioCodec = null;
+	// Only Jellyfin and Emby: Plex's transcode decision registers sessions and never answers with the picture copied.
+	if (directPlayOpensFirstAudio && !directPlayForced && options.audioStreamIndex != null
+		&& !isPlexCreds(creds) && !isSiloCreds(creds) && playMethod === PlayMethod.DirectPlay) {
+		const fileAudio = (mediaSource.MediaStreams || []).filter((s) => s.Type === 'Audio');
+		const decodable = decodableAudioOf(mediaSource, capabilities, passthroughSettings);
+		const firstAudio = openingAudioStream(fileAudio, (s) => decodable.has(s.Index));
+		const wantedAudio = fileAudio.find((s) => s.Index === options.audioStreamIndex);
+		openingAudioCodec = firstAudio ? String(firstAudio.Codec || '').toLowerCase() : null;
+		if (firstAudio && audioStartNeedsServer({wanted: wantedAudio, audioStreams: fileAudio, canDecode: (s) => decodable.has(s.Index), allowSameCodec: switchInPlayer})) {
+			const rebuilt = await api.getPlaybackInfo(itemId, {
+				DeviceProfile: deviceProfile,
+				StartTimeTicks: requestedStartTime,
+				AutoOpenLiveStream: true,
+				EnableDirectPlay: false,
+				EnableDirectStream: enableDirectStream,
+				EnableTranscoding: options.enableTranscoding !== false,
+				AudioStreamIndex: options.audioStreamIndex,
+				SubtitleStreamIndex: sentSubtitleStreamIndex,
+				MaxStreamingBitrate: maxBitrate,
+				MediaSourceId: options.mediaSourceId || mediaSource.Id
+			}).catch((error) => {
+				// An optional improvement: when the ask fails, the direct play already answered stands.
+				serverLogger.playback('Audio: the server could not build the chosen track, direct play stays', {error: error?.message || String(error)});
+				return null;
+			});
+			const rebuiltSource = rebuilt?.MediaSources?.length
+				? (rebuilt.MediaSources.find((source) => source.Id === mediaSource.Id) || rebuilt.MediaSources[0])
+				: null;
+			const rebuiltMethod = rebuiltSource
+				? determinePlayMethod(rebuiltSource, capabilities, {...options, enableDirectPlay: false}, passthroughSettings)
+				: null;
+			// Only an answer that copies the picture is worth it. A re-encode of the video, for a 4K or HDR
+			// file, a bitrate cap or Prefer Transcoding, costs far more than a track the player can try to
+			// switch to, so that one is refused and the direct play stays.
+			const transcodeReasons = rebuiltSource?.TranscodingUrl?.match(/[?&]TranscodeReasons=([^&]+)/i)?.[1] || null;
+			const videoCopied = Boolean(rebuiltSource)
+				&& (rebuiltMethod !== PlayMethod.Transcode || (isAudioOnlyRemuxTranscode(rebuiltSource) && !/video/i.test(transcodeReasons || '')));
+			// An answer that is direct play again, whatever was asked, has built nothing
+			const rebuiltUsable = videoCopied && rebuiltMethod !== PlayMethod.DirectPlay;
+			serverLogger.playback('Audio: direct play would open on the first track, asked the server for the chosen one', {
+				requestedIndex: options.audioStreamIndex,
+				firstAudioIndex: firstAudio.Index,
+				answer: rebuiltMethod,
+				videoCopied,
+				transcodeReasons,
+				kept: rebuiltUsable ? 'server answer' : 'direct play'
+			});
+			if (rebuiltUsable) {
+				playbackInfo = rebuilt;
+				mediaSource = rebuiltSource;
+				playMethod = rebuiltMethod;
+				audioRebuilt = true;
+			}
+		}
+	}
+
 	// A preferred subtitle the server picked on its own that turns out to be a bitmap track on a transcode
 	// would be burned in, which is far too slow for a source the user never asked to re-encode. It's asked
 	// again without it, so PGS still draws here from its .sup address. Plex can't hand out a bitmap track,
@@ -884,7 +967,8 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 				DeviceProfile: deviceProfile,
 				StartTimeTicks: requestedStartTime,
 				AutoOpenLiveStream: true,
-				EnableDirectPlay: enableDirectPlay,
+				// a rebuilt track stays built, direct play would open the file on its first one
+				EnableDirectPlay: enableDirectPlay && !audioRebuilt,
 				EnableDirectStream: enableDirectStream,
 				EnableTranscoding: options.enableTranscoding !== false,
 				AudioStreamIndex: audioStreamIndex,
@@ -897,7 +981,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 				// Keep the resolved index so the player still renders it client-side.
 				mediaSource.DefaultSubtitleStreamIndex = resolvedSub.Index;
 				playbackInfo = noBurnInfo;
-				playMethod = determinePlayMethod(mediaSource, capabilities, options, passthroughSettings);
+				playMethod = determinePlayMethod(mediaSource, capabilities, audioRebuilt ? {...options, enableDirectPlay: false} : options, passthroughSettings);
 			}
 		}
 	}
@@ -942,6 +1026,9 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 			playMethod,
 			mediaSource,
 			audioStreamIndex: audioStreamIndex ?? mediaSource.DefaultAudioStreamIndex,
+			// The server builds the picked track, because the player opens on another codec.
+			audioBuilt: audioRebuilt,
+			openingAudioCodec,
 			deviceProfile,
 			maxBitrate,
 			audioOnlyRemux: playMethod === PlayMethod.Transcode && isAudioOnlyRemuxTranscode(mediaSource)
@@ -972,11 +1059,14 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 		reportedPlayMethod,
 		startPositionTicks: options.startPositionTicks || 0,
 		capabilities,
+		decodableAudioIndexes: Array.from(decodableAudioOf(mediaSource, capabilities, passthroughSettings)),
 		audioStreamIndex: audioStreamIndex ?? mediaSource.DefaultAudioStreamIndex,
 		subtitleStreamIndex: requestedSubtitleStreamIndex,
 		maxBitrate: options.maxBitrate,
 		allowDirectPlay,
 		allowDirectStream,
+		directPlayOpensFirstAudio,
+		directPlayForced,
 		serverCredentials: creds
 	});
 
@@ -1027,7 +1117,10 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 		defaultAudioStreamIndex: mediaSource.DefaultAudioStreamIndex,
 		selectedAudioStreamIndex: audioStreamIndex ?? mediaSource.DefaultAudioStreamIndex,
 		defaultSubtitleStreamIndex: mediaSource.DefaultSubtitleStreamIndex,
-		startPositionTicks: requestedStartTime
+		startPositionTicks: requestedStartTime,
+		// The server builds the picked track, because the player opens on another codec.
+		audioBuilt: audioRebuilt,
+		openingAudioCodec
 	};
 };
 
