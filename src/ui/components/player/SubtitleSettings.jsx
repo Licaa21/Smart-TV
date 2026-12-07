@@ -27,7 +27,9 @@ export default function SubtitleSettings(props) {
   const [scroll, setScroll] = createSignal(0)
   const [on, setOn] = createSignal(false)
   const [active, setActive] = createSignal(false)
-  const title = $L('Subtitle Appearance')
+  // A picture subtitle (PGS) on screen takes its own settings in place of the text style.
+  const [pgs, setPgs] = createSignal(false)
+  const title = () => (pgs() ? $L('Picture Subtitles (PGS)') : $L('Subtitle Appearance'))
   const closeLabel = $L('Press BACK to close')
   const titleFont = uiFont('bold')
   const labelFont = uiFont('medium')
@@ -64,7 +66,7 @@ export default function SubtitleSettings(props) {
   const style = () => resolveSubtitleStyleSettings(settings.all(), hdr)
   const refresh = () => {
     const s = style()
-    const next = settingRows(s)
+    const next = settingRows(s, pgs())
     next.forEach((r) => {
       if (r.kind === 'button') r.raw = s[r.key]
     })
@@ -75,10 +77,11 @@ export default function SubtitleSettings(props) {
     setScroll(Math.min(scroll(), Math.max(0, next.contentH - VIEW_H)))
   }
   // Each open starts at the top on Size, and the panel fades and slides in.
-  const open = (isHdr) => {
+  const open = (isHdr, picture) => {
     hdr = !!isHdr
+    setPgs(!!picture)
     refresh()
-    setCur('size')
+    setCur(picture ? 'pgsSize' : 'size')
     setScroll(0)
     setOn(false)
     clearTimeout(timer)
@@ -149,7 +152,7 @@ export default function SubtitleSettings(props) {
         <view width={802} height={966} borderRadius={16} color="#00000000" shadow={SHADOW} />
         <view width={802} height={966} borderRadius={16} color={rgba(theme().surface, 0.94)} border={{ width: 1, color: hex(theme().chipBorder.color) }} />
         <text fontFamily={titleFont} fontSize={40} lineHeight={33} x={401} y={titleY} mountX={0.5} color={theme().onSurface}>
-          {title}
+          {title()}
         </text>
 
         <view x={51} y={152.2} width={700} height={648} clipping>

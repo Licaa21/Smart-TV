@@ -95,6 +95,8 @@ export default function PlayerOsd(props) {
       fetching: !!props.fetching,
     })
   })
+  // The top of the controls, for the player to lift the subtitles above them.
+  createEffect(() => props.onTop && props.onTop(lay().top + 24))
   const slot = (where, i) => {
     const s = props.slots
     return (s && s[where] && s[where][i]) || ''

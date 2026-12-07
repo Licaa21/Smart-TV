@@ -206,6 +206,7 @@ export default function Player(props) {
     subW: 0,
     subH: 0,
     subAlpha: 1,
+    osdTop: 1080,
     canEpisodes: false,
     sleepOn: false,
     offsetShown: 0,
@@ -350,6 +351,12 @@ export default function Player(props) {
   const skipShown = () => !!s.skip && s.panel === 'none' && !s.dialog && (s.osd || !s.skipLapsed)
   const nextUpShown = () => s.nextUp && !s.osd && s.panel === 'none' && !s.dialog
   // The controls show while up with no modal over them. A failed channel's card hides them too.
+  // The subtitles go up out of the way of the controls while those show, and come back down with them.
+  const controlsTop = () => (osdShown() ? s.osdTop : null)
+  const textLift = () => {
+    const top = controlsTop()
+    return top == null || !s.subTex ? 0 : Math.max(0, Math.round(s.subY + s.subH - top))
+  }
   const osdShown = () => s.osd && !s.loading && s.panel === 'none' && s.dialog !== 'lost' && s.dialog !== 'still' && !s.error
   const osdDim = () => {
     const dim = s.hdr ? Number(settings.get('hdrControlsDimming')) || 0 : 0
@@ -1560,6 +1567,7 @@ export default function Player(props) {
     s.secSize = st.secondarySubtitleSize > 0 ? st.secondarySubtitleSize : s.subSize
     drawSubs()
     bitmapSubs.setFontScale(getAssFontScale(st))
+    bitmapSubs.setLook(st, controlsTop())
   }
   // Both tracks' lines are one picture, drawn again when a line or the look changes. They stay
   // put under the controls while those show.
@@ -1826,6 +1834,7 @@ export default function Player(props) {
       }
       if (await trackFetch(bitmapSubs.startAss(stream, getAssFontScale(subStyle()), onError))) {
         bitmapSubs.setPaused(engine.isPaused(), my.pos)
+        bitmapSubs.setLook(subStyle(), controlsTop())
         bitmapSubs.tick(my.pos - my.subDelay)
         // The worker reads the whole track and its fonts, which takes a while on a slow TV.
         trackFetch(bitmapSubs.ready(ASS_FETCH_INDICATOR_LIMIT, () => my.subIndex === index))
@@ -1838,7 +1847,10 @@ export default function Player(props) {
   }
   async function startPgs(stream, quiet) {
     const index = stream.index
-    if (await bitmapSubs.startPgs(stream, my.pos - my.subDelay)) bitmapSubs.tick(my.pos - my.subDelay)
+    if (await bitmapSubs.startPgs(stream, my.pos - my.subDelay)) {
+      bitmapSubs.setLook(subStyle(), controlsTop())
+      bitmapSubs.tick(my.pos - my.subDelay)
+    }
     else if (!quiet && my.subIndex === index) toast($L('Subtitles could not be loaded'))
   }
   // AVPlay never put the embedded track on, so the same track is drawn here instead.
@@ -1940,7 +1952,7 @@ export default function Player(props) {
       fillSecondarySettings()
       refs.secSettings.open()
     } else if (kind === 'subSettings') {
-      refs.subSettings.open(my.isHdr)
+      refs.subSettings.open(my.isHdr, bitmapSubs.isPgs())
     } else if (kind === 'secOffset' || kind === 'subOffset') {
       s.offsetShown = kind === 'subOffset' ? my.subDelay : my.secDelay
       refs.offset.open()
@@ -2772,6 +2784,8 @@ export default function Player(props) {
     )
   )
   createEffect(on([() => s.cue, () => s.secCue], () => drawSubs(), { defer: true }))
+  // The ASS and PGS canvas follows the controls the same way.
+  createEffect(() => bitmapSubs.setLook(subStyle(), controlsTop()))
   // A texture made from pixels isn't shared, so the line before goes once the view holds the next.
   createEffect(on(() => s.subTex, (now, before) => before && before !== now && before.destroy()))
   // The Record button follows the controls and the airing program.
@@ -3298,8 +3312,9 @@ export default function Player(props) {
         alpha={!s.loading && !s.error && s.subTex ? s.subAlpha : 0}
         texture={s.subTex}
         color="#ffffffff"
+        transition={tx({ y: { duration: 350, easing: 'ease' } })}
         x={s.subX}
-        y={s.subY}
+        y={s.subY - textLift()}
         width={s.subW}
         height={s.subH}
       />
@@ -3308,6 +3323,7 @@ export default function Player(props) {
         ref={(n) => (refs.controls = n)}
         fetching={s.fetching}
         shown={osdShown()}
+        onTop={(y) => (s.osdTop = y)}
         dim={osdDim()}
         head={s.osdHead}
         slots={osdSlots()}

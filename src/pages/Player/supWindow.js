@@ -237,6 +237,8 @@ export const createSupWindowRenderer = async ({ url, canvas, PgsRenderer, at = 0
   if (indexed(clock)) scan()
   else moveTo(clock)
   return {
+    // The libpgs renderer inside, where pgsDrawnArea looks for what it drew.
+    inner: r,
     renderAtTimestamp: (t) => {
       clock = Math.max(0, t)
       update()

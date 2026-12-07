@@ -3,7 +3,7 @@
 import $L from '../../services/i18n.js'
 import { getSubtitleBackgroundColorOptions, getSubtitleColorOptions, getSubtitleShadowColorOptions } from '../../utils/subtitleConstants.js'
 import { subtitleFontFailed } from '../../services/subtitleFonts.js'
-import { getSubtitleFontOptions, getSubtitleStrokeWidthOptions } from '../Settings/settingsOptions.js'
+import { getPgsPositionOptions, getSubtitleFontOptions, getSubtitleStrokeWidthOptions } from '../Settings/settingsOptions.js'
 
 // Each kind of row: height, margin top, margin bottom. Siblings' margins collapse, and a slider
 // row's slider sits 64 down and is 42 tall.
@@ -36,7 +36,7 @@ const onOff = (v) => (v ? $L('On') : $L('Off'))
 // Each row: { id, kind, label, value, key, hdr } plus options for a cycling button, toggle for an
 // on/off one, or min, max, step and raw for a slider. key is the base setting, and hdr says it has
 // an HDR twin. The list carries contentH, and each row its y and the box focus scrolls to.
-export const settingRows = (s) => {
+export const settingRows = (s, pgs = false) => {
   const btn = (id, label, key, hdr, options, fallback) => ({ id, kind: 'button', label, key, hdr, options, value: labelOf(options, s[key], fallback) })
   const toggle = (id, label, key, hdr) => ({ id, kind: 'button', label, key, hdr, toggle: true, value: onOff(s[key]) })
   const slider = (id, label, key, hdr, min, max, step, raw, value) => ({ id, kind: 'slider', label, key, hdr, min, max, step, raw, value })
@@ -46,7 +46,17 @@ export const settingRows = (s) => {
   const fontOptions = getSubtitleFontOptions()
   const font = btn('font', $L('Font'), 'subtitleFont', false, fontOptions, $L('Default'))
   if (subtitleFontFailed(s.subtitleFont)) font.value = $L("Couldn't download {font}").replace('{font}', s.subtitleFont)
-  const rows = [
+  // A picture subtitle is drawn from its file, so only its size, place, dimming and box can be set.
+  const rows = pgs
+    ? [
+        btn('pgsSize', $L('PGS Size'), 'pgsSubtitleSize', false, sizeOptions(), $L('Medium')),
+        btn('pgsPosition', $L('PGS Position'), 'pgsSubtitlePosition', false, getPgsPositionOptions(), $L('Bottom')),
+        slider('pgsOpacity', $L('PGS Opacity'), 'pgsSubtitleOpacity', false, 10, 100, 5, s.pgsSubtitleOpacity, pct(s.pgsSubtitleOpacity)),
+        slider('pgsBrightness', $L('PGS Brightness'), 'pgsSubtitleBrightness', false, 20, 100, 5, s.pgsSubtitleBrightness, pct(s.pgsSubtitleBrightness)),
+        btn('pgsBgColor', $L('PGS Background Color'), 'pgsSubtitleBackgroundColor', false, getSubtitleBackgroundColorOptions(), $L('Black')),
+        slider('pgsBackground', $L('PGS Background Opacity'), 'pgsSubtitleBackground', false, 0, 100, 5, s.pgsSubtitleBackground, pct(s.pgsSubtitleBackground)),
+      ]
+    : [
     btn('size', $L('Size'), 'subtitleSize', true, sizeOptions(), $L('Medium')),
     btn('position', $L('Position'), 'subtitlePosition', true, positionOptions(), $L('Bottom')),
     ...(s.subtitlePosition === 'absolute'

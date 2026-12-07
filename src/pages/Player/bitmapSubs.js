@@ -10,7 +10,8 @@ import {
   setAssFontScale,
   clearAssCanvas,
 } from '../../utils/assRenderer.js'
-import { initPgsCanvasRenderer, disposePgsRenderer } from '../../utils/pgsRenderer.js'
+import { initPgsCanvasRenderer, disposePgsRenderer, pgsDrawnArea } from '../../utils/pgsRenderer.js'
+import { canvasLift, canvasTransform, pgsBackgroundBox, pgsPictureStyle } from './pgsLook.js'
 import { waitForAssReady } from '../../utils/assRendererReady.js'
 import { createInBandPgsSource } from '../../utils/mkvPgsSource.js'
 import { createSupWindowRenderer } from './supWindow.js'
@@ -25,6 +26,7 @@ export const canDrawAss = () => supportsAssRenderer()
 
 export const stop = () => {
   gen++
+  removeBox()
   if (ass) disposeAssRenderer(ass)
   if (pgs) disposePgsRenderer(pgs)
   if (ass || pgs) clearAssCanvas(subtitleCanvas())
@@ -95,6 +97,7 @@ const startInBandPgs = async (canvas, stream, at) => {
       restore()
     }
     return {
+      inner: r,
       renderAtTimestamp: (t) => r.renderAtTimestamp(t),
       // libpgs can't rewind past what it has parsed, so a seek back behind it needs a new renderer.
       needsRestart: (t) => source.needsRestart(t),
@@ -143,6 +146,7 @@ export const tick = (seconds) => {
       return
     }
     pgs.renderAtTimestamp(clock)
+    if (look && look.settings.pgsSubtitleBackground > 0) drawBox()
   }
 }
 
@@ -159,4 +163,61 @@ export const ready = (ms, keepWaiting) => (ass ? waitForAssReady(ass, ms, keepWa
 
 export const setFontScale = (scale) => {
   if (ass) setAssFontScale(ass, scale)
+}
+
+// The canvas's look: up out of the way of the controls (controlsTop is the top of what is in the way, or null), and for
+// a picture subtitle the PGS size, position, opacity and brightness, with the box behind it. Called when a setting, the
+// controls or the track change; the box follows the picture on each tick.
+let look = null
+let box = null
+export const isPgs = () => !!pgs
+export const setLook = (settings, controlsTop) => {
+  look = { settings, controlsTop }
+  if (!ass && !pgs) return
+  const canvas = subtitleCanvas()
+  const picture = !!pgs
+  const lift = canvasLift(settings, picture, controlsTop, window.innerHeight || 1080)
+  const transform = canvasTransform(settings, lift, picture, window.innerHeight || 1080)
+  const st = canvas.style
+  const dim = picture ? pgsPictureStyle(settings) : { opacity: '', filter: '' }
+  // About the bottom centre of the canvas, which is what the scale is measured from
+  st.transformOrigin = '50% 100%'
+  st.transition = 'transform 0.35s ease'
+  st.transform = transform
+  st.opacity = dim.opacity
+  st.filter = dim.filter
+  if (picture && settings.pgsSubtitleBackground > 0) drawBox()
+  else removeBox()
+}
+const removeBox = () => {
+  if (box && box.parentNode) box.parentNode.removeChild(box)
+  box = null
+}
+// A div behind the canvas, over the picture of the video, that takes the canvas's own transform.
+const drawBox = () => {
+  if (!look || !pgs) return removeBox()
+  const canvas = subtitleCanvas()
+  const spec = pgsBackgroundBox(look.settings, pgsDrawnArea(pgs.inner || pgs, canvas))
+  if (!spec) return removeBox()
+  if (!box) {
+    box = document.createElement('div')
+    box.style.position = 'absolute'
+    box.style.pointerEvents = 'none'
+    box.style.borderRadius = '8px'
+    box.style.zIndex = '0'
+    canvas.parentNode.insertBefore(box, canvas)
+  }
+  const w = canvas.offsetWidth
+  const h = canvas.offsetHeight
+  const st = box.style
+  st.left = canvas.offsetLeft + (spec.left / 100) * w + 'px'
+  st.top = canvas.offsetTop + (spec.top / 100) * h + 'px'
+  st.width = (spec.width / 100) * w + 'px'
+  st.height = (spec.height / 100) * h + 'px'
+  st.background = spec.background
+  // The canvas's transform about its own bottom centre, taken to this box's frame
+  st.transformOrigin = w / 2 - (spec.left / 100) * w + 'px ' + (h - (spec.top / 100) * h) + 'px'
+  st.transition = canvas.style.transition
+  st.transform = canvas.style.transform
+  st.opacity = canvas.style.opacity
 }

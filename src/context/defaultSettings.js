@@ -405,6 +405,13 @@ export const defaultSettings = {
 	screensaverMaxRating: 13,
 	uiScale: 1.0,
 	enablePgsRendering: true,
+	// Picture subtitles (PGS) have a size, position, opacity, brightness and background box of their own.
+	pgsSubtitleSize: 'medium',
+	pgsSubtitlePosition: 'bottom',
+	pgsSubtitleOpacity: 100,
+	pgsSubtitleBrightness: 100,
+	pgsSubtitleBackgroundColor: '#000000',
+	pgsSubtitleBackground: 0,
 	// The Watch Parties master toggle, kept on its old SyncPlay key.
 	syncplayEnabled: true,
 	syncplayAutoOpen: false,
