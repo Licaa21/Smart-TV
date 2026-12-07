@@ -1,4 +1,6 @@
+import * as playback from '../../services/playback';
 import {getDeviceProfile} from '../../services/deviceProfile';
+import {getFromStorage} from '../../services/storage';
 
 // Some servers list the reasons on the source. Jellyfin leaves them off and only writes them into
 // the url it would transcode from.
@@ -14,6 +16,7 @@ const transcodeReasonsOf = (source, result) => {
 // reasons. It skips services/playback, which would open a live stream and take the session over
 // just to print a word.
 export const fetchDetailPlaybackInfo = async (api, {
+	item,
 	itemId,
 	serverType,
 	mediaSourceId,
@@ -23,40 +26,64 @@ export const fetchDetailPlaybackInfo = async (api, {
 } = {}) => {
 	if (!api?.getPlaybackInfo || !itemId) return null;
 
-	// Asked without a profile the server answers that it supports everything, so the line would
-	// read as direct play for every title on every set.
-	const deviceProfile = await getDeviceProfile(serverType, {}, api).catch(() => null);
-	// The cap playback itself asks with, the viewer's own when they set one and the set's otherwise. Silo
-	// gets only the viewer's own, as in playback.
-	const maxStreamingBitrate = maxBitrate > 0 ? maxBitrate : serverType === 'silo' ? null : deviceProfile?.MaxStreamingBitrate;
+	// Silo opens a playback session on getPlaybackInfo, so it is asked through its own preview call with the profile and the cap
+	// playback would use (the viewer's own bitrate only, as in playback).
+	if (api.previewPlaybackInfo) {
+		const deviceProfile = await getDeviceProfile(serverType, {}, api).catch(() => null);
+		const maxStreamingBitrate = maxBitrate > 0 ? maxBitrate : serverType === 'silo' ? null : deviceProfile?.MaxStreamingBitrate;
+		const body = {EnableDirectPlay: true, EnableDirectStream: true, EnableTranscoding: true};
+		if (deviceProfile) body.DeviceProfile = deviceProfile;
+		if (maxStreamingBitrate) body.MaxStreamingBitrate = maxStreamingBitrate;
+		if (mediaSourceId) body.MediaSourceId = mediaSourceId;
+		if (audioStreamIndex != null) body.AudioStreamIndex = audioStreamIndex;
+		if (subtitleStreamIndex != null) body.SubtitleStreamIndex = subtitleStreamIndex;
+		const result = await api.previewPlaybackInfo(itemId, body);
+		const sources = result?.MediaSources || [];
+		const source = (mediaSourceId && sources.find((s) => s.Id === mediaSourceId)) || sources[0];
+		if (!source) return null;
+		return {
+			supportsDirectPlay: source.SupportsDirectPlay === true,
+			supportsDirectStream: source.SupportsDirectStream === true,
+			transcodeReasons: transcodeReasonsOf(source, result),
+			directPlayReasons: source.SupportsDirectPlay === true && Array.isArray(source.TranscodeReasons) ? source.TranscodeReasons : [],
+			source,
+			deviceProfile,
+			maxStreamingBitrate
+		};
+	}
 
-	const body = {
-		EnableDirectPlay: true,
-		EnableDirectStream: true,
-		EnableTranscoding: true
-	};
-	if (deviceProfile) body.DeviceProfile = deviceProfile;
-	if (maxStreamingBitrate) body.MaxStreamingBitrate = maxStreamingBitrate;
-	if (mediaSourceId) body.MediaSourceId = mediaSourceId;
-	if (audioStreamIndex != null) body.AudioStreamIndex = audioStreamIndex;
-	if (subtitleStreamIndex != null) body.SubtitleStreamIndex = subtitleStreamIndex;
+	// What a press of Play would do with the tracks the screen has selected, found by running the start itself without starting
+	// anything: the same profile with every setting of this app laid on it, the same bitrate, the same choice of version and
+	// audio track, the same questions to the server and the same decision about how it plays. A copy of that decision here
+	// drifted from the real one, and a file that plays as it is read as a transcode.
+	const settings = (await getFromStorage('settings')) || {};
+	const preview = await playback.getPlaybackInfo(itemId, {
+		item,
+		serverType,
+		mediaSourceId,
+		audioStreamIndex,
+		subtitleStreamIndex,
+		maxBitrate: maxBitrate > 0 ? maxBitrate : (settings.maxBitrate || undefined),
+		// Prefer Transcoding turns direct play off for every start, which the player reads the same way.
+		enableDirectPlay: !settings.preferTranscode,
+		enableDirectStream: !settings.preferTranscode,
+		forceDirectPlay: settings.forceDirectPlay,
+		stereoUpmixEnabled: settings.stereoUpmixEnabled,
+		dryRun: true
+	});
+	if (!preview?.mediaSource) return null;
 
-	// Only Silo has previewPlaybackInfo, since its getPlaybackInfo opens a playback session.
-	const result = await (api.previewPlaybackInfo || api.getPlaybackInfo)(itemId, body);
-	const sources = result?.MediaSources || [];
-	const source = (mediaSourceId && sources.find((s) => s.Id === mediaSourceId)) || sources[0];
-	if (!source) return null;
-
+	const {mediaSource: source, playMethod} = preview;
 	return {
-		supportsDirectPlay: source.SupportsDirectPlay === true,
-		supportsDirectStream: source.SupportsDirectStream === true,
-		// Only some servers say why they would transcode, so nothing here means no reason was
-		// given rather than that there is no reason.
-		transcodeReasons: transcodeReasonsOf(source, result),
-		// What a direct play leaves out, which only Silo lists (Dolby Vision the TV doesn't show).
-		directPlayReasons: source.SupportsDirectPlay === true && Array.isArray(source.TranscodeReasons) ? source.TranscodeReasons : [],
+		supportsDirectPlay: playMethod === playback.PlayMethod.DirectPlay,
+		supportsDirectStream: playMethod === playback.PlayMethod.DirectStream,
+		// Only some servers say why they would transcode, so nothing here means no reason was given rather than that there is no reason.
+		transcodeReasons: transcodeReasonsOf(source),
+		directPlayReasons: [],
 		source,
-		deviceProfile,
-		maxStreamingBitrate
+		deviceProfile: preview.deviceProfile,
+		maxStreamingBitrate: preview.maxBitrate,
+		// The track the start would use, which is not the one asked for when that one cannot be played.
+		audioStreamIndex: preview.audioStreamIndex
 	};
 };

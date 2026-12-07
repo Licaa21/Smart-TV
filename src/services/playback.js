@@ -632,7 +632,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	// transcode, or a live one that can't be asked for again, measures first. The rest measure once the server
 	// answers with a transcode, further down.
 	const maxBitrate = userMaxBitrate || (autoBitrate
-		? options.linkCappedBitrate || await autoMaxBitrate(capabilities, creds, !currentSession && (isLiveTV || !enableDirectPlay), api)
+		? options.linkCappedBitrate || await autoMaxBitrate(capabilities, creds, !currentSession && !options.dryRun && (isLiveTV || !enableDirectPlay), api)
 		: null);
 	// When the user hasn't picked a subtitle, the index is left out so the server applies
 	// their preferred subtitle language and SubtitleMode.
@@ -700,6 +700,8 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	// Live TV skips media source selection and codec negotiation.
 	/* eslint-disable no-shadow */
 	if (isLiveTV) {
+		// A preview of a channel has nothing to decide, and must not take the session of what is playing.
+		if (options.dryRun) return {dryRun: true, mediaSource: firstSource, playMethod: firstSource.TranscodingUrl ? PlayMethod.Transcode : PlayMethod.DirectPlay, deviceProfile, maxBitrate};
 		const mediaSource = firstSource;
 		const playMethod = mediaSource.TranscodingUrl
 			? PlayMethod.Transcode
@@ -910,8 +912,22 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 
 	// An opened live stream is left as it is, since asking again would open a second one.
 	if (autoBitrate && !options.linkCappedBitrate && playMethod === PlayMethod.Transcode && !mediaSource.LiveStreamId) {
-		const measured = await autoMaxBitrate(capabilities, creds, !currentSession, api);
+		const measured = await autoMaxBitrate(capabilities, creds, !currentSession && !options.dryRun, api);
 		if (measured !== maxBitrate) return getPlaybackInfo(itemId, {...options, linkCappedBitrate: measured});
+	}
+
+	// A preview stops where a start would begin to commit to what it found: it has asked the server everything a start asks and
+	// decided everything a start decides, and it leaves the playing session alone.
+	if (options.dryRun) {
+		return {
+			dryRun: true,
+			playMethod,
+			mediaSource,
+			audioStreamIndex: audioStreamIndex ?? mediaSource.DefaultAudioStreamIndex,
+			deviceProfile,
+			maxBitrate,
+			audioOnlyRemux: playMethod === PlayMethod.Transcode && isAudioOnlyRemuxTranscode(mediaSource)
+		};
 	}
 
 	const itemAudio = options.item?.MediaType === 'Audio' || options.item?.Type === 'Audio';

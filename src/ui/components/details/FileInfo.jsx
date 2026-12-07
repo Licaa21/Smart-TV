@@ -210,6 +210,7 @@ export default function FileInfo(props) {
     const s = all()
     try {
       const result = await fetchDetailPlaybackInfo(api, {
+        item: it,
         itemId: it.Id,
         serverType: it._serverType,
         mediaSourceId: ms.Id,

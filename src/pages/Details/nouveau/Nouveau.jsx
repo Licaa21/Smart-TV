@@ -503,6 +503,7 @@ export default function Nouveau(props) {
       const activeSub = d.tracks.subtitle >= 0 && subs[d.tracks.subtitle] ? subs[d.tracks.subtitle].Index : undefined
       if (ms && d.showsSection('mediaInfo') && ty !== 'Book') {
         loadPlay(`${it.Id}|${ms.Id}|${activeAudio}|${activeSub}`, {
+          item: it,
           itemId: it.Id,
           serverType: it._serverType,
           mediaSourceId: ms.Id,

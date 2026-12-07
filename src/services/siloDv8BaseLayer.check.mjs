@@ -10,6 +10,9 @@ registerHooks({
   resolve(spec, ctx, next) {
     // Details asks for the set's device profile, which needs the TV.
     if (/detailPlaybackInfo/.test(ctx.parentURL || '') && /services\/deviceProfile$/.test(spec)) return { url: 'data:text/javascript,export const getDeviceProfile = async () => null', shortCircuit: true }
+    // The dry run of a start is the TV's playback service, which Silo's preview call does not use.
+    if (/detailPlaybackInfo/.test(ctx.parentURL || '') && /services\/playback$/.test(spec)) return { url: 'data:text/javascript,export const PlayMethod = {}; export const getPlaybackInfo = async () => null', shortCircuit: true }
+    if (/detailPlaybackInfo/.test(ctx.parentURL || '') && /services\/storage$/.test(spec)) return { url: 'data:text/javascript,export const getFromStorage = async () => null', shortCircuit: true }
     if (spec.startsWith('.') && !/\.m?js$/.test(spec)) spec += '.js'
     return next(spec, ctx)
   },
@@ -123,7 +126,7 @@ assert.ok(original(sent[0]).validated_claims.includes(CLAIM))
 
 // Details reads a direct play's reasons from the source, and only from a direct play's own list.
 const { fetchDetailPlaybackInfo } = await import('../pages/Details/detailPlaybackInfo.js')
-const preview = (source, result = {}) => fetchDetailPlaybackInfo({ getPlaybackInfo: async () => ({ ...result, MediaSources: [source] }) }, { itemId: ITEM, serverType: 'jellyfin' })
+const preview = (source, result = {}) => fetchDetailPlaybackInfo({ getPlaybackInfo: async () => null, previewPlaybackInfo: async () => ({ ...result, MediaSources: [source] }) }, { itemId: ITEM, serverType: 'silo' })
 const reasonsOf = async (source, result) => (await preview(source, result)).directPlayReasons
 assert.deepEqual(await reasonsOf({ Id: '1', SupportsDirectPlay: true, TranscodeReasons: ['VideoRangeTypeNotSupported'] }), ['VideoRangeTypeNotSupported'])
 assert.deepEqual(await reasonsOf({ Id: '1', SupportsDirectPlay: true }), [])
