@@ -5,6 +5,7 @@ import {
 	audioChannelsName, audioCodecName, channelLayout, formatBitrate, getHdrType, getVideoCodec, lower, present, videoCodecName
 } from './mediaStreamFacts';
 import {dolbyVisionProfile} from './videoRange';
+import {buildForkNotes} from './playbackInfoNotes';
 
 // The playback information rows, read from what Jellyfin and Emby both put in the media source
 // and its transcoding url.
@@ -270,7 +271,8 @@ export const buildPlaybackInfo = ({
 	hostAudioOutput,
 	hostDisplay,
 	droppedFrames,
-	transcodingInfo
+	transcodingInfo,
+	settings
 }) => {
 	const source = session?.mediaSource || {};
 	const capabilities = session?.capabilities || {};
@@ -356,7 +358,10 @@ export const buildPlaybackInfo = ({
 		note && {note},
 		{label: $L('Why'), value: why.join('\n')},
 		{label: $L('Bitrate'), value: bitrate},
-		{label: $L('Quality Limit'), value: maxBitrate > 0 ? `${Number((maxBitrate / 1000000).toFixed(1))} Mbps` : null}
+		{label: $L('Quality Limit'), value: maxBitrate > 0 ? `${Number((maxBitrate / 1000000).toFixed(1))} Mbps` : null},
+		// What this fork's own settings have to do with it, one line each.
+		...buildForkNotes({method: method === 'DirectPlay' ? 'direct' : 'server', source, reasonKeys: reasons.map(lower), settings: settings || {}, tizen: !!isTizen})
+			.map((n) => ({note: `${n.title}: ${n.text}`}))
 	];
 
 	let videoRows = [];

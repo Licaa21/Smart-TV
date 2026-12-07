@@ -6,9 +6,14 @@ const NEAR_END_TICKS = 300000000
 // A segment shorter than this isn't offered, and one shorter than the second isn't skipped by itself.
 const MIN_PROMPT_TICKS = 30000000
 const MIN_AUTO_SKIP_TICKS = 10000000
-// A seek the viewer makes holds prompts back this long, so the segment it lands in isn't offered.
-const SEEK_PROMPT_HOLD_MS = 1200
-
+// A jump of the position (a seek, a scrub, a skip, the chapter keys) is told by watching the position itself: more than
+// 3 s forward or more than 1 s back offers the segment it lands in again, since a viewer who seeks into an intro
+// wants the Skip button. The position is what the player reports, so a seek that has not landed yet is not seen,
+// and a Tizen seek that lands late is seen when it lands.
+const JUMP_FORWARD_TICKS = 30000000
+const JUMP_BACK_TICKS = 10000000
+// A skip that lands short of the segment's end (a keyframe) does not offer the same segment again for this long.
+const SKIP_SETTLE_MS = 5000
 const promptFor = (seg, ticks) => {
   const total = Math.max(1, (seg.end - seg.start) / TICKS)
   const remaining = Math.max(0, Math.round((seg.end - ticks) / TICKS))
@@ -19,7 +24,8 @@ export const createPopups = (now = Date.now) => {
   // The segment playback is in, offered or not, so a prompt only comes up on the way into one.
   let active = null
   let autoSkipped = []
-  let holdUntil = 0
+  let lastTicks = null
+  let skipped = null
   // The segment on offer, and whether its auto hide ran out (it then only shows with the controls).
   let prompt = null
   let lapsed = false
@@ -41,20 +47,55 @@ export const createPopups = (now = Date.now) => {
       clearPrompt()
       active = null
       autoSkipped = []
-      holdUntil = 0
+      lastTicks = null
+      skipped = null
       credits = false
       nearEndCard = false
       countdown = null
       cardUp = false
       triggered = false
     },
-    // A seek the viewer makes takes the prompt down, and the segment it lands in isn't offered.
-    seeked() {
-      holdUntil = Math.max(holdUntil, now() + SEEK_PROMPT_HOLD_MS)
+    // The viewer's seeks need no word here: check() sees the position jump.
+    seeked() {},
+    // Back. The prompt stays gone until playback leaves the segment and comes back into it.
+    dismissPrompt: clearPrompt,
+    // The channel list button: brings back the prompt of the segment the position is in after Back or the auto hide put it
+    // away, or the Next Up card after it was sent away. False when there is nothing hidden to bring back, which leaves the
+    // key alone. The next check offers it as new, with a clock of its own.
+    reoffer(ticks, { segments, runTicks, hasNext, preroll, s }) {
+      if (prompt) {
+        if (!lapsed) return false
+        clearPrompt()
+        active = null
+        return true
+      }
+      let found = false
+      if (segments) {
+        const nextUpWouldShow = hasNext && !preroll && s.nextUpBehavior !== 'disabled'
+        const outroIsNextUp = s.replaceSkipOutroWithNextUp === true && nextUpWouldShow
+        const seg = (segments.list || []).find((x) => x.end != null && ticks >= x.start && ticks < x.end)
+        if (seg && seg.end - seg.start >= MIN_PROMPT_TICKS) {
+          const action = seg.type === 'intro' ? s.introAction || 'ask' : seg.type === 'outro' ? (outroIsNextUp ? 'none' : s.outroAction || 'ask') : 'ask'
+          if (action === 'ask') {
+            active = null
+            found = true
+          }
+        }
+        const creditsStart = segments.creditsStart != null ? segments.creditsStart : null
+        const nearEndTicks = s.autoPlay ? (s.nextUpTimeout != null ? s.nextUpTimeout : 7) * TICKS : NEAR_END_TICKS
+        const from = Math.min(creditsStart != null ? creditsStart : Infinity, runTicks > 0 ? runTicks - nearEndTicks : Infinity)
+        if (nextUpWouldShow && triggered && ticks >= from) {
+          triggered = false
+          found = true
+        }
+      }
+      return found
+    },
+    // A skip taken from the prompt of the segment that starts at start.
+    skipped(start) {
+      skipped = { start, at: now() }
       clearPrompt()
     },
-    // Back, or a skip. The prompt stays gone until playback leaves the segment and comes back into it.
-    dismissPrompt: clearPrompt,
     // The auto hide ran out.
     lapse() {
       if (prompt) lapsed = true
@@ -79,6 +120,11 @@ export const createPopups = (now = Date.now) => {
       const nearEndTicks = s.autoPlay ? (s.nextUpTimeout != null ? s.nextUpTimeout : 7) * TICKS : NEAR_END_TICKS
       const from = Math.min(creditsStart != null ? creditsStart : Infinity, runTicks > 0 ? runTicks - nearEndTicks : Infinity)
       if (ticks < from) triggered = false
+      // A jump offers the segment it lands in again, and the next episode card to one sent away, with the position as
+      // the only witness.
+      const jumped = lastTicks != null && (ticks - lastTicks > JUMP_FORWARD_TICKS || lastTicks - ticks > JUMP_BACK_TICKS)
+      lastTicks = ticks
+      if (jumped && ticks >= from) triggered = false
       // Set while a skip button is on screen, so the next episode card can hold back.
       let promptVisible = false
 
@@ -91,6 +137,8 @@ export const createPopups = (now = Date.now) => {
         const seg = (segments.list || []).find((x) => x.end != null && ticks >= x.start && ticks < x.end) || null
         let action = 'none'
         if (seg) action = seg.type === 'intro' ? introAction : seg.type === 'outro' ? (outroIsNextUp ? 'none' : outroAction) : 'ask'
+        // The segment a jump lands in counts as entered again, unless it is the one a skip has just left short, or it skips itself.
+        if (jumped && seg && action === 'ask' && !(skipped && skipped.start === seg.start && now() - skipped.at < SKIP_SETTLE_MS)) active = null
         const entered = !!seg && active !== seg.start
         active = seg ? seg.start : null
         const longEnough = !!seg && seg.end - seg.start >= (action === 'auto' ? MIN_AUTO_SKIP_TICKS : MIN_PROMPT_TICKS)
@@ -99,8 +147,6 @@ export const createPopups = (now = Date.now) => {
           autoSkipped.push(seg.start)
           clearPrompt()
           out.skipTo = seg.end
-        } else if (now() < holdUntil) {
-          clearPrompt()
         } else if (entered && action === 'ask' && longEnough) {
           promptVisible = true
           clearPrompt()

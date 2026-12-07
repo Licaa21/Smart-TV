@@ -1094,6 +1094,20 @@ export default function Player(props) {
     setPrompt(r.prompt, r.promptIsNew)
     setNextUp(r.nextUp, r.countdown)
   }
+  // The channel list button brings back the skip prompt of the segment playback is in, or the Next Up card, after Back
+  // or the Auto Hide Skip Button seconds put it away. False when nothing is hidden, which leaves the key alone.
+  function reofferPrompt() {
+    if (s.isLive || !my.info || my.stopped || s.preroll) return false
+    const found = my.popups.reoffer(my.pos * TICKS, {
+      segments: my.segments,
+      runTicks: s.dur * TICKS,
+      hasNext: !!my.next,
+      preroll: s.preroll,
+      s: settings.all(),
+    })
+    if (found) checkPopups(my.pos)
+    return found
+  }
   // The rewindable stretch of a live stream. The live point sits as far behind the range's end as playback first
   // started.
   function updateLiveWindow(t) {
@@ -1233,7 +1247,7 @@ export default function Player(props) {
     // Skipping inside a group skips the segment for everyone.
     if (!party.notifyLocal('seek', p.end / TICKS)) engine.seek(p.end / TICKS)
     dropScrub()
-    my.popups.dismissPrompt()
+    my.popups.skipped(p.start)
     setPrompt(null)
     // A skip taken by hand lands on the seek bar.
     showOsd()
@@ -1285,6 +1299,7 @@ export default function Player(props) {
     armOsdTimer()
   }
   function hideOsd() {
+    dropScrub()
     s.osd = false
     cancel(my.osdTimer)
     focusDefault()
@@ -1430,12 +1445,10 @@ export default function Player(props) {
     engine.play()
     return true
   }
-  // Moving off the bar lands a held scrub where it is and stays paused.
+  // A scrub lands only on OK or Play. Moving off the bar (Up, Down), Back and the controls going away drop it: nothing is
+  // seeked to, and playback carries on if it was playing before.
   function settleHeldScrub() {
-    if (!my.held || s.scrubPos < 0) return
-    noteRewind(seekBase(), s.scrubPos)
-    seekNow(s.scrubPos)
-    s.scrubPos = -1
+    dropScrub()
   }
   // A skip or a chapter jump lands somewhere the scrub knows nothing about, so a held scrub is dropped.
   function dropScrub() {
@@ -2156,6 +2169,7 @@ export default function Player(props) {
       // Only where the platform says the web player's count is worth reading.
       droppedFrames: (playback.getCurrentSession() || {}).capabilities && playback.getCurrentSession().capabilities.watchesDroppedFrames ? engine.droppedFrames() : null,
       transcodingInfo,
+      settings: { allowManyStreams: settings.get('allowManyStreams'), forceCompatibleAv1Transcode: settings.get('forceCompatibleAv1Transcode'), dolbyVisionAsHdr10: settings.get('dolbyVisionAsHdr10'), allowHevcLevel52: settings.get('allowHevcLevel52') },
     })
   // The stats overlay's bitrate is the panel's Bitrate row as it reads before the server's own figure
   // comes in, worked out once per stream.
@@ -3289,6 +3303,7 @@ export default function Player(props) {
           return true
         }
         const shortcut = remoteShortcut(e)
+        if (shortcut === 'recordings' && !s.isLive && s.panel === 'none' && !s.dialog && reofferPrompt()) return true
         if (shortcut === 'guide' && s.isLive) {
           openGuide()
           return true
