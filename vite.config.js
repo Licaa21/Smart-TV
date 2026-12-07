@@ -21,6 +21,8 @@ const shared = {
   define: {
     'process.env.REACT_APP_PLATFORM': JSON.stringify(platform),
     'process.env.REACT_APP_VERSION': JSON.stringify(pkg.version),
+    // The fork's own version, set by fork-tools for a package it builds (FORK_VERSION). Without it Moonfin's stands in.
+    'process.env.REACT_APP_FORK_VERSION': JSON.stringify(process.env.FORK_VERSION || ''),
     'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV || 'production'),
     // The renderer's build flags. Left undefined they stay runtime checks and their code ships.
     __DEV__: false,

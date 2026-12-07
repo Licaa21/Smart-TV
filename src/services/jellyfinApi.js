@@ -14,7 +14,7 @@ import {onSiloTokensRotated, refreshSiloAvatars, siloServerKey, siloSessionFor, 
 import {isPlexServer, registerPlexServer} from '../utils/plexUrls';
 import {registerSiloServer} from '../utils/siloUrls';
 import {readStudioRow} from '../utils/studioRowSort';
-const APP_VERSION = packageJson.version;
+import {clientIdentity} from '../utils/forkIdentity';
 
 const PLATFORM_IDENTITY = {
 	tizen: {appName: 'Moonfin for Tizen', deviceName: 'Samsung Smart TV', tag: 'tizen'},
@@ -23,7 +23,9 @@ const PLATFORM_IDENTITY = {
 	webos: {appName: 'Moonfin for webOS', deviceName: 'LG Smart TV', tag: 'webos'},
 	xbox: {appName: 'Moonfin for Xbox', deviceName: 'Xbox', tag: 'xbox'}
 };
-const {appName: APP_NAME, deviceName: DEVICE_NAME, tag: platformTag} = PLATFORM_IDENTITY[getPlatform()] || PLATFORM_IDENTITY.webos;
+const {appName: platformName, deviceName: DEVICE_NAME, tag: platformTag} = PLATFORM_IDENTITY[getPlatform()] || PLATFORM_IDENTITY.webos;
+// A package the fork built signs in as the fork at the fork's version; the dev server and the browser keep Moonfin's.
+const {appName: APP_NAME, appVersion: APP_VERSION} = clientIdentity(platformName, packageJson.version, process.env.REACT_APP_FORK_VERSION);
 
 let deviceId = null;
 let currentServer = null;

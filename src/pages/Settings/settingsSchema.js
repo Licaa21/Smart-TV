@@ -124,6 +124,7 @@ import {overlaySwatchColor} from '../../theme/overlayColors.js';
 import {getKeyboardStyleOptions} from '../../ui/components/account/keyboardStyles.js';
 import {MAX_SUBTITLE_DOWNLOAD_LANGUAGES} from '../../ui/components/modals/remoteSubtitleUtils.js';
 import {anyRowIs, everyRowShowsBand, mixesSpacing, rowTypesOf} from '../../utils/homeRowTypes.js';
+import {getDisplayVersion} from '../../services/versionChecker.js';
 
 // Every settings screen as data. Settings.jsx draws it and the search index reads it, so a
 // row only has to be written once.
@@ -1367,7 +1368,7 @@ export const SETTINGS_SCHEMA = [
 				rows: [
 					{kind: KIND.CUSTOM, id: 'aboutHeader', render: 'aboutHeader'},
 					{kind: KIND.SECTION, id: 'appInfo', label: () => $L('APP INFO')},
-					{kind: KIND.INFO, id: 'appVersion', label: () => $L('Version'), value: () => process.env.REACT_APP_VERSION || '0.0.0', icon: 'info_outline', onSelect: (ctx) => ctx.actions.pressVersion()},
+					{kind: KIND.INFO, id: 'appVersion', label: () => $L('Version'), value: () => getDisplayVersion(), icon: 'info_outline', onSelect: (ctx) => ctx.actions.pressVersion()},
 					{
 						kind: KIND.INFO,
 						id: 'platform',

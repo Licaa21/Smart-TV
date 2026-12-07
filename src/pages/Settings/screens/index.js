@@ -8,6 +8,7 @@ import { clearTmdbReviewsCache } from '../../../utils/tmdbReviews.js'
 import * as account from './account.js'
 import * as editors from './editors.js'
 import * as social from './social.js'
+import { getDisplayVersion } from '../../../services/versionChecker.js'
 
 export const SCREENS = {}
 
@@ -17,7 +18,7 @@ const aboutHeader = () => ({
   block: 'aboutHeader',
   k: 'aboutHeader',
   h: 262.12,
-  version: $L('Version {version}').replace('{version}', process.env.REACT_APP_VERSION || '0.0.0'),
+  version: $L('Version {version}').replace('{version}', getDisplayVersion()),
 })
 
 export const CUSTOM = {

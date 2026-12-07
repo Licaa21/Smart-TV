@@ -1,20 +1,30 @@
-// Checks GitHub's releases for a newer version at most once a day, and stays quiet about one the
-// user dismissed. A release only counts when it carries this platform's package.
+// Checks the fork's GitHub releases (Licaa21/Smart-TV, tags fork-v<x.y.z>) for a newer version at every start, and
+// stays quiet about one the user dismissed. A release only counts when it carries this platform's package.
 
 import $L, {stringFiles} from './i18n.js';
 
 import {getFromStorage, saveToStorage} from './storage';
 import {isTizen, isVega, isWebOS, isXbox} from '../platform';
 import packageJson from '../../package.json';
-const APP_VERSION = packageJson.version;
+import {FORK_RELEASES_URL, newestRelease, versionOfTag} from '../utils/forkIdentity.js';
+// A package built by fork-tools carries the fork's own version, and the check watches the fork's releases for a newer
+// one. Anywhere else (the dev server, the browser) there is none, and Moonfin's own version stands in.
+const APP_VERSION = process.env.REACT_APP_FORK_VERSION || packageJson.version;
 
-const GITHUB_RELEASES_URL = 'https://api.github.com/repos/Moonfin-Client/Smart-TV/releases';
-const CHECK_COOLDOWN_HOURS = 24;
+const GITHUB_RELEASES_URL = FORK_RELEASES_URL;
+// The fork has few releases to ask about, so every start asks, which is what a package being tried needs to see its update.
+const CHECK_COOLDOWN_HOURS = 0;
 const STORAGE_KEY_LAST_CHECK = 'version_last_check';
 const STORAGE_KEY_DISMISSED_VERSION = 'version_dismissed';
 
 const getCurrentVersion = () => {
 	return APP_VERSION;
+};
+
+// What Settings shows as the version: Moonfin's, with the fork's after it on a package the fork built.
+export const getDisplayVersion = () => {
+	const moonfin = process.env.REACT_APP_VERSION || '0.0.0';
+	return process.env.REACT_APP_FORK_VERSION ? `${moonfin} (Lica's Fork ${process.env.REACT_APP_FORK_VERSION})` : moonfin;
 };
 
 // -1, 0 or 1 as v1 is older than, the same as or newer than v2.
@@ -93,7 +103,7 @@ const releaseHasPlatformAsset = (release) => {
 	return assets.some(a => a.name?.toLowerCase().endsWith(ext));
 };
 
-// The newest of the last 10 releases that carries this platform's package.
+// The highest version of the last 10 releases that carries this platform's package.
 const fetchLatestRelease = async () => {
 	try {
 		const response = await fetch(`${GITHUB_RELEASES_URL}?per_page=10`, {
@@ -110,14 +120,7 @@ const fetchLatestRelease = async () => {
 		const releases = await response.json();
 		if (!Array.isArray(releases)) return null;
 
-		for (const release of releases) {
-			if (release.draft || release.prerelease) continue;
-			if (releaseHasPlatformAsset(release)) {
-				return release;
-			}
-		}
-
-		return null;
+		return newestRelease(releases, releaseHasPlatformAsset, compareVersions);
 	} catch (e) {
 		console.warn('[VERSION] Failed to fetch release info:', e);
 		return null;
@@ -139,7 +142,7 @@ export const checkForUpdatesDetailed = async () => {
 		const releaseInfo = await fetchLatestRelease();
 		await markChecked();
 		if (!releaseInfo || !releaseInfo.tag_name) return {status: 'error', currentVersion};
-		const latestVersion = releaseInfo.tag_name.replace(/^v/, '');
+		const latestVersion = versionOfTag(releaseInfo.tag_name);
 		if (compareVersions(currentVersion, latestVersion) < 0) {
 			return {status: 'update', currentVersion, latestVersion};
 		}
@@ -181,7 +184,7 @@ export const checkForUpdates = async (forceCheck = false, {includeDismissed = fa
 		return null;
 	}
 
-	const latestVersion = releaseInfo.tag_name.replace(/^v/, '');
+	const latestVersion = versionOfTag(releaseInfo.tag_name);
 
 	if (compareVersions(currentVersion, latestVersion) < 0) {
 		const dismissed = !includeDismissed && await isVersionDismissed(latestVersion);

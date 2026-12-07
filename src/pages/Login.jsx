@@ -44,6 +44,7 @@ import { reactive } from '../state/reactive.js'
 import { enterApp } from '../state/shell/gate.js'
 import { requestExit } from '../state/shell/exit.js'
 import { router } from '../app/router.js'
+import { getDisplayVersion } from '../services/versionChecker.js'
 
 // The sign-in screens: the server list with discovery and the Add Server panel, who's watching,
 // sign in with Quick Connect or a password, Emby Connect, Plex, and the error lines they show. A
@@ -156,7 +157,7 @@ export default function Login(props) {
     scroll: 0,
     dormant: false,
   })
-  const version = process.env.REACT_APP_VERSION || ''
+  const version = getDisplayVersion()
   const bold = uiFont('bold')
   const medium = uiFont('medium')
   const regular = uiFont()
