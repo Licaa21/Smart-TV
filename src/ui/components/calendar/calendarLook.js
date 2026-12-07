@@ -133,7 +133,7 @@ export { thumbOf }
 const sized = (url, size) =>
   url ? url.replace(/\/t\/p\/(original|w\d+)\//, `/t/p/${size}/`).replace(/\._V1_\.(jpg|png)$/, `._V1_UX${size.slice(1)}_.$1`) : null
 // The server's own picture is drawn as it is, and any other is TMDB's or Radarr's.
-export const artUrl = (url, thumb) => (!url ? '' : //Items/[^/]+/Images//.test(url) ? url : seerrImage(sized(url, thumb ? 'w300' : 'w1280')) || '')
+export const artUrl = (url, thumb) => (!url ? '' : url.indexOf('/Images/') > 0 && url.indexOf('/Items/') > 0 ? url : seerrImage(sized(url, thumb ? 'w300' : 'w1280')) || '')
 
 const problemText = (problem) => {
   switch (problem) {
