@@ -115,7 +115,8 @@ if (target === 'webos') {
   const dir = stage('<script src="$WEBAPIS/webapis/webapis.js"></script>\n    ')
   cpSync(join(meta, 'icon.png'), join(dir, 'icon.png'))
   cpSync(join(meta, 'service'), join(dir, 'service'), { recursive: true })
-  let config = readFileSync(join(meta, 'config.xml'), 'utf8').replace(/(<widget\b[^>]*\bversion=")[^"]*/, `$1${version}`)
+  // The TV and the TV-Store show the version in config.xml, so a package the fork builds carries the fork's (FORK_VERSION).
+  let config = readFileSync(join(meta, 'config.xml'), 'utf8').replace(/(<widget\b[^>]*\bversion=")[^"]*/, `$1${process.env.FORK_VERSION || version}`)
   if (test) {
     config = swap(config, 'id="http://moonfin.org/tizen"', 'id="http://moonfin.org/solidtv"')
     config = swap(config, 'id="MoonfinApp.moonfin" package="MoonfinApp"', 'id="MnfnSolid1.Moonfin" package="MnfnSolid1"')
