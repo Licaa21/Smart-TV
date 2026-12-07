@@ -14,7 +14,9 @@ import {isSiloSystemInfo} from './siloMapper';
 const REQUEST_TIMEOUT = 1200;
 // Fire TV probes fewer addresses at once, since the probes share its one slow thread with the UI and each Plex or
 // Silo probe goes through the shell.
-const MAX_IN_FLIGHT = isVega() ? 8 : 16;
+// A dead address makes a request wait out its whole timeout, so a walk of a subnet is mostly waiting, and more of it at once is
+// what shortens it (the fork asks 32 at once where upstream asks 16).
+const MAX_IN_FLIGHT = isVega() ? 8 : 32;
 const COMMON_PORTS = [8096, 8920];
 // Plex answers on its own port, over plain http on a LAN, since its certificate names a plex.direct host and not the address.
 const PLEX_PORT = 32400;
@@ -23,6 +25,12 @@ const PLEX_ADDRESS = new RegExp(`:${PLEX_PORT}$`);
 // packaged TV app can't hear, so it's asked like the rest, over plain http on a LAN.
 const SILO_PORTS = [8080, 8090];
 const SILO_ADDRESS = new RegExp(`^http://.*:(${SILO_PORTS.join('|')})$`);
+// The fork's own server answers on a port of its own, which a TV cannot learn from a broadcast the way the phone apps do, so a
+// subnet walk asks it too. Plain http only, since a server on a port of its own at home has no certificate.
+const EXTRA_PORTS = [2364];
+// Where the walk goes when the TV could not tell its own subnet (a TV that hides its address from WebRTC): the two a home router
+// hands out most.
+export const FALLBACK_PREFIXES = ['192.168.1', '192.168.0'];
 const WEBRTC_GATHER_TIMEOUT = 2200;
 const WEBRTC_POLL_INTERVAL = 120;
 
@@ -375,7 +383,7 @@ const collectPrivateIpv4FromWebRtc = async () => {
 	return found;
 };
 
-const buildPrivateSubnetCandidates = ({prefixes, currentHostByPrefix, originScheme}) => {
+export const buildPrivateSubnetCandidates = ({prefixes, currentHostByPrefix, originScheme}) => {
 	const names = Object.keys(prefixes);
 	if (names.length === 0) return [];
 
@@ -404,12 +412,16 @@ const buildPrivateSubnetCandidates = ({prefixes, currentHostByPrefix, originSche
 			}
 			if (schemes.indexOf('http') >= 0) {
 				candidates.push('http://' + host + ':' + PLEX_PORT);
+				EXTRA_PORTS.forEach((port) => candidates.push('http://' + host + ':' + port));
 				SILO_PORTS.forEach((port) => candidates.push('http://' + host + ':' + port));
 			}
 		}
 	}
 
-	return candidates;
+	// The ports a server is likely on go first, on every address, so one high in the subnet is reached after a few hundred
+	// requests and not after the whole walk.
+	const likely = schemes.indexOf('http') >= 0 ? /^http:\/\/[^/]+:(8096|2364)$/ : /^https:\/\/[^/]+:8096$/;
+	return candidates.filter((url) => likely.test(url)).concat(candidates.filter((url) => !likely.test(url)));
 };
 
 // A platform may know the device's own address where the page can't find it,
@@ -442,6 +454,8 @@ const discoverPrivateSubnet = async (state) => {
 	const deviceOctets = parseIpv4(deviceIp);
 	if (deviceOctets && isPrivateIpv4(deviceOctets)) remember(deviceOctets);
 	webRtcIps.forEach(remember);
+
+	if (Object.keys(prefixes).length === 0) FALLBACK_PREFIXES.forEach((prefix) => { prefixes[prefix] = true; });
 
 	const candidates = buildPrivateSubnetCandidates({
 		prefixes,
