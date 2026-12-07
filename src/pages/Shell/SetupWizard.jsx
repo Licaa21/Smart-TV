@@ -62,6 +62,8 @@ export default function SetupWizard() {
     focusId: '',
     expanded: false,
     offerMoonbase: false,
+    moonbaseBusy: false,
+    moonbaseAdded: false,
     picker: null,
     pickIndex: 0,
     pickScroll: 0,
@@ -364,21 +366,36 @@ export default function SetupWizard() {
     pickTo(0)
   }
   const moonbaseAction = async (value) => {
+    if (s.moonbaseBusy) return
     if (value === 'install') {
       toast($L('Adding Moonbase...'))
+      s.moonbaseBusy = true
       try {
         await installMoonbase(api)
-        if (!gone) openMoonbase(true)
+        if (gone) return
+        // The row now offers the restart, whether or not the viewer is looking at the list.
+        s.moonbaseAdded = true
+        if (!s.picker) openMoonbase(true)
       } catch (err) {
         toast($L('Moonbase could not be added: {error}').replace('{error}', (err && err.message) || ''))
+      } finally {
+        s.moonbaseBusy = false
       }
     } else if (value === 'restart') {
+      s.moonbaseBusy = true
       try {
         await api.restartServer()
         toast($L('The server is restarting'))
-        if (!gone) s.offerMoonbase = false
+        if (gone) return
+        // The row goes, so focus moves to the one above it.
+        const ids = columnIds()
+        const above = ids[ids.indexOf('moonbase') - 1] || 'next'
+        s.offerMoonbase = false
+        focusTo(above)
       } catch (err) {
         toast($L('The server could not be restarted: {error}').replace('{error}', (err && err.message) || ''))
+      } finally {
+        s.moonbaseBusy = false
       }
     }
   }
@@ -451,7 +468,9 @@ export default function SetupWizard() {
       s.expanded = !s.expanded
       s.scroll = colScroll()
     } else if (id === 'set-preferDefaultAudioTrack') pick('preferDefaultAudioTrack', !selectedFor('preferDefaultAudioTrack'))
-    else if (id === 'moonbase') openMoonbase(false)
+    else if (id === 'moonbase') {
+      if (s.offerMoonbase && !s.moonbaseBusy) openMoonbase(s.moonbaseAdded)
+    }
     else if (/^set-/.test(id)) openPicker(id.slice(4))
   }
   const shownValue = () => `opt-${shown() ? shown().value : ''}`

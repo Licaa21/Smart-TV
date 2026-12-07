@@ -2205,11 +2205,21 @@ export default function Player(props) {
     closePanel()
     seekTo(ticks / TICKS)
   }
-  // The player stays in the history, so Back from the person's page returns to it (and plays on from where it stopped).
+  // The player stays in the history, so Back from the person's page returns to it. Its entry is rewritten to open what is playing
+  // now (not the item it was first opened on) with no start position, so it plays on from where it stopped.
   async function onCastMember(person) {
     if (!person || !person.Id) return
     my.recovery.abandon('the viewer left the player')
     await stopSession()
+    const entry = router.state
+    const now = my.item && my.item.Id
+    const sameItem = !now || now === props.id
+    ;[entry.data, entry.params].forEach((bag) => {
+      if (!bag) return
+      ;['startPositionTicks', 'resume', 'queue', 'prerolls', 'serverShuffle'].forEach((key) => delete bag[key])
+      if (!sameItem) ['mediaSourceId', 'subtitleStreamIndex', 'pinVersion'].forEach((key) => delete bag[key])
+      if (now && 'id' in bag) bag.id = now
+    })
     router.to(`/person/${person.Id}`)
   }
   // A new cap loads the item again from where it is.

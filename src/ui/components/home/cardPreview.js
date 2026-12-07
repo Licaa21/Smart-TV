@@ -219,7 +219,7 @@ export const createCardPreview = ({ getSettings, api, platform, onPhase, onActiv
         if (!target || !server.serverUrl || !server.token) return stop('unavailable')
         const source = target.MediaSources[0]
         // The same audio settings the player picks with, anime's own audio language included.
-        const audioSettings = await audioSettingsForItem(getSettings() || {}, target).catch(() => getSettings() || {})
+        const audioSettings = server.serverType === 'plex' ? getSettings() || {} : await audioSettingsForItem(getSettings() || {}, target).catch(() => getSettings() || {})
         if (!isActive(id)) return
         entry.playSessionId = newPlaySessionId()
         entry.startTime = entry.trailer ? 0 : previewStartSeconds(target)
