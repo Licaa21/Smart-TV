@@ -261,6 +261,7 @@ const makeActions = (page, data) => {
     openDetailButtons: () => push({ view: 'buttonLayout', kind: 'detail', returnFocusTo: 'setting-detailButtons' }),
     openOsdButtons: () => push({ view: 'buttonLayout', kind: 'osd', returnFocusTo: 'setting-osdButtons' }),
     openDetailMetadata: () => push({ view: 'buttonLayout', kind: 'metadata', returnFocusTo: 'setting-detailMetadata' }),
+    openAudioCodecs: () => push({ view: 'buttonLayout', kind: 'audioCodec', returnFocusTo: 'setting-audioCodecOrder' }),
     openDetailSections: () => push({ view: 'detailSections', returnFocusTo: 'setting-detailSections' }),
     openDiagnostics: () => push({ view: 'diagnostics', returnFocusTo: 'setting-diagnostics' }),
     // Turning the PIN off, changing it and removing it all take the current one first.

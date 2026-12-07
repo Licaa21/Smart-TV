@@ -31,11 +31,12 @@ export const settingsFaces = (clean) => {
     titleShadow: clean ? undefined : glow,
     // The title stays onSurface under every theme, and only the glow changes.
     titleColor: null,
-    section: bodyFace(''),
+    // A heading with a letter the atlas lacks (Romanian ș and ț) draws in the canvas face.
+    section: bodyFace,
     sectionSize,
     sectionLH: 28.65,
     sectionSpacing: (themed && themeSpacing()) || 2,
-    sectionDy: reDy(20.03, sectionSize, bodyFace('')),
+    sectionDy: (text) => reDy(20.03, sectionSize, bodyFace(text)),
     bubble: bodyFace,
     bubbleSize,
     bubbleSpacing: (themed && themeSpacing()) || 0.83,

@@ -181,12 +181,12 @@ export default function SettingsList(props) {
                 const s = sections.item(k)
                 return (
                   <text
-                    fontFamily={faces().section}
+                    fontFamily={faces().section(s().text)}
                     fontSize={faces().sectionSize}
                     letterSpacing={faces().sectionSpacing}
                     lineHeight={faces().sectionLH}
                     x={26.71}
-                    y={s().y + 35.09 + faces().sectionDy}
+                    y={s().y + 35.09 + faces().sectionDy(s().text)}
                     maxWidth={COLUMN_W - 53.6}
                     color={p().accent}
                   >

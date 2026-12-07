@@ -7,6 +7,7 @@ import {selectCompatibleAlternateAudio} from '../utils/alternateAudio';
 import {serverLogger} from './serverLogger';
 import {TEXT_SUBTITLE_CODECS, isAssSubtitleCodec, isPgsSubtitleCodec, isBurnInSubtitleCodec, isInBandSubtitleTrack, isEmbedDeliveredText, isMatroskaContainer} from '../utils/subtitleCodecs';
 import {applyProfileTuning, preferMpegTsHlsForLive, transcodesAudioCodec} from '../utils/deviceProfileTuning';
+import {audioSettingsForItem as animeAudioSettingsFor} from '../utils/animeAudio';
 import {findNextInSeason, findNextSeason, firstPlayableEpisode} from '../utils/nextEpisode';
 import {videoRangeTypeOf} from '../utils/videoRange';
 import {getVolumeState, lastVolumeState} from './systemVolume';
@@ -1168,6 +1169,10 @@ export const fetchSubtitleData = async (subtitleStream) => {
 		return null;
 	}
 };
+
+// The settings an item's audio track is picked with: anime has an audio language of its own.
+export const audioSettingsForItem = (settings, item) =>
+	animeAudioSettingsFor(settings, item, (owner, id) => getApiForItem(owner).getItem(id));
 
 // Chapters live on the item, not on the media source.
 export const fetchItemChapters = async (itemId, item) => {

@@ -51,6 +51,14 @@ export const defaultSettings = {
 	fallbackAudioLanguage: '',
 	preferDefaultAudioTrack: false,
 	preferAudioDescription: false,
+	// Pick a 2.0 track over a 5.1 one of the same language and codec. Only ranks, never limits.
+	preferStereoAudio: false,
+	// Start a series on the track last picked in it. The picks are kept while this is off.
+	rememberSeriesAudio: true,
+	// Anime has a language pair of its own. Empty follows the default one.
+	animeAudioLanguage: '',
+	animeFallbackAudioLanguage: '',
+	// No audioCodecOrder until one is saved. Tracks then rank by language and flags, then channels.
 	fallbackSubtitleLanguage: '',
 	// Languages a subtitle download searches. Empty searches the one the
 	// player guesses. Kept on this device, not synced.

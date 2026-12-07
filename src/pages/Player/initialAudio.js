@@ -3,10 +3,11 @@ import {matchSeriesTrackIndex} from '../../utils/seriesTrackPrefs';
 
 /**
  * The audio track remembered for this title, or else for its series when one of the
- * episode's own tracks can still be it. Null leaves the choice to the language preferences.
+ * episode's own tracks can still be it. Null leaves the choice to the language preferences, which is
+ * also what a viewer who turned remembering off gets (the picks are still kept).
  */
-export const resolveSeriesAudio = async (item, audioStreams) => {
-	if (!item?.Id || !audioStreams?.length) return null;
+export const resolveSeriesAudio = async (item, audioStreams, enabled = true) => {
+	if (!enabled || !item?.Id || !audioStreams?.length) return null;
 
 	const itemIndex = await getItemAudioPref(item.Id);
 	const itemTrack = itemIndex != null ? audioStreams.find((stream) => stream.index === itemIndex) : null;

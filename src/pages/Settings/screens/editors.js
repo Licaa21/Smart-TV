@@ -16,6 +16,7 @@ import { isSupportedSlider, loadDiscoverSliders, reconcileSliderRows } from '../
 import { getSeerrHomeRowConfigs, SEERR_CONFIG_TO_SECTION } from '../../../utils/seerrHomeRows.js'
 import { seasonalCountryLabel, seasonalTitle } from '../../../utils/seasonalTitles.js'
 import { SEASONAL_COUNTRY_OPTIONS, SEASONAL_HOLIDAYS } from '../../../utils/seasonalRow.js'
+import { AUDIO_CODECS, AUDIO_CODEC_ORDER_KEY } from '../../../utils/audioCodecs.js'
 import { ordered, hiddenSet, withUnknownIds, DETAIL_BUTTONS, OSD_BUTTONS, DETAIL_ORDER_KEY, DETAIL_HIDDEN_KEY, OSD_ORDER_KEY, OSD_HIDDEN_KEY } from '../../../utils/buttonLayout.js'
 import { DETAIL_METADATA, DETAIL_METADATA_ORDER_KEY, DETAIL_METADATA_HIDDEN_KEY } from '../../../utils/detailMetadataLayout.js'
 import { DETAIL_SECTION_GROUPS, offeredSections, sectionVisibility, toggleHiddenSection } from '../../../utils/detailSectionLayout.js'
@@ -490,8 +491,16 @@ const LAYOUT_ICONS = {
     upcomingEpisodeDate: 'event_available_outlined', genres: 'category_outlined', seerrAvailability: 'cloud_download_outlined',
   },
 }
-const LAYOUT_TITLES = { osd: () => $L('Player Buttons'), metadata: () => $L('Metadata Row'), detail: () => $L('Action Buttons') }
+// The codec ranking rides on the same editor as an order with nothing to switch off.
+LAYOUT_ICONS.audioCodec = Object.fromEntries(AUDIO_CODECS.map((codec) => [codec.id, 'audiotrack']))
+const LAYOUT_TITLES = {
+  osd: () => $L('Player Buttons'),
+  metadata: () => $L('Metadata Row'),
+  detail: () => $L('Action Buttons'),
+  audioCodec: () => $L('Audio Codec Priority'),
+}
 const LAYOUT_DESCRIPTIONS = {
+  audioCodec: () => $L('Order the codecs from best to worst. Your audio language is applied before this, so the ranking only decides between tracks in the same language.'),
   osd: () => $L('Playback controls are always shown. Everything below is up to you.'),
   metadata: () => $L('Turn metadata items on or off, and arrange the order they appear on the details screen.'),
   detail: () => $L('Play is always first. Everything else is up to you.'),
@@ -501,6 +510,7 @@ const LAYOUT_DESCRIPTIONS = {
 // Keep as Complete is only offered when the server has Live TV and its recordings can be managed, and
 // Add to My Recordings when it has Live TV and the plugin keeps recording owners.
 const layoutKeys = (kind, hasLiveTv) => {
+  if (kind === 'audioCodec') return { catalog: AUDIO_CODECS, orderKey: AUDIO_CODEC_ORDER_KEY, hiddenKey: null }
   if (kind === 'osd') return { catalog: OSD_BUTTONS, orderKey: OSD_ORDER_KEY, hiddenKey: OSD_HIDDEN_KEY }
   if (kind === 'metadata') return { catalog: DETAIL_METADATA, orderKey: DETAIL_METADATA_ORDER_KEY, hiddenKey: DETAIL_METADATA_HIDDEN_KEY }
   const offered = { keepAsComplete: canKeepAsComplete() && hasLiveTv, addToMyRecordings: ownersSupported() && hasLiveTv }
@@ -537,7 +547,7 @@ SCREENS.buttonLayout = {
           title: $L(btn.label),
           subtitle: btn.subtitle ? $L(btn.subtitle) : '',
           icon: LAYOUT_ICONS[kind][btn.id] || 'tune',
-          buttons: true,
+          buttons: kind !== 'audioCodec',
           enabled: btn.enabled,
           isFirst: index === 0,
           isLast: index === list.length - 1,
@@ -565,6 +575,10 @@ SCREENS.buttonLayout = {
     const s = settings.all()
     const kind = LAYOUT_TITLES[view.kind] ? view.kind : 'detail'
     const { catalog, orderKey, hiddenKey } = layoutKeys(kind, page.ctx.hasLiveTv)
+    if (!hiddenKey) {
+      settings.update({ [orderKey]: view.buttons.map((b) => b.id) })
+      return
+    }
     const merged = withUnknownIds(
       catalog,
       { order: view.buttons.map((b) => b.id), hidden: view.buttons.filter((b) => !b.enabled).map((b) => b.id) },
