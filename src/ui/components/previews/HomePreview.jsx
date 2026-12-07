@@ -27,6 +27,7 @@ import { gradientUrl } from './mediaBarKit.js'
 import { SAMPLE_RATINGS, ratedSample } from './sampleRatings.js'
 import { rowsColumn, peekRow, navbarFallback, homeRowsFallback } from './homeLayout.js'
 import { COVER, borderOf, coverAt, lineCount } from './kit.js'
+import { useUprightAvatar } from '../../../utils/uprightAvatar.js'
 
 // The Home previews on the 960 by 540 design screen, by [pick].kind:
 // - home: the navbar where it's set over the rows, with the backdrop Home would draw. [pick]
@@ -133,10 +134,10 @@ export default function HomePreview(props) {
     return previewEntries(props.s, store, left(), liveTv()).map((e, i) => ({ k: e.key, icon: e.icon, label: e.label, color: pal.navColorForSlot(i) || pal.onSurfaceA(0.6) }))
   })
   const clock = () => (props.s.showClock === false ? '' : formatClockTime(new Date(), props.s.clockDisplay))
-  const avatar = () => {
+  const avatar = useUprightAvatar(() => {
     const u = store.user
     return u && u.PrimaryImageTag ? userImageUrl(getServerUrl(), u.Id, u.PrimaryImageTag) : ''
-  }
+  })
   const initial = () => {
     const u = store.user
     return u && u.Name ? u.Name.charAt(0).toUpperCase() : '?'

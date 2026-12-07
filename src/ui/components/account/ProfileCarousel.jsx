@@ -6,6 +6,7 @@ import { robotoWidth } from '../shell/MessageMarkdown.js'
 import { hex } from '../../color.js'
 import { DP, motion, textWidth, themeDy } from './look.js'
 import { rgba } from '../../theme.js'
+import { useUprightAvatar } from '../../../utils/uprightAvatar.js'
 
 // The profile faces in a strip, the selected one big in the middle with its name and lines under
 // it, and dots when there's more than one. The whole strip is one focus stop. Left and Right move
@@ -80,6 +81,7 @@ export default function ProfileCarousel(props) {
   const Face = (fp) => {
     const item = fp.item
     const slot = createMemo(() => slotOf(fp.index(), sel(), props.reach || REACH))
+    const image = useUprightAvatar(() => item.imageUrl)
     const initial = item.imageUrl ? '' : initialOf(item.name)
     const ring = () => (slot().distance === 0 ? 1 : 0)
     return (
@@ -142,12 +144,12 @@ export default function ProfileCarousel(props) {
         <Show when={!item.imageUrl && !initial}>
           <view x={73.461} y={73.461} width={133.566} height={133.566} src="icons/acc_person.webp" color={c().base + '99'} />
         </Show>
-        <Show when={item.imageUrl}>
+        <Show when={image()}>
           <view
             width={280.488}
             height={280.488}
             borderRadius={140.244}
-            src={item.imageUrl}
+            src={image()}
             textureOptions={{ resizeMode: { type: 'cover' } }}
           />
         </Show>

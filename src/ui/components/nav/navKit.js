@@ -3,6 +3,7 @@ import $L from '../../../services/i18n.js'
 import { createMemo, createSignal, onCleanup } from 'solid-js'
 import * as settings from '../../../state/settings.js'
 import { formatClockTime, shiftedNow } from '../../../utils/clock.js'
+import { useUprightAvatar } from '../../../utils/uprightAvatar.js'
 import { textReady } from '../../text.js'
 import { userImageUrl } from '../../images.js'
 import { onFriendsChange } from './friends.js'
@@ -55,7 +56,8 @@ export const sameFields = (a, b) => {
 }
 
 export const navUser = (store) => ({
-  avatar: createMemo(() => {
+  // Turned the right way up, since the renderer ignores the flag a phone photo carries.
+  avatar: useUprightAvatar(() => {
     const u = store.user
     return u && u.PrimaryImageTag ? userImageUrl(store.serverUrl, store.userId, u.PrimaryImageTag) : ''
   }),
