@@ -66,6 +66,8 @@ export const defaultSettings = {
 	preferSdhSubtitles: false,
 	preferTextSubtitles: false,
 	preferExternalSubtitles: false,
+	quickSubtitleToggle: false,
+	quickSubtitleToggleToast: true,
 	// Stays on this device.
 	rewindSubtitles: false,
 	// The second subtitle track's settings stay on this device. A size of 0 and an empty
@@ -357,6 +359,7 @@ export const defaultSettings = {
 	detailOriginalTitleMode: 'off',
 	detailButtonsMaxVisible: 0,
 	personalRatingStyle: 'thumbs',
+	personalRatingIntervals: 11,
 	detailExpandedTabs: true,
 	detailShowFullDate: false,
 	hideDetailsMediaDescription: false,

@@ -45,7 +45,7 @@ export const classicActions = (p, tracks) => {
     { id: 'watchWithGroup', when: p.inSyncPlayGroup && !isBook && t !== 'Photo' && t !== 'Person', icon: 'group', label: $L('Watch with group') },
     { id: 'watched', when: true, icon: 'watched', label: ud.Played ? $L('Watched') : $L('Mark as Watched'), state: ud.Played ? 'watched' : '' },
     { id: 'favorite', when: true, icon: 'favorite', label: ud.IsFavorite ? $L('Favorited') : $L('Favorite'), state: ud.IsFavorite ? 'favorited' : '' },
-    { id: 'personalRating', when: p.showsPersonalRating, icon: ratingIcon(p.ratingStyle, ud), label: ratingLabel(p.ratingStyle, ud) },
+    { id: 'personalRating', when: p.showsPersonalRating, icon: ratingIcon(p.ratingStyle, ud), label: ratingLabel(p.ratingStyle, ud, p.ratingIntervals) },
     { id: 'playbackInfo', when: p.supportsMediaSourceSelection && !isSeries && !isSeason && t !== 'BoxSet', icon: 'core_info_outline', label: $L('Playback Info') },
     { id: 'goToSeries', when: goToSeries, icon: 'series', label: $L('Go to Series') },
     { id: 'playlist', when: true, icon: 'playlist', label: $L('Add to Playlist') },

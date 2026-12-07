@@ -31,6 +31,7 @@ export const PlayMethod = {
 
 const isPlexCreds = (creds) => (creds?.serverType || jellyfinApi.getServerType()) === 'plex';
 const isSiloCreds = (creds) => (creds?.serverType || jellyfinApi.getServerType()) === 'silo';
+const reportsLiveStream = (creds) => ['jellyfin', 'emby'].includes(creds?.serverType || jellyfinApi.getServerType());
 // Plex and Silo hand subtitles out as files at their own addresses, which are parsed here.
 const servesSidecars = (creds) => isPlexCreds(creds) || isSiloCreds(creds);
 
@@ -179,6 +180,14 @@ const closeLiveStreamOnce = async (session) => {
 	}
 };
 
+// Jellyfin lets go of the stream a session last reported when the app's socket closes, and Emby once
+// the session goes quiet, which covers an app that's killed. Each report replaces the one before, so
+// they all name it. Once the start has, the stop is what releases it, and a close as well would count
+// out another viewer.
+const reportedLiveStream = (session) => (session.liveStreamReported && !session.liveStreamClosed
+	? {LiveStreamId: session.liveStreamId}
+	: null);
+
 // Plex keeps a replaced play session listed as playing, with its transcoder running, until it's told the session ended,
 // so it's stopped where it last reported.
 const endReplacedPlexSession = (previous, next) => {
@@ -198,6 +207,9 @@ const replaceSession = (session) => {
 	currentSession = session;
 	resetReporting();
 	if (previous && previous !== session) {
+		// The server still has the stream down as reported, so the new session's stop has to name it even
+		// if it ends before its own start.
+		if (previous.liveStreamId === session.liveStreamId && reportedLiveStream(previous)) session.liveStreamReported = true;
 		closeLiveStreamOnce(previous);
 		endReplacedPlexSession(previous, session);
 	}
@@ -541,7 +553,8 @@ const extractSubtitleStreams = (mediaSource, itemId = null, creds = null, assBur
 				inBand,
 				inBandText,
 				deliveryUrl: deliveryUrl,
-				deliveryMethod: s.DeliveryMethod
+				deliveryMethod: s.DeliveryMethod,
+				syncKey: s.SiloSyncKey || null
 			};
 		});
 };
@@ -1627,12 +1640,14 @@ export const reportStart = async (positionTicks = 0) => {
 	resetReporting();
 	// Once playback starts again, a stop at the same position is a new one.
 	delete currentSession.lastStopBeaconKey;
+	if (currentSession.liveStreamId && reportsLiveStream(currentSession.serverCredentials)) currentSession.liveStreamReported = true;
 
 	try {
 		await apiForSession(currentSession).reportPlaybackStart({
 			ItemId: currentSession.itemId,
 			PlaySessionId: currentSession.playSessionId,
 			MediaSourceId: currentSession.mediaSourceId,
+			...reportedLiveStream(currentSession),
 			PositionTicks: positionTicks,
 			CanSeek: true,
 			IsPaused: false,
@@ -1657,6 +1672,7 @@ export const reportProgress = async (positionTicks, options = {}) => {
 			ItemId: currentSession.itemId,
 			PlaySessionId: currentSession.playSessionId,
 			MediaSourceId: currentSession.mediaSourceId,
+			...reportedLiveStream(currentSession),
 			PositionTicks: positionTicks,
 			CanSeek: true,
 			IsPaused: options.isPaused || false,
@@ -1819,12 +1835,15 @@ export const reportStop = async (positionTicks) => {
 	// A beacon already sent this exact stop.
 	if (stopKey(session, positionTicks) !== session.lastStopBeaconKey) {
 		const generation = endedHoldGeneration;
+		const liveStream = reportedLiveStream(session);
+		if (liveStream) session.liveStreamClosed = true;
 		let stopping = null;
 		try {
 			stopping = apiForSession(session).reportPlaybackStopped({
 				ItemId: session.itemId,
 				PlaySessionId: session.playSessionId,
 				MediaSourceId: session.mediaSourceId,
+				...liveStream,
 				PositionTicks: positionTicks
 			});
 			stopsOnTheirWay.set(session.itemId, stopping);
