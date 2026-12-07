@@ -72,6 +72,7 @@ import { audioTrackDetail, numberedTrackName, sortSubtitleStreams, subtitleTrack
 import { getItemSecondarySubtitlePref, saveSecondarySubtitlePref, saveSubtitlePref, saveAudioPref } from '../../services/subtitlePrefs.js'
 import { resolveInitialSubtitle, rewindSeek, rewindSubtitle } from './initialSubtitle.js'
 import { asServerAudioStream, directPlayAudio, resolveSeriesAudio } from './initialAudio.js'
+import { createStandbyRecovery } from './standbyRecovery.js'
 import { osdButtons } from './osdButtons.js'
 import { trackShortcutAction } from './trackShortcut.js'
 import { remoteShortcut } from '../../utils/keys.js'
@@ -127,6 +128,8 @@ const SLIDESHOW_ERROR_DELAY = 2500
 const SILO_RENEWAL_CHECK_MS = 15000
 // A paused player closes instead of resuming once it's been in the background this long.
 const PAUSED_BACKGROUND_EXIT_MS = 15000
+// Shown when the reload after standby failed. A key press tries again, and the controller tries on its own too.
+const STANDBY_FAILED_MESSAGE = "Playback didn't resume automatically. Press any key to try again."
 // AVPlay logs every read of a live range, which only grows a segment at a time.
 const LIVE_RANGE_READ_MS = 2000
 // Cinema Mode's Skip button stays up for this much of a trailer, so only a longer one gets it.
@@ -906,7 +909,8 @@ export default function Player(props) {
   }
   // The same item opened again where it is, as it was. Resolves false when it couldn't, and null when something
   // else took over meanwhile.
-  async function reloadHere() {
+  // overtaken() says a newer reload replaced this one while it asked the server, so it stops there.
+  async function reloadHere(overtaken) {
     const mine = my.startGen
     const at = my.pos
     try {
@@ -920,7 +924,7 @@ export default function Player(props) {
         item: my.item,
         stereoUpmixEnabled: settings.get('stereoUpmixEnabled'),
       })
-      if (mine !== my.startGen || gone) return null
+      if (mine !== my.startGen || gone || (overtaken && overtaken())) return null
       if (!info || !info.url) return false
       await restart(info, at)
       return true
@@ -2778,8 +2782,24 @@ export default function Player(props) {
     onLost: () => showError('The connection to the server was lost.'),
     log: (message) => serverLogger.playback(`[Reconnect] ${message}`),
   })
+  // After standby on Tizen: a failed reload is tried again on a backoff, and a key press tries at once.
+  my.standby = createStandbyRecovery({
+    reload: (overtaken) => reloadHere(overtaken),
+    onFailed: () => {
+      s.buffering = false
+      s.loading = false
+      s.error = $L(STANDBY_FAILED_MESSAGE)
+    },
+    onRecovered: () => {
+      if (s.error === $L(STANDBY_FAILED_MESSAGE)) s.error = ''
+      // A stream that was paused when the TV went away comes back paused.
+      if (my.standbyPaused) engine.pause()
+      my.standbyPaused = false
+    },
+    log: (message, data) => serverLogger.playback(message, data),
+  })
   // Seeks a Silo stream can't make itself have Silo reopen it there, the latest one winning.
-  my.serverSeek = createServerSeek(async (ticks) => {
+  my.serverSeek =createServerSeek(async (ticks) => {
     try {
       await reopenSiloAt(ticks / TICKS)
     } catch (e) {
@@ -2964,12 +2984,8 @@ export default function Player(props) {
       return
     }
     const mine = my.startGen
-    const reload = () =>
-      reloadHere().then((ok) => {
-        if (mine !== my.startGen || gone) return
-        if (ok === false) showError('Playback failed. The file format may not be supported.')
-        else if (ok && !sus.wasPlaying) engine.pause()
-      })
+    my.standbyPaused = !sus.wasPlaying
+    const reload = () => my.standby.run()
     if (sus.suspended && stoppedOnServer) return reload()
     if (stoppedOnServer) {
       my.reReport = false
@@ -3035,6 +3051,7 @@ export default function Player(props) {
     my.sleep.clear()
     my.secGen++
     my.recovery.abandon('the viewer left the player')
+    my.standby.stop()
     if (!my.stopped) stopSession()
     if (my.live) my.live.dispose()
     if (my.rec) my.rec.dispose()
@@ -3169,6 +3186,12 @@ export default function Player(props) {
       // The remote's Subtitles, Audio and Record buttons open what their OSD buttons open and close it again,
       // and Guide leaves for the guide on live TV.
       onKeyPress={(e) => {
+        // The TV waking before the network leaves the error up with no timer that fires while it is frozen, so
+        // a key is what says it is running again.
+        if (s.error === $L(STANDBY_FAILED_MESSAGE)) {
+          my.standby.manual()
+          return true
+        }
         const shortcut = remoteShortcut(e)
         if (shortcut === 'guide' && s.isLive) {
           openGuide()

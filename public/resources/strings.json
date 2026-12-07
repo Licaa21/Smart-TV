@@ -944,6 +944,7 @@
     "Play waits for everyone's player, 10 seconds at most, then counts down 3, 2, 1.": "Play waits for everyone's player, 10 seconds at most, then counts down 3, 2, 1.",
     "Play when in library": "Play when in library",
     "Playback controls are always shown. Everything below is up to you.": "Playback controls are always shown. Everything below is up to you.",
+    "Playback didn't resume automatically. Press any key to try again.": "Playback didn't resume automatically. Press any key to try again.",
     "Playback languages": "Playback languages",
     "Player, quality, audio, subtitles, skipping, and Watch Parties": "Player, quality, audio, subtitles, skipping, and Watch Parties",
     "Playlist Types": "Playlist Types",
