@@ -72,7 +72,10 @@ const bestSubtitle = (streams, preferredLanguage, options = {}) => {
 	};
 
 	let keep;
-	if (subtitleMode === 'forced') {
+	if (subtitleMode === 'preferred') {
+		// Only the two languages that were chosen, so a file with neither gets none.
+		keep = (stream) => languageMatches(getLanguage(stream), preferredLanguage) || languageMatches(getLanguage(stream), fallbackLanguage);
+	} else if (subtitleMode === 'forced') {
 		keep = (stream) => isForcedTrack(stream) && forcedFits(stream);
 	} else if (subtitleMode === 'flagged') {
 		// Neither language being present is what lets English in as a candidate,
@@ -250,6 +253,10 @@ export const resolveInitialSubtitle = async (result, item, initialSubtitleIndex,
 	if (settings.subtitleMode === 'foreign') {
 		if (audioIsNative(audioStream, settings)) return null;
 		return pick('foreign') || null;
+	}
+
+	if (settings.subtitleMode === 'preferred') {
+		return pick('preferred') || null;
 	}
 
 	if (settings.subtitleMode === 'forced') {

@@ -139,6 +139,7 @@ export default function Trailer(props) {
   })
   const heading = () => props.title || ''
   const loadingText = $L('Loading trailer...')
+  const closeHint = $L('Press BACK to close')
   return (
     <view
       width={1920}
@@ -175,6 +176,10 @@ export default function Trailer(props) {
         alpha={paused() || buffering() ? 1 : 0}
       >
         {heading()}
+      </text>
+      <view x={1920 - 32 - 300} y={28} width={300} height={44} borderRadius={22} color="#0000008c" />
+      <text x={1920 - 32 - 150} y={36} mountX={0.5} fontFamily={uiFont()} fontSize={22} color="#ffffffff">
+        {closeHint}
       </text>
       <TrailerCaption text={caption} shown={() => true} rect={() => FULL} />
       <Spinner x={928} y={508} size={64} alpha={buffering() ? 1 : 0} />

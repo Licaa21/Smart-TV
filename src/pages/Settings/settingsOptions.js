@@ -180,6 +180,11 @@ export const getSubtitleFontOptions = () => [
 
 export {getSubtitleColorOptions, getSubtitleShadowColorOptions, getSubtitleBackgroundColorOptions} from '../../utils/subtitleConstants';
 
+export const getSearchDefaultTabOptions = () => [
+	{ value: 'all', label: $L('All') },
+	{ value: 'seerr', label: $L('Seerr') }
+];
+
 export const getSeekStepOptions = () => [
 	{ value: 5, label: $L('5 seconds') },
 	{ value: 10, label: $L('10 seconds') },
@@ -550,6 +555,7 @@ export const getSubtitleModeOptions = () => [
 	{ value: 'default', label: $L('Flagged') },
 	{ value: 'always', label: $L('Always') },
 	{ value: 'foreign', label: $L('Foreign') },
+	{ value: 'preferred', label: $L('Preferred Languages') },
 	{ value: 'forced', label: $L('Forced') },
 	{ value: 'none', label: $L('None') }
 ];
@@ -559,6 +565,7 @@ export const subtitleModeHint = (mode) => ({
 	default: $L('Plays tracks internally flagged in the media file\'s metadata as "default" or "forced".'),
 	always: $L('Automatically loads and displays subtitles every time a video starts.'),
 	foreign: $L('Automatically turns on subtitles if the default audio track is in a foreign language.'),
+	preferred: $L('Turns on subtitles in your preferred language, or your secondary language when that is missing, and none when neither is there.'),
 	forced: $L('Only loads subtitles explicitly tagged with the forced metadata flag.'),
 	none: $L('Completely disables automatic subtitle loading.')
 })[mode];

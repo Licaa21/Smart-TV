@@ -151,6 +151,8 @@ export const openEntry = (nav, entry) => {
   // fork's rule; upstream only draws a new media bar set. The other pages reopen only when they aren't already showing.
   if (entry.route && nav.$router.currentRoute && nav.$router.currentRoute.path === entry.route) {
     if (entry.route === '/home') browseRefresh({ libraries: true, featured: true })
+    // Seerr pressed on Discover reads Discover again.
+    else if (entry.route === '/seerr') browseRefresh({ seerr: true })
     focusActivePage()
     return
   }

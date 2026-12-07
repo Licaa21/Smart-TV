@@ -2,6 +2,7 @@ import * as jellyfinApi from './jellyfinApi';
 import {getDeviceProfile, getDeviceCapabilities} from './deviceProfile';
 import {getPlayMethod, getMimeType, isAudioStreamPlayable, canRenderEmbeddedPgsInBand, rendersSubtitleInHost} from './video';
 import {getFromStorage} from './storage';
+import {describeSegments, mergeOverlappingSegments} from '../utils/mediaSegments';
 import {siloServerKey} from './siloSession';
 import {selectCompatibleAlternateAudio} from '../utils/alternateAudio';
 import {serverLogger} from './serverLogger';
@@ -335,7 +336,24 @@ const selectMediaSource = (mediaSources, capabilities, options, passthroughSetti
 	return scored[0].source;
 };
 
+// A direct stream the server gave no address for is the file as it is, the same address a direct play opens,
+// so it is treated as one and every later step sees a direct play. A request that turned direct play off on
+// purpose, for a track the file's first one is not, is left alone: the file as it is would ignore the track.
 const determinePlayMethod = (mediaSource, capabilities, options = {}, passthroughSettings = DEFAULT_PASSTHROUGH_SETTINGS) => {
+	const method = computePlayMethod(mediaSource, capabilities, options, passthroughSettings);
+	if (method === PlayMethod.DirectStream && options.enableDirectPlay !== false
+		&& !mediaSource?.DirectStreamUrl && !mediaSource?.TranscodingUrl) {
+		serverLogger.playbackError('Playback: the server offered a direct stream with no address, opening the file as a direct play', {
+			supportsDirectPlay: mediaSource.SupportsDirectPlay,
+			supportsDirectStream: mediaSource.SupportsDirectStream,
+			container: mediaSource.Container
+		});
+		return PlayMethod.DirectPlay;
+	}
+	return method;
+};
+
+const computePlayMethod = (mediaSource, capabilities, options = {}, passthroughSettings = DEFAULT_PASSTHROUGH_SETTINGS) => {
 	if (options.forceDirectPlay) return PlayMethod.DirectPlay;
 
 	const mediaStreams = mediaSource?.MediaStreams || [];
@@ -1244,6 +1262,20 @@ export const getTrickplayInfo = async (itemId) => {
 	return null;
 };
 
+// What a segment lookup found, in the diagnostic report, so a missing skip prompt can be told from a
+// lookup that came back empty.
+const logSegments = (itemId, source, segments) => {
+	serverLogger.playback('Media segments looked up', {
+		itemId,
+		source,
+		intro: segments.introStart != null ? [segments.introStart, segments.introEnd] : null,
+		credits: segments.creditsStart != null ? [segments.creditsStart, segments.creditsEnd] : null,
+		segments: segments.list.length,
+		// Every segment the server named, in seconds, as it named them.
+		reported: segments.reported || describeSegments(segments.list)
+	});
+};
+
 export const getMediaSegments = async (itemId) => {
 	const segments = {
 		introStart: null,
@@ -1271,10 +1303,27 @@ export const getMediaSegments = async (itemId) => {
 					segments.creditsEnd = seg.EndTicks ?? null;
 				}
 			}
-			if (segments.introStart !== null || segments.creditsStart !== null) return segments;
+			if (segments.introStart !== null || segments.creditsStart !== null) {
+				// What the server said, before overlapping segments are joined, so a report shows both.
+				segments.reported = describeSegments(segments.list);
+				segments.list = mergeOverlappingSegments(segments.list);
+				const intros = segments.list.filter((x) => x.type === 'intro');
+				const outros = segments.list.filter((x) => x.type === 'outro');
+				if (intros.length) {
+					segments.introStart = intros[intros.length - 1].start;
+					segments.introEnd = intros[intros.length - 1].end;
+				}
+				if (outros.length) {
+					segments.creditsStart = outros[outros.length - 1].start;
+					segments.creditsEnd = outros[outros.length - 1].end;
+				}
+				logSegments(itemId, 'server', segments);
+				return segments;
+			}
 		}
 	} catch (e) {
 		console.warn('[Playback] Media Segments API not available, falling back to chapters:', e.message);
+		serverLogger.playback('Media segment request failed', {itemId, error: e.message});
 	}
 
 	try {
@@ -1319,6 +1368,7 @@ export const getMediaSegments = async (itemId) => {
 		console.warn('[Playback] Failed to fetch chapters for segments:', e.message);
 	}
 
+	logSegments(itemId, 'chapters', segments);
 	return segments;
 };
 

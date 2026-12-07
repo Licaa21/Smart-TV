@@ -171,8 +171,16 @@ const ESSENTIAL_KEY_NAMES = [
 	'MTS',
 	'Guide',
 	'MediaRecord',
-	'ChannelList'
+	'ChannelList',
+	'PreviousChannel'
 ];
+
+// Any key the TV lists by the name of a streaming service is taken too, so pressing one leaves the app where it is
+// and does not hand the TV over to that app. The dedicated app buttons on some remotes are kept by the firmware.
+const STREAMING_KEY_PATTERN = /netflix|rakuten|prime|amazon|disney|hulu|hbo|youtube|apple|tvplus|shortcut/i;
+
+// What the last registration found, for the diagnostic report: the keys this TV offers and the ones taken from it.
+export const keysReport = {offered: [], registered: []};
 
 export const registerKeys = (keyNames = ESSENTIAL_KEY_NAMES) => {
 	if (getPlatform() !== 'tizen') return;
@@ -182,13 +190,17 @@ export const registerKeys = (keyNames = ESSENTIAL_KEY_NAMES) => {
 		const supportedKeys = tizen.tvinputdevice.getSupportedKeys();
 		const supportedKeyNames = supportedKeys.map(k => k.name);
 
-		keyNames.forEach(keyName => {
-			if (supportedKeyNames.includes(keyName)) {
-				try {
-					tizen.tvinputdevice.registerKey(keyName);
-				} catch (e) {
-					console.warn(`Failed to register key ${keyName}:`, e);
-				}
+		keysReport.offered = supportedKeyNames;
+		keysReport.registered = [];
+		const wanted = keyNames === ESSENTIAL_KEY_NAMES
+			? supportedKeyNames.filter(name => keyNames.includes(name) || STREAMING_KEY_PATTERN.test(name))
+			: keyNames.filter(name => supportedKeyNames.includes(name));
+		wanted.forEach(keyName => {
+			try {
+				tizen.tvinputdevice.registerKey(keyName);
+				keysReport.registered.push(keyName);
+			} catch (e) {
+				console.warn(`Failed to register key ${keyName}:`, e);
 			}
 		});
 	} catch (e) {

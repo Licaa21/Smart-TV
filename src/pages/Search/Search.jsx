@@ -16,6 +16,7 @@ import { withoutBlockedItems } from '../../services/parentalControls.js'
 import {
   groupSearchResults, aspectClassForType, isCircleType, filterByName, fetchAllGames, filterGames, searchLibrary,
 } from '../../utils/searchGroups.js'
+import { rankSeerrByTitle } from '../../utils/titleRank.js'
 import { focusScroll, searchArtworkOptions, searchArtworkSource } from './searchWindow.js'
 import { getImageUrl } from '../../utils/helpers.js'
 import { showsWatchedCheck } from '../../utils/playedState.js'
@@ -578,9 +579,9 @@ export default function Search(props) {
     try {
       const res = await seerrApi.search(q)
       if (id !== my.req) return
-      const found = ((res && res.results) || []).filter((r) => r.mediaType !== 'person').slice(0, SEERR_CAP)
+      const found = rankSeerrByTitle(((res && res.results) || []).filter((r) => r.mediaType !== 'person'), q).slice(0, SEERR_CAP)
       setSeerrResults(found)
-      if (props.preferRequests && found.length) {
+      if ((props.preferRequests || settings.get('searchDefaultTab') === 'seerr') && found.length) {
         // Requests arrive after the rest, so the search moves over to them unless another tab was picked.
         my.onRequests = true
         if (activeTab() === 'all') setActiveTab('seerr')

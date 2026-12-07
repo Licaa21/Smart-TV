@@ -1,5 +1,6 @@
 import { Show, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js'
 import { serverBlurredUrl } from '../../../utils/serverBlur.js'
+import { softBackdrop } from '../../../services/softBackdrop.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
 import { theme } from '../../theme.js'
 import { rgbTriplet } from '../../themeColor.js'
@@ -39,6 +40,7 @@ const BOXES = {
 }
 
 export default function BackdropLayer(props) {
+  let lastTarget = ''
   const bg = () => shownColor(props.bg || theme().background)
   const scrim = () => {
     if (props.scrim) return props.scrim
@@ -48,15 +50,31 @@ export default function BackdropLayer(props) {
     return c.slice(0, 7) + (a < 16 ? '0' : '') + a.toString(16)
   }
   const box = () => BOXES[props.placement] || BOXES.fullScreen
-  const blurred = () => !!(props.url && serverBlurredUrl(props.url, Number(props.blur) || 0))
+  const blurAmount = () => Number(props.blur) || 0
+  const served = () => (props.url ? serverBlurredUrl(props.url, blurAmount()) : null)
+  // A title the server holds no picture of (TMDB or Seerr art) can't be blurred by it, so the screen makes a soft copy of its own.
+  const [soft, setSoft] = createSignal({ key: '', src: '' })
+  const softKey = () => (props.url && !served() && blurAmount() > 0 && /^https?:/.test(props.url) && props.placement !== 'off' ? blurAmount() + '|' + props.url : '')
+  createEffect(() => {
+    const key = softKey()
+    if (!key) return
+    softBackdrop(props.url, blurAmount(), (src) => key === softKey() && setSoft({ key, src }))
+  })
+  const softReady = () => !!softKey() && soft().key === softKey()
+  const blurred = () => !!(served() || (softReady() && soft().src !== props.url))
   // A blurred picture keeps the 3% oversize that hides a blur's darkened edges.
   const layer = createMemo(() => {
     const b = box()
     return blurred() ? { x: b.x - b.w * 0.03, y: b.y - b.h * 0.03, w: b.w * 1.06, h: b.h * 1.06 } : b
   })
   const target = createMemo(() => {
-    if (!props.url || props.placement === 'off') return ''
-    return serverBlurredUrl(props.url, Number(props.blur) || 0) || props.url
+    if (!props.url || props.placement === 'off') return (lastTarget = '')
+    const s = served()
+    if (s) return (lastTarget = s)
+    if (!softKey()) return (lastTarget = props.url)
+    // The soft copy is waited for, with the picture on screen staying until it is made.
+    if (softReady()) return (lastTarget = soft().src)
+    return lastTarget
   })
 
   const start = props.instant ? target() : ''

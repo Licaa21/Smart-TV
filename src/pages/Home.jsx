@@ -792,6 +792,8 @@ export default function Home(props) {
     syncPreview()
   })
   const offRefresh = cache.onBrowseRefresh((detail) => {
+    // Discover's own refresh, nothing of Home's.
+    if (detail.seerr) return
     if (detail.played) afterPlayback = true
     if (detail.newMediaBar) {
       refreshVolatileData(true)

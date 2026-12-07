@@ -27,6 +27,7 @@ import {
 } from '../../utils/seerrHomeRows.js'
 import { isSupportedSlider, loadDiscoverSliders, loadSliderPage } from '../../utils/seerrSliders.js'
 import * as settings from '../../state/settings.js'
+import { onBrowseRefresh } from '../../state/browseCache.js'
 import { checkSeerr, seerrState } from '../../state/seerr.js'
 import { filterDiscoverItems, openSeerrItem, openSeerrShortcut, posterModel, seerrYear } from './seerrModels.js'
 import { rowSettings, rowTypesOf } from '../../utils/homeRowTypes.js'
@@ -566,8 +567,9 @@ export default function Discover(props) {
     const row = rows()[rowIndex()]
     return (row && rowNodes[row.key]) || null
   }
-  const focusZone = () => {
+  const focusZone = (fresh = false) => {
     const el = zoneNode()
+    if (el && fresh && settings.get('rememberRowCard') === false && el.focusIndex) el.focusIndex(0)
     if (el) el.setFocus()
     else if (root) root.setFocus()
   }
@@ -605,6 +607,8 @@ export default function Discover(props) {
     store.navSection = 'seerr'
     focusZone()
     load()
+    const off = onBrowseRefresh((detail) => detail.seerr && my.alive && load())
+    onCleanup(off)
   })
 
   const L = layout
@@ -625,7 +629,7 @@ export default function Discover(props) {
         if (zone() === 'pills') return focusNav()
         if (rowIndex() > 0) {
           setRowIndex(rowIndex() - 1)
-          focusZone()
+          focusZone(true)
           return true
         }
         // The pills sit between the rows and the nav, and Up lands on Requests.
@@ -648,7 +652,7 @@ export default function Discover(props) {
           focusZone()
         } else if (rowIndex() < rows().length - 1) {
           setRowIndex(rowIndex() + 1)
-          focusZone()
+          focusZone(true)
         }
         return true
       }}

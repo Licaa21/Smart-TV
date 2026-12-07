@@ -50,6 +50,7 @@ export const classicActions = (p, tracks) => {
     { id: 'playlist', when: true, icon: 'playlist', label: $L('Add to Playlist') },
     { id: 'collection', when: p.canAddToCollection, icon: 'collection', label: $L('Add to Collection') },
     { id: 'deleteFiles', when: Boolean(it.CanDelete), icon: 'delete', label: $L('Delete') },
+    { id: 'artwork', when: Boolean(p.canChangeArtwork), icon: 'artwork', label: $L('Change Artwork') },
     { id: 'seerrWatchlist', when: sr.showsWatchlist, icon: sr.onWatchlist ? 'watchlistOn' : 'watchlist', label: sr.onWatchlist ? $L('On Watchlist') : $L('Add to Watchlist') },
     { id: 'seerrReportIssue', when: sr.showsReportIssue, icon: 'reportIssue', label: $L('Report Issue') },
     { id: 'seerrManage', when: sr.showsManageSlot, parts: [

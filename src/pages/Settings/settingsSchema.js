@@ -69,6 +69,7 @@ import {
 	getNextUpMaxDaysOptions,
 	getOledModeOptions,
 	getSeerrBadgeStyleOptions,
+	getSearchDefaultTabOptions,
 	getOverlayColorOptions,
 	getPassthroughModeOptions,
 	getPerformanceModeOptions,
@@ -606,6 +607,7 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.SLIDER, key: 'modernHomeRowsPadding', label: (ctx) => (ctx.settings.homeRowsStyle !== 'v1' ? $L('Row Padding') : $L('Modern Row Padding')), desc: () => $L('Customize padding between home rows'), min: 360, max: 560, step: 20, format: pixels, icon: 'unfold_more', when: (ctx) => !ctx.settings.fullScreenRows && (ctx.settings.homeRowsStyle !== 'v1' || mixesSpacing(ctx.settings))},
 					{kind: KIND.SLIDER, key: 'classicHomeRowsPadding', label: (ctx) => (ctx.settings.homeRowsStyle === 'v1' ? $L('Row Padding') : $L('Classic Row Padding')), desc: () => $L('Customize padding between home rows'), min: 10, max: 130, step: 20, format: pixels, icon: 'unfold_more', when: (ctx) => !ctx.settings.fullScreenRows && (ctx.settings.homeRowsStyle === 'v1' ? !everyRowShowsBand(ctx.settings) : mixesSpacing(ctx.settings))},
 					{kind: KIND.TOGGLE, key: 'fullScreenRows', label: () => $L('Expanded Rows'), desc: () => $L('Limit home rows to 1 row per screen'), icon: 'image_aspect_ratio'},
+					{kind: KIND.TOGGLE, key: 'rememberRowCard', label: () => $L('Remember Card in Row'), desc: () => $L('Moving back into a row returns to the card you left it on. Off starts at its first card'), icon: 'replay'},
 					{kind: KIND.OPTION, key: 'homeRowsPosterSize', label: () => $L('Card Size'), options: getPosterSizeOptions, fallback: () => $L('Default'), icon: 'photo_size_select_large'},
 					{kind: KIND.TOGGLE, key: 'useSeriesThumbnails', label: () => $L('Display Series Thumbnails'), desc: () => $L('For TV series, use the main series artwork instead of the episode thumbnail.'), icon: 'image_aspect_ratio'},
 					{
@@ -1358,6 +1360,7 @@ export const SETTINGS_SCHEMA = [
 				keywords: () => [$L('Sign In'), $L('login'), $L('Password'), $L('Requests')],
 				rows: [
 					{kind: KIND.CUSTOM, render: 'seerrPanel'},
+					{kind: KIND.OPTION, key: 'searchDefaultTab', label: () => $L('Search Opens On'), desc: () => $L('Choose which tab a search opens on when Seerr has results'), options: getSearchDefaultTabOptions, fallback: () => $L('All'), icon: 'search', when: whenSeerr},
 					{
 						kind: KIND.TOGGLE,
 						key: 'seerrShowMissingCollectionItems',

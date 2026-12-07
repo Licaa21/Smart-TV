@@ -662,6 +662,7 @@ export default function Player(props) {
       s.subCount = (info.subtitleStreams || []).length
       my.isHdr = isHdrOutput(info.mediaSource, info.playMethod === PM.Transcode)
       s.hdr = my.isHdr
+      logMediaOpened(item, info, opts)
       my.aspect = getVideoDisplayAspectRatio(info.mediaSource)
       applySubtitleStyle()
       s.osdHead = headFor(item)
@@ -777,6 +778,7 @@ export default function Player(props) {
       // Silo's admin ended this title's session: the player closes with its own message, not an error.
       if (playback.isEndedOnServer(e)) return
       console.error('[player] start failed', e)
+      serverLogger.playbackError('Playback: failed to load media', { error: (e && e.message) || String(e), stack: String((e && e.stack) || '').split('\n').slice(0, 6).join(' | ') })
       // A pre-roll that can't even load is skipped, not shown.
       if (s.preroll && my.list[my.listPos + 1]) {
         playAdjacent({ Id: my.list[my.listPos + 1] }, 1, false)
@@ -785,6 +787,30 @@ export default function Player(props) {
       s.buffering = false
       s.error = playbackErrorMessage(e)
     }
+  }
+  // What the server offered and what the start chose, so a report explains the play method.
+  function logMediaOpened(item, info, opts) {
+    const src = info.mediaSource || {}
+    const streams = src.MediaStreams || []
+    const video = streams.find((x) => x.Type === 'Video')
+    serverLogger.playback('Playback: media opened', {
+      itemId: item && item.Id,
+      playMethod: info.playMethod,
+      container: src.Container,
+      video: video && { codec: video.Codec, profile: video.Profile, level: video.Level, width: video.Width, height: video.Height, range: video.VideoRangeType || video.VideoRange, bitDepth: video.BitDepth },
+      selectedAudioStreamIndex: info.selectedAudioStreamIndex ?? null,
+      transcodingContainer: src.TranscodingContainer,
+      transcodingSubProtocol: src.TranscodingSubProtocol,
+      // Why the server did not direct play, when it did not.
+      transcodeReasons: (src.TranscodingUrl && (src.TranscodingUrl.match(/[?&]TranscodeReasons=([^&]+)/i) || [])[1]) || null,
+      supportsDirectPlay: src.SupportsDirectPlay,
+      supportsDirectStream: src.SupportsDirectStream,
+      forceDirectPlay: Boolean(opts && opts.forceDirectPlay),
+      // Profile and title are where Atmos is named, which is what forces a transcode.
+      audioStreams: streams
+        .filter((x) => x.Type === 'Audio')
+        .map((x) => ({ index: x.Index, codec: x.Codec, profile: x.Profile, title: x.Title, channels: x.Channels, channelLayout: x.ChannelLayout, language: x.Language, isDefault: x.IsDefault })),
+    })
   }
   // The tracks a new stream puts on in the player: the picked audio on direct play, and Tizen's embedded subtitle.
   function startTracks(info, choice) {
@@ -1241,13 +1267,33 @@ export default function Player(props) {
     s.nextUp = false
     exit()
   }
+  // Where a skip was sent and where the player reported itself a moment later, so a report says whether it landed. A seek
+  // that snaps back to an earlier keyframe leaves the skip inside the segment it was meant to clear, so it is made once more.
+  // Only a landing a little short counts: one far off is the viewer having gone somewhere else.
+  function checkSkipLanding(target, forItem, retried) {
+    serverLogger.playback(retried ? 'Segment skip retried' : 'Segment skip', { from: Math.round(engine.currentTime()), to: Math.round(target) })
+    setTimeout(() => {
+      if (gone || my.item !== forItem) return
+      const landed = engine.currentTime()
+      serverLogger.playback('Segment skip landed', { to: Math.round(target), landed: Math.round(landed), retried })
+      const short = target - landed
+      if (!retried && short > 2 && short < 60 && !s.paused) {
+        engine.seek(target)
+        checkSkipLanding(target, forItem, true)
+      }
+    }, 1500)
+  }
   function skipSegment() {
     const p = s.skip
     if (!p) return
     if (p.cinema) return skipTrailer()
     my.consecutive = 0
     // Skipping inside a group skips the segment for everyone.
-    if (!party.notifyLocal('seek', p.end / TICKS)) engine.seek(p.end / TICKS)
+    const target = p.end / TICKS
+    if (!party.notifyLocal('seek', target)) {
+      engine.seek(target)
+      checkSkipLanding(target, my.item, false)
+    }
     dropScrub()
     my.popups.skipped(p.start)
     setPrompt(null)
@@ -2692,6 +2738,7 @@ export default function Player(props) {
       return
     }
     console.error('[player] playback error', err)
+    serverLogger.playbackError('Playback: failed to load media', { code: err.code, type: err.type, message: err.message, playMethod: info.playMethod, step: step.step })
     // An Xbox WebView that won't open an HEVC file says so, and the profile remembers it.
     if (!tizen) notePlaybackError(err, source, info.playMethod)
     try {

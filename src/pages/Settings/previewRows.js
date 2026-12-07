@@ -113,6 +113,7 @@ export const SCENE_BY_KEY = {
 	homeRowsStyle: 'home',
 	homeRowsPosterSize: 'home',
 	fullScreenRows: 'home',
+	rememberRowCard: 'home',
 	hideHomeMediaDescription: 'home',
 	homeBackdropStyle: 'home',
 	...sceneFor(MEDIA_BAR_KEYS, 'home'),

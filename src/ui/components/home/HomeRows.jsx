@@ -8,6 +8,7 @@ import TileRow from './TileRow.jsx'
 import WatchingNowRow from './WatchingNowRow.jsx'
 import { bandWindow } from './rowLayout.js'
 import { onScreen } from './onScreen.js'
+import * as settings from '../../../state/settings.js'
 
 // Home's rows: the rows stacked in a band that clips at its top edge, with the focused row pinned
 // to that edge and a glide between rows. Up and Down move between rows here. Up from the first row,
@@ -128,7 +129,7 @@ export default function HomeRows(props) {
     return -1
   }
   // Focus the row at `i`, building the rows up to it and a couple past it first.
-  const focusRow = (i = cur()) => {
+  const focusRow = (i = cur(), fresh = false) => {
     const list = rows()
     if (!list.length) return
     i = Math.max(0, Math.min(i, list.length - 1))
@@ -138,6 +139,8 @@ export default function HomeRows(props) {
     setCur(at)
     focusedKey = list[at].key
     const node = nodes[focusedKey]
+    // Moving in from another row starts on its first card when Remember Card in Row is off.
+    if (fresh && settings.get('rememberRowCard') === false && node && node.focusIndex) node.focusIndex(0)
     if (node && !node.destroyed) node.setFocus()
     else setTimeout(() => focusRow(), 0)
   }
@@ -225,12 +228,12 @@ export default function HomeRows(props) {
       onUp={() => {
         const to = focusableFrom(cur() - 1, -1)
         if (to < 0) return false
-        focusRow(to)
+        focusRow(to, true)
         return true
       }}
       onDown={() => {
         const to = focusableFrom(cur() + 1, 1)
-        if (to >= 0) focusRow(to)
+        if (to >= 0) focusRow(to, true)
         if (props.onRowsNear) props.onRowsNear(cur())
         return true
       }}
