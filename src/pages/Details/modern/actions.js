@@ -7,10 +7,8 @@ import { isKidsMode, kidsModeButtons } from '../../../utils/kidsMode.js'
 import { displayRatingLikes, personalRatingOf, starRatingLabel } from '../../../utils/personalRating.js'
 import { offersFavorite } from '../personFavorite.js'
 
-export const ratingIcon = (style, ud) => {
-  if (style !== 'thumbs') return style === 'numeric' ? 'rating_numbers' : 'rating_star'
-  return displayRatingLikes(ud) === false ? 'rating_thumbDown' : 'rating_thumbUp'
-}
+// The Rate button is the thumb up in every style (the fork's rule); the style changes its label and the dialog it opens.
+export const ratingIcon = () => 'rating_thumbUp'
 
 export const ratingLabel = (style, ud) => {
   const rating = personalRatingOf(ud)

@@ -39,7 +39,8 @@ assert.equal(rating('thumbs').label, 'Like')
 assert.equal(rating('thumbs').icon, 'icons/d/rating_thumbUp.webp')
 assert.equal(rating('stars').label, '★★★★')
 assert.equal(rating('numeric').label, 'Rated')
-assert.equal(rating('numeric').icon, 'icons/d/rating_numbers.webp')
+assert.equal(rating('numeric').icon, 'icons/d/rating_thumbUp.webp')
+assert.equal(rating('stars').icon, 'icons/d/rating_thumbUp.webp')
 
 const film = { year: 1991, officialRating: 'R', runtimeMinutes: 156, genres: ['Action', 'Thriller', 'Science Fiction', 'Drama'] }
 assert.deepEqual(detailMeta(film, {}).map((m) => m.text), ['1991', 'R', '2h 36m', 'Action · Thriller · Science Fiction'])
