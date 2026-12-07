@@ -16,7 +16,7 @@ export default function NavAvatar(props) {
         height={72}
         borderRadius={36}
         color="#00000000"
-        border={{ width: 4, color: hex(theme().focus) }}
+        border={{ width: 4, color: hex(theme('navigation').focus) }}
         alpha={props.focused ? 1 : 0}
       />
       {/* A 135 degree gradient runs corner to corner on a square, so the other two corners take the midpoint color. */}

@@ -48,7 +48,7 @@ export default function AtlasTab(props) {
             width={24}
             height={24}
             src={props.opened ? 'icons/nav_chevron_up.webp' : 'icons/nav_chevron_down.webp'}
-            color={props.opened ? theme().accent : color()}
+            color={props.opened ? theme('navigation').accent : color()}
             alpha={props.opened ? 1 : 0.6}
           />
         </Show>

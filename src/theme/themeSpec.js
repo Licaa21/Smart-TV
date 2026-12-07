@@ -67,7 +67,7 @@ const DEFAULT_BOOK_PLACEHOLDER_PALETTE = Object.freeze([
 	'#FF00838F'
 ]);
 
-const normalizeHexColor = (value, fieldName) => {
+export const normalizeHexColor = (value, fieldName) => {
 	if (typeof value !== 'string') {
 		throw new Error(`Theme field "${fieldName}" must be a hex color string.`);
 	}

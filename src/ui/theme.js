@@ -1,7 +1,10 @@
 // The active theme as renderer colors ('#rrggbbaa'), resolved from visualTheme or customThemeId, the
 // OLED crush, the focus color setting and the navbar color and opacity.
 import { resolveThemeById, isBuiltInThemeId, getAvailableThemes, getPreviewTheme, registerStoreTheme, setPreviewTheme } from '../theme/themeRegistry.js'
-import { parseThemeSpec, isValidHexColor, relativeLuminance, contrastRatio, MIN_BUTTON_CONTRAST } from '../theme/themeSpec.js'
+import { createMemo, createRoot } from 'solid-js'
+import { current as currentRoute } from '../app/router.js'
+import { anyAccentPicked, effectiveAccent, pickedAccent, surfaceOfPattern } from '../theme/accentSurfaces.js'
+import { parseThemeSpec, normalizeHexColor, isValidHexColor, relativeLuminance, contrastRatio, MIN_BUTTON_CONTRAST } from '../theme/themeSpec.js'
 import { resolveOverlayColor } from '../theme/overlayColors.js'
 import { applyOledMode } from '../utils/oledMode.js'
 import { getFromStorage } from '../services/storage.js'
@@ -73,12 +76,46 @@ export const activeThemeId = (s) => {
   return isBuiltInThemeId(s.visualTheme) ? s.visualTheme : 'moonfin'
 }
 
+// The surface the page on top belongs to (theme/accentSurfaces.js). A memo, so what reads it runs again only when the surface
+// changes, and theme() reads it only while some accent is picked.
+const pageSurface = createRoot(() => createMemo(() => {
+  const e = currentRoute()
+  return surfaceOfPattern(e && e.route && e.route.path)
+}))
+
+// A theme with a surface's picked accent laid over its accent colors. The ink on the accent stays the theme's where it reads at
+// 3:1 and turns black or white where it would not. Settings Focus fills the focused row, which a theme takes from its button.
+const withAccents = (base, s, surface) => {
+  const pick = effectiveAccent(s, surface)
+  const focus = surface === 'settings' || surface === 'achievements' ? pickedAccent(s, 'settingsFocus') : ''
+  if (!pick && !focus) return base
+  const colors = { ...base.colors }
+  const ink = (fill, own) => (contrastRatio(fill, own) >= MIN_BUTTON_CONTRAST ? own : relativeLuminance(fill) > 0.179 ? '#FF000000' : '#FFFFFFFF')
+  const keepAlpha = (own, rgb) => '#' + own.slice(1, 3) + rgb
+  if (pick) {
+    const rgb = normalizeHexColor(pick, 'accent').slice(3)
+    const accent = '#FF' + rgb
+    if (colors.accentSecondary === colors.accent) colors.accentSecondary = accent
+    colors.accent = accent
+    colors.buttonActive = keepAlpha(colors.buttonActive, rgb)
+    colors.rangeProgress = keepAlpha(colors.rangeProgress, rgb)
+    colors.onAccent = ink(accent, colors.onAccent)
+  }
+  if (focus) {
+    const fill = normalizeHexColor(focus, 'accent')
+    colors.buttonFocused = '#FF' + fill.slice(3)
+    colors.onButtonFocused = ink(colors.buttonFocused, colors.onButtonFocused)
+  }
+  return { ...base, colors }
+}
+
 let cacheKey = null
-let cached = null
+let cached = {}
 let catalog = 0
 
-const build = (s) => {
-  const theme = applyOledMode(resolveThemeById(activeThemeId(s)), s.oledMode)
+const build = (s, surface) => {
+  const themed = applyOledMode(resolveThemeById(activeThemeId(s)), s.oledMode)
+  const theme = surface ? withAccents(themed, s, surface) : themed
   const c = theme.colors
   const b = theme.borders
   const os = (a) => lc(c.onSurface, a)
@@ -247,15 +284,23 @@ export const glowShadow = (s, i = 0) => ({
   shadow: { color: shadowColor(s.color), x: s.x, y: s.y, blur: s.blur, spread: s.spread },
 })
 
-// The resolved tokens for the current settings, rebuilt only when the settings object changes.
-export const theme = () => {
+// The resolved tokens for the current settings, rebuilt only when the settings object changes. With an accent picked for any
+// surface they are the ones of [surface], which is the page's own unless a part that stays on screen asks for its own, as the
+// navigation does with theme('navigation').
+export const theme = (surface) => {
   const s = settings.all()
-  if (s !== cacheKey || cached === null || cached._catalog !== catalog) {
+  const key = anyAccentPicked(s) ? surface || pageSurface() : ''
+  if (s !== cacheKey || cached._catalog !== catalog) {
     cacheKey = s
-    cached = build(s)
-    cached._catalog = catalog
+    cached = { _catalog: catalog }
   }
-  return cached
+  return cached[key] || (cached[key] = build(s, key))
+}
+
+// The active theme's own accent, or its button fill, as '#AARRGGBB', whatever is picked: what a surface shows under Default.
+export const themeOwnColor = (fromButton) => {
+  const c = applyOledMode(resolveThemeById(activeThemeId(settings.all())), settings.all().oledMode).colors
+  return fromButton ? c.buttonFocused : c.accent
 }
 
 // The theme's colors as one string. theme() is rebuilt on every settings write, so a page that redraws

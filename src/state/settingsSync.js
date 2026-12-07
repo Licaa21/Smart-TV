@@ -363,6 +363,8 @@ export const SYNCABLE_KEYS = [
   'detailMetadataOrderTv', 'hiddenDetailMetadataTv',
   'hiddenDetailSectionsTv',
   'focusBorderColor',
+  'accentNavigation', 'accentHome', 'accentSettings', 'accentSettingsFocus', 'accentAchievements',
+  'accentDetails', 'accentPlayer', 'accentSkip', 'accentLiveTv', 'accentOther',
   'cardFocusZoom',
   'navbarOpacity',
   'navbarColor',

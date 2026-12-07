@@ -52,7 +52,7 @@ export default function Atlas(props) {
   const nodes = {}
 
   const tried = () => (props.preview && typeof props.preview === 'object' ? props.preview : null)
-  const t = createMemo(() => theme())
+  const t = createMemo(() => theme('navigation'))
   const vis = createMemo(() => {
     const v = navVisibility(store, friendsTick(), tried())
     // The preview shows Messages whenever its switch is on, even on a server without any.

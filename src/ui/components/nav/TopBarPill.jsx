@@ -7,7 +7,7 @@ import { badgeWidth } from './navEntries.js'
 // One button of the classic top bar, or a library under the open Libraries pill. `item` holds plain
 // values from TopBar's items.
 export default function TopBarPill(props) {
-  const t = createMemo(() => theme())
+  const t = createMemo(() => theme('navigation'))
   const lib = () => props.item.kind === 'lib'
   // Pixel themes square off the nav's pills and buttons.
   const r = () => (t().isPixel ? 0 : 36)

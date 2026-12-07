@@ -30,7 +30,7 @@ export default function MosaicTile(props) {
         width={props.tile.w + ringW() * 2}
         height={props.tile.h + ringW() * 2}
         borderRadius={radius() + ringW()}
-        color={props.focused ? '#ffffffff' : theme().accent}
+        color={props.focused ? '#ffffffff' : theme('navigation').accent}
         alpha={ringW() ? 1 : 0}
       />
       <view width={props.tile.w} height={props.tile.h} borderRadius={radius()} color={fill()} />
@@ -98,7 +98,7 @@ export default function MosaicTile(props) {
             width={14}
             height={14}
             borderRadius={7}
-            color={theme().accent}
+            color={theme('navigation').accent}
             alpha={props.tile.current ? 1 : 0}
           />
         </Show>

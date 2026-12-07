@@ -11,7 +11,7 @@ export default function TablineTab(props) {
   const bold = () => props.focused || props.tab.current
   const lineColor = () => {
     if (props.focused) return '#ffffffff'
-    return props.tab.current ? props.accent || theme().accent : '#00000000'
+    return props.tab.current ? props.accent || theme('navigation').accent : '#00000000'
   }
   const badgeW = () => badgeWidth(props.tab.badge)
   return (

@@ -7,7 +7,7 @@ import { badgeWidth } from './navEntries.js'
 // One row of the classic sidebar, or a library under the open Libraries toggle. `row` comes from
 // Sidebar's rows.
 export default function SidebarRow(props) {
-  const t = createMemo(() => theme())
+  const t = createMemo(() => theme('navigation'))
   const lib = () => props.row.kind === 'lib'
   // Pixel themes square off the nav's pills and buttons.
   const radius = () => (t().isPixel ? 0 : lib() ? 24 : 28)

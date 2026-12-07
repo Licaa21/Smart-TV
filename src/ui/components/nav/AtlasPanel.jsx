@@ -142,7 +142,7 @@ export default function AtlasPanel(props) {
                 {c.url ? '' : c.name}
               </text>
               <view y={162} width={c.progress ? 300 : 0} height={6} color="#ffffff2e" />
-              <view y={162} width={c.progress} height={6} color={theme().accent} />
+              <view y={162} width={c.progress} height={6} color={theme('navigation').accent} />
               <text
                 letterSpacing={themeSpacing()}
                 fontFamily={c.titleFont}

@@ -471,6 +471,17 @@ export const defaultSettings = {
 	smoothScrollingChoice: null,
 	keyboardStyle: 'docked',
 	focusBorderColor: '',
+	// One accent per part of the app. An empty value keeps the active theme's own accent.
+	accentNavigation: '',
+	accentHome: '',
+	accentSettings: '',
+	accentSettingsFocus: '',
+	accentAchievements: '',
+	accentDetails: '',
+	accentPlayer: '',
+	accentSkip: '',
+	accentLiveTv: '',
+	accentOther: '',
 	navbarOpacity: 50,
 	navbarColor: 'gray',
 	// When the webOS WebView rejects a server's certificate (net::ERR_INSECURE_RESPONSE), this lets

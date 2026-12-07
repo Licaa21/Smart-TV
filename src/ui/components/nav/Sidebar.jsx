@@ -56,7 +56,7 @@ export default function Sidebar(props) {
   const slideMs = highMs(250)
   const turnMs = highMs(200)
 
-  const t = createMemo(() => theme())
+  const t = createMemo(() => theme('navigation'))
   const vis = createMemo(() => navVisibility(store, friendsTick()))
   const entries = createMemo(() => navEntries(vis(), { side: true }))
   // What each row opens, in row order.

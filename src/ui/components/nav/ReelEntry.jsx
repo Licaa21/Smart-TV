@@ -36,7 +36,7 @@ export default function ReelEntry(props) {
       </text>
       <view>
         <Show when={props.entry.current}>
-          <view x={75 + props.entry.labelW + 18} y={38} width={14} height={14} borderRadius={7} color={theme().accent} />
+          <view x={75 + props.entry.labelW + 18} y={38} width={14} height={14} borderRadius={7} color={theme('navigation').accent} />
         </Show>
       </view>
     </view>

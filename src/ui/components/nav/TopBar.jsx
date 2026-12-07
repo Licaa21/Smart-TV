@@ -53,7 +53,7 @@ export default function TopBar(props) {
   let mini
   const nodes = {}
 
-  const t = createMemo(() => theme())
+  const t = createMemo(() => theme('navigation'))
   const vis = createMemo(() => navVisibility(store, friendsTick()))
   const entries = createMemo(() => navEntries(vis()))
   // The focus order: the avatar, then each pill, with the open libraries after their pill.

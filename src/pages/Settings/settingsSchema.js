@@ -123,6 +123,9 @@ import {
 	getCalendarSelectActionOptions
 } from './settingsOptions.js';
 import {overlaySwatchColor} from '../../theme/overlayColors.js';
+import {ACCENT_ALL_KEYS, ACCENT_SURFACES} from '../../theme/accentSurfaces.js';
+import {themeOwnColor} from '../../ui/theme.js';
+import * as settingsState from '../../state/settings.js';
 import {getKeyboardStyleOptions} from '../../ui/components/account/keyboardStyles.js';
 import {MAX_SUBTITLE_DOWNLOAD_LANGUAGES} from '../../ui/components/modals/remoteSubtitleUtils.js';
 import {anyRowIs, everyRowShowsBand, mixesSpacing, rowTypesOf} from '../../utils/homeRowTypes.js';
@@ -259,6 +262,40 @@ const whenTruehdOptIn = (ctx) => ctx.settings.audioPassthroughMode !== 'disabled
 const whenSubtitlesOn = (ctx) => ctx.settings.subtitleMode !== 'none';
 
 const countLabel = (count) => $L('{count} selected').replace('{count}', String(count));
+
+// A picker for one surface's accent, the first option being what the theme gives it (shown as its swatch).
+const accentRow = (surfaceId, label, icon) => {
+	const surface = ACCENT_SURFACES.find((candidate) => candidate.id === surfaceId);
+	return {
+		kind: KIND.OPTION,
+		key: surface.key,
+		label,
+		options: getAccentColorOptions,
+		fallback: () => $L('Default'),
+		icon,
+		swatchOf: (value) => value || themeOwnColor(surface.swatchFrom === 'buttonFocused'),
+		swatchEdge: true,
+		padded: true
+	};
+};
+
+// Apply to All Surfaces is no stored setting: its picker writes every accent at once, and marks a color only when they agree.
+const accentAllRow = {
+	kind: KIND.OPTION,
+	id: 'accentAll',
+	label: () => $L('Apply to All Surfaces'),
+	desc: () => $L('Set every color below in one step'),
+	options: getAccentColorOptions,
+	fallback: () => $L('Default'),
+	icon: 'palette',
+	value: (ctx) => {
+		const first = ctx.settings[ACCENT_ALL_KEYS[0]];
+		return ACCENT_ALL_KEYS.every((key) => ctx.settings[key] === first) ? first : undefined;
+	},
+	onSelect: (ctx, picked) => settingsState.update(Object.fromEntries(ACCENT_ALL_KEYS.map((key) => [key, picked]))),
+	swatchOf: (value) => value || themeOwnColor(false),
+	swatchEdge: true
+};
 
 // What a checklist row's bubble says: the picked labels it knows, or the empty label
 const pickedLabels = (picked, options, emptyLabel) => {
@@ -474,7 +511,7 @@ export const SETTINGS_SCHEMA = [
 						desc: (ctx) => ctx.availableThemes.find((t) => t.id === ctx.activeThemeId)?.displayName || $L('Default'),
 						action: (ctx) => ctx.actions.openThemes()
 					},
-					{kind: KIND.OPTION, key: 'focusBorderColor', label: () => $L('Focus Border Color'), options: getAccentColorOptions, fallback: () => $L('Theme Default'), icon: 'border_color'},
+					{kind: KIND.NAV, id: 'accentColors', label: () => $L('Accent Colors'), desc: () => $L('Pick a color for each part of the app'), icon: 'palette', action: (ctx) => ctx.actions.openScreen('appearance', 'accentColors', 'setting-accentColors')},
 					{
 						kind: KIND.NAV,
 						id: 'themeStore',
@@ -495,6 +532,29 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.NAV, id: 'seasonalEffects', label: () => $L('Seasonal Effects'), desc: () => $L('Visual effects and seasonal decorations'), icon: 'auto_awesome', action: (ctx) => ctx.actions.openScreen('appearance', 'seasonalEffects', 'setting-seasonalEffects')},
 					{kind: KIND.NAV, id: 'loadingAnimation', label: () => $L('Loading Animation'), desc: () => $L('Customize the loading animations used throughout Moonfin'), icon: 'motion_photos_on_outlined', action: (ctx) => ctx.actions.openScreen('appearance', 'loadingAnimation', 'setting-loadingAnimation')},
 					{kind: KIND.NAV, id: 'screensaver', label: () => $L('Screensaver'), desc: () => $L('Enable the built-in screensaver'), icon: 'wallpaper', action: (ctx) => ctx.actions.openScreen('appearance', 'screensaver', 'setting-screensaver'), when: (ctx) => !ctx.isRoku}
+				]
+			},
+			{
+				id: 'accentColors',
+				icon: 'palette',
+				menu: false,
+				label: () => $L('Accent Colors'),
+				description: () => $L('Pick a color for each part of the app'),
+				keywords: () => ['color', 'colour', 'accent', 'highlight', 'focus', 'outline', 'border', 'selection'],
+				rows: [
+					{kind: KIND.SECTION, id: 'accentSurfaces', label: () => $L('Surface Accents')},
+					accentAllRow,
+					accentRow('navigation', () => $L('Navigation'), 'view_sidebar'),
+					{kind: KIND.OPTION, key: 'focusBorderColor', label: () => $L('Home & Browse Selection'), options: getAccentColorOptions, fallback: () => $L('Default'), icon: 'border_color', padded: true, swatchOf: (value) => value || themeOwnColor(false), swatchEdge: true},
+					accentRow('home', () => $L('Home & Browse Highlights'), 'home'),
+					accentRow('settings', () => $L('Settings & Controls'), 'settings'),
+					accentRow('settingsFocus', () => $L('Settings Focus'), 'style'),
+					accentRow('achievements', () => $L('Achievement Badges'), 'military_tech'),
+					accentRow('details', () => $L('Details Screen'), 'article'),
+					accentRow('player', () => $L('Player & Playback'), 'play_circle'),
+					accentRow('skip', () => $L('Skip Intro/Recap/Credits'), 'skip_next'),
+					accentRow('liveTv', () => $L('Live TV & Recordings'), 'live_tv'),
+					accentRow('other', () => $L('Everything Else'), 'category')
 				]
 			},
 			{
