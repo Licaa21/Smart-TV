@@ -370,6 +370,8 @@ export const SYNCABLE_KEYS = [
   'cardFocusZoom',
   'navbarOpacity',
   'navbarColor',
+  // The plugin's Auto Login default (and the profile's) reaches the app; the pinned account stays on the device.
+  'autoLoginBehavior',
 ]
 
 export const profileToLocal = (serverProfile) => {

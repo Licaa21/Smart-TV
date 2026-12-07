@@ -27,6 +27,8 @@ import { buildCollectionIndex, collectionPlaylistItems, fetchCollectionPage, ind
 import { DEFAULT_SORT, SORT_CUSTOM, mergeSavedOrder, orderCollectionIndex } from './nouveau/nouveauCollectionSort.js'
 import { boxSetPeople } from './detailsMedia.js'
 import { trailerChoicesFor } from './trailerChoices.js'
+import { trailersOf } from '../../utils/seerrDetailItem.js'
+import * as seerrApi from '../../services/seerrApi.js'
 import { getApiForItem } from '../../services/connectionPool.js'
 import { withServer } from '../../state/libraryRoutes.js'
 import { searchedTrailers, searchesForTrailer } from '../../services/youtubeTrailer.js'
@@ -41,7 +43,7 @@ export const emptyLists = () => ({
   seasons: [], episodes: [], seriesEpisodes: [], similar: [], similarLoaded: false, playListsLoaded: false, extras: [], seasonExtras: [], cast: [],
   nextUp: [], nextEpisode: null, collectionItems: [], collectionMembers: [], missingCollectionItems: [], parentCollections: [],
   similarSource: 'jellyfin', albumTracks: [], artistAlbums: [], playlistItems: [], collectionSort: DEFAULT_SORT,
-  collectionPlaylistLoading: false, episodeRatings: {}, reviews: [], personRanking: null,
+  collectionPlaylistLoading: false, episodeRatings: {}, reviews: [], personRanking: null, seerrTrailers: [],
 })
 
 // An item from another server is read, with everything under it, through that server.
@@ -413,6 +415,23 @@ export const loadReviews = async (item) => {
   return query ? loadTmdbReviews(api, query).catch(() => []) : []
 }
 
+// The trailer Seerr knows of for a library movie or show that carries none of its own, asked once per title, so the Trailer
+// button is there only when something is behind it.
+const seerrTrailerCache = new Map()
+export const loadSeerrTrailers = async (item) => {
+  const tmdbId = item && item.ProviderIds && item.ProviderIds.Tmdb
+  const type = item && item.Type
+  if (!tmdbId || (type !== 'Movie' && type !== 'Series')) return []
+  if (item.LocalTrailerCount > 0 || (item.RemoteTrailers && item.RemoteTrailers.length)) return []
+  const key = type + ':' + tmdbId
+  if (seerrTrailerCache.has(key)) return seerrTrailerCache.get(key)
+  const seerr = await Promise.resolve(checkSeerr()).catch(() => null)
+  if (!seerr || !seerr.available) return []
+  const found = await (type === 'Movie' ? seerrApi.getMovie(tmdbId) : seerrApi.getTv(tmdbId)).then((details) => trailersOf(details || {})).catch(() => null)
+  if (found) seerrTrailerCache.set(key, found)
+  return found || []
+}
+
 // What the Trailer button can play: the server's own trailers, then each YouTube one once. A title on
 // a server that keeps no trailer links has YouTube searched for one.
 export const loadTrailerChoices = async (item) => {
@@ -421,5 +440,6 @@ export const loadTrailerChoices = async (item) => {
   const localItems = Array.isArray(local) ? local : (local && local.Items) || []
   let remote = item.RemoteTrailers || []
   if (!localItems.length && !remote.length && searchesForTrailer(item, getServerType())) remote = await searchedTrailers(item).catch(() => [])
+  if (!localItems.length && !remote.length) remote = await loadSeerrTrailers(item)
   return trailerChoicesFor(localItems, remote)
 }

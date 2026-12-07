@@ -47,6 +47,18 @@ const fetchStored = (name) => {
 const resolveLocale = (locale) =>
   !locale || /^(system|auto|default)$/i.test(locale) ? (navigator.language || 'en-US') : locale
 
+// The SDF atlas has the cedilla ş ţ (Ş Ţ) and not the comma-below ș ț (Ș Ț) Romanian is written with, and a string drawn with a font picked
+// without its text (uiFont) would lose them. So the Romanian strings take the cedilla letters when they load, which the atlas draws at
+// once; text that is not from this table (titles, names) keeps its own letters and its canvas fallback.
+const CEDILLA = {'ș': 'ş', 'ț': 'ţ', 'Ș': 'Ş', 'Ț': 'Ţ'};
+export const toCedilla = (str) => str.replace(/[ȘșȚț]/g, (ch) => CEDILLA[ch]);
+const forAtlas = (data, name) => {
+  if (!/^ro(-|$)/i.test(name)) return data;
+  const out = {};
+  for (const key in data) out[key] = typeof data[key] === 'string' ? toCedilla(data[key]) : data[key];
+  return out;
+};
+
 export const loadStrings = async (locale) => {
   current = resolveLocale(locale)
   table = {}
@@ -54,7 +66,7 @@ export const loadStrings = async (locale) => {
   for (const name of candidates(current)) {
     const data = (await fetchStored(name)) || (await fetchJson(`resources/${name}/strings.json`))
     if (data) {
-      table = data
+      table = forAtlas(data, name)
       break
     }
   }

@@ -923,6 +923,7 @@
     "Player & Playback": "Player & Playback",
     "Plays as plain HDR10, without its enhancement layer, because this setting is on.": "Plays as plain HDR10, without its enhancement layer, because this setting is on.",
     "Prefer Stereo Tracks": "Prefer Stereo Tracks",
+    "Press CH +/- to change season": "Press CH +/- to change season",
     "Rank the codecs, used after your audio language when a file has several matching tracks": "Rank the codecs, used after your audio language when a file has several matching tracks",
     "Re-encode AV1 to HEVC when transcoding instead of copying it. Fixes playback failures on some Tizen sets, at the cost of a slower transcode": "Re-encode AV1 to HEVC when transcoding instead of copying it. Fixes playback failures on some Tizen sets, at the cost of a slower transcode",
     "Rectangle": "Rectangle",

@@ -2205,12 +2205,11 @@ export default function Player(props) {
     closePanel()
     seekTo(ticks / TICKS)
   }
-  // The person's page takes the player's place, so Back from there skips the player.
+  // The player stays in the history, so Back from the person's page returns to it (and plays on from where it stopped).
   async function onCastMember(person) {
     if (!person || !person.Id) return
     my.recovery.abandon('the viewer left the player')
     await stopSession()
-    router.currentRoute.options.inHistory = false
     router.to(`/person/${person.Id}`)
   }
   // A new cap loads the item again from where it is.

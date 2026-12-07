@@ -296,6 +296,15 @@ export default function EpisodeBrowser(props) {
         if (zone() === 'tabs' && tabAt() < tabs().length - 1) pickTab(tabAt() + 1)
         return true
       }}
+      // CH +/- steps the season from anywhere in the panel.
+      onChannelUp={() => {
+        if (tabAt() < tabs().length - 1) pickTab(tabAt() + 1)
+        return true
+      }}
+      onChannelDown={() => {
+        if (tabAt() > 0) pickTab(tabAt() - 1)
+        return true
+      }}
       onEnter={() => {
         if (zone() !== 'list') return true
         const ep = episodes[cur()]
@@ -459,6 +468,17 @@ export default function EpisodeBrowser(props) {
           </view>
         </view>
       </view>
+      <text
+        alpha={hasTabs() ? 1 : 0}
+        fontFamily={lineFont}
+        fontSize={20}
+        x={960}
+        mountX={0.5}
+        y={panelY() + panelH() + 18}
+        color={t().os(0.7)}
+      >
+        {$L('Press CH +/- to change season')}
+      </text>
     </view>
   )
 }

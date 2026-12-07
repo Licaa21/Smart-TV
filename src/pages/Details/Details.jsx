@@ -62,6 +62,7 @@ import {
   loadMoreCollectionItems,
   loadRecord,
   loadReviews,
+  loadSeerrTrailers,
   peopleOf,
   readCollectionTitles,
 } from './load.js'
@@ -328,6 +329,7 @@ export default function Details(props) {
         paintSoon()
       }),
       loadReviews(item).then((r) => ctx.set({ reviews: r || [] })),
+      loadSeerrTrailers(item).then((r) => r.length && ctx.set({ seerrTrailers: r })),
       loadEpisodeRatings(item).then((r) => ctx.set({ episodeRatings: r })),
       loadStudios(item).then((c) => {
         if (!ctx.alive()) return
@@ -548,6 +550,7 @@ export default function Details(props) {
       : it.LocalTrailerCount > 0 ||
         (it.RemoteTrailers && it.RemoteTrailers.length > 0) ||
         t === 'Series' ||
+        m.lists.seerrTrailers.length > 0 ||
         (t === 'Movie' && searchesForTrailer(it, getServerType()))
     const user = store && store.user
     const admin = !!(user && user.Policy && user.Policy.IsAdministrator) && getServerType() === 'jellyfin'

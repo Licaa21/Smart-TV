@@ -231,10 +231,13 @@ const normalizeGenreItem = (genre, mediaType) => {
 	};
 };
 
+// A logo drawn light by TMDB's own filter (as on the Discover screen), so a dark logo is readable on the tile.
+const LOGO_SIZE = 'w185_filter(duotone,ffffff,bababa)';
+
 const normalizeStudioItem = (studio) => ({
 	Id: `seerr-studio-${studio.id}`,
 	Name: studio.name,
-	_externalLogoUrl: seerrApi.getImageUrl('/' + studio.logo, 'w185'),
+	_externalLogoUrl: seerrApi.getImageUrl('/' + studio.logo, LOGO_SIZE),
 	_seerr: true,
 	_seerrType: 'studio',
 	_seerrRaw: {studioId: studio.id, studioName: studio.name}
@@ -243,7 +246,7 @@ const normalizeStudioItem = (studio) => ({
 const normalizeNetworkItem = (network) => ({
 	Id: `seerr-network-${network.id}`,
 	Name: network.name,
-	_externalLogoUrl: seerrApi.getImageUrl('/' + network.logo, 'w185'),
+	_externalLogoUrl: seerrApi.getImageUrl('/' + network.logo, LOGO_SIZE),
 	_seerr: true,
 	_seerrType: 'network',
 	_seerrRaw: {networkId: network.id, networkName: network.name}
