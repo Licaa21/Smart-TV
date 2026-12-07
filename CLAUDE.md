@@ -141,3 +141,26 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
   `FORK_VERSION` for the version in `config.xml`. The Romanian file is upstream's plus the fork's translations (the fork's wins where
   both exist) and 300 strings translated by hand; the strings the code asks for that upstream leaves out of `strings.json` were added.
   **On a merge:** run the Romanian check and translate what it lists, and keep `FORK_VERSION` in `package.mjs`.
+
+### Playback (ported 2026-12-07, Phase 2; none of it tried on the TV)
+- **Direct play toggles:** Force Compatible AV1 Transcode, Play Dolby Vision Profile 7 as HDR10, Allow Files With Many Streams, Allow
+  HEVC Level 5.2, in `utils/deviceProfileTuning.js` (`applyProfileTuning`), acting on Tizen only (`playback.js` turns them off elsewhere).
+  Playback Information carries a note per toggle (`utils/playbackInfoNotes.js`, tips and what is already on). **On a merge:** keep the
+  four in the tuning and the notes call in `buildPlaybackInfo`.
+- **Audio:** Prefer Stereo Tracks, Audio Codec Priority (editor in `screens/editors.js`, no order until one is saved), anime audio
+  languages (`utils/animeAudio.js`), Remember Audio Track per Series (the title's own pick is kept when it is off), in
+  `utils/audioTrackSelection.js` and `pages/Player/initialAudio.js`. Not done: the Details and preview pick (`mediaPreviewSource.js`).
+- **Long track lists:** language chips, Search and Channel keys in the track pickers (`utils/trackFilter.js`, `TrackModal.jsx`, lab `tracks`),
+  from 12 tracks; Search opens the TV keyboard.
+- **Standby recovery and reporting watch (Tizen):** `pages/Player/standbyRecovery.js` (reload with retries, a key press tries at once, dropped
+  when another item starts) and `reportingWatch.js` with the counters in `playback.js` (`getReportingState`, a failed stop resent as a beacon).
+  Read the report's "Standby diag" and "Reporting check" lines first when it is reported again.
+- **Subtitles:** the text and the ASS/PGS canvas go up out of the way of the controls (`pgsLook.js`, `bitmapSubs.setLook`, measured on the
+  picture's box), PGS size, position, opacity, brightness and background box, rows in Settings and in the player. The second track's
+  language, size, offset and color are synced.
+- **Skip prompt:** a jump (over 3 s forward or 1 s back) offers the segment again unless it was just skipped, and Next Up again near the end; the
+  channel list button brings the prompt back (`popups.js` `reoffer`, `skipped`). Pause While Scrubbing drops a held scrub when the controls close.
+  Not ported yet (goes with the accent work): the skip prompt editor and look.
+- **Report lines:** "Arrow held" and "Move timing" (`utils/arrowWatch.js`, registered in `index.jsx`); there is no list slide in the canvas app, so
+  no `listMoves`.
+- **On a merge:** keep all of the above and run `node scripts/checks.mjs` (the same 10 checks fail as on untouched upstream).
