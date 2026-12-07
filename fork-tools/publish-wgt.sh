@@ -34,6 +34,32 @@ else
     *) echo "Say how far the fork's version moves from $last: BUMP=patch, minor or major bash fork-tools/publish-wgt.sh" >&2; exit 1 ;;
   esac
 fi
+from="$(git rev-parse "${BUILT_FROM:-HEAD}")"
+
+# These stop a release before the build spends its minutes, so --version (which the build asks for first) runs them too.
+# The release is made from a commit GitHub has to know, so it has to be pushed (the user says when).
+git fetch -q origin 2>/dev/null || true
+if [ -z "$(git branch -r --contains "$from" 2>/dev/null)" ]; then
+  echo "The commit $(git rev-parse --short "$from") is not on GitHub yet, and a release is made from one that is. Push the branch first (ask the user)." >&2
+  exit 1
+fi
+# The description starts at the last release, or where PREV says
+prev="${PREV:-}"
+if [ -z "$prev" ] && [ -n "$last" ]; then
+  git fetch -q origin "refs/tags/fork-v$last:refs/tags/fork-v$last" 2>/dev/null || true
+  prev="fork-v$last"
+fi
+if ! git rev-parse -q --verify "$prev^{commit}" >/dev/null 2>&1; then
+  [ -z "$last" ] || { echo "The last release (fork-v$last) could not be found here, so the description would start in the wrong place. Say where it starts: PREV=<commit>" >&2; exit 1; }
+  prev="$from~30"
+fi
+# A last release this branch does not contain (the first release of the SolidTV line follows the Enact line's) would list
+# the whole of upstream's history as the changes, so it has to be told where to start.
+if [ -z "${PREV:-}" ] && ! git merge-base --is-ancestor "$prev" "$from" 2>/dev/null; then
+  echo "The last release ($prev) is not part of this branch, so the description would list everything. Say where it starts: PREV=<commit>" >&2
+  exit 1
+fi
+
 # --version only says which version the next release is, so the build can stamp it into the app before it compiles
 if [ "${1:-}" = "--version" ]; then echo "$n"; exit 0; fi
 
@@ -42,21 +68,6 @@ built="$(ls -t out/Moonfin_Tizen_Regular_v*_Lica_Fork*.wgt 2>/dev/null | head -1
 [ -n "$built" ] || { echo "No package to publish."; exit 1; }
 built="$(basename "$built")"
 version="$(echo "$built" | sed -E 's/^Moonfin_Tizen_Regular_v([0-9.]+)_Lica_Fork.*$/\1/')"
-from="$(git rev-parse "${BUILT_FROM:-HEAD}")"
-
-# The description starts at the last release, or where PREV says
-prev="${PREV:-}"
-if [ -z "$prev" ] && [ -n "$last" ]; then
-  git fetch -q origin "refs/tags/fork-v$last:refs/tags/fork-v$last" 2>/dev/null || true
-  prev="fork-v$last"
-fi
-git rev-parse -q --verify "$prev^{commit}" >/dev/null 2>&1 || prev="$from~30"
-# A last release this branch does not contain (the first release of the SolidTV line follows the Enact line's) would list
-# the whole of upstream's history as the changes, so it has to be told where to start.
-if [ -z "${PREV:-}" ] && ! git merge-base --is-ancestor "$prev" "$from" 2>/dev/null; then
-  echo "The last release ($prev) is not part of this branch, so the description would list everything. Say where it starts: PREV=<commit> bash fork-tools/publish-wgt.sh" >&2
-  exit 1
-fi
 
 notes="$(mktemp)"
 log="$(mktemp)"

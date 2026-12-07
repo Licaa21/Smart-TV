@@ -8,7 +8,9 @@
 set -e
 cd "$(git rev-parse --show-toplevel)"
 [ "$(git branch --show-current)" = "solid" ] || { echo "Packages are only built on the solid branch."; exit 1; }
-# The commit the package is built from, so a report can say which build made it
+# The commit the package is built from, so a report can say which build made it. Edits that are not committed would make that a
+# lie, so the build stops until they are.
+[ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "There are uncommitted changes: commit them first, so the package matches the commit it names."; exit 1; }
 export REACT_APP_BUILD_ID="$(git rev-parse --short HEAD)"
 # The fork's version of this build, worked out before it is compiled so the app knows it and can watch the fork's releases
 # for a newer one (vite.config.js turns FORK_VERSION into process.env.REACT_APP_FORK_VERSION), and so config.xml carries it.
