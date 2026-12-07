@@ -2,6 +2,8 @@
 // https://developer.samsung.com/smarttv/develop/guides/smart-hub-preview/smart-hub-preview.html
 /* global tizen */
 
+import serverLogger from '@moonfin/app/src/services/serverLogger';
+import {makeDeepLinkGate, readRequestedDeepLink} from '@moonfin/app/src/utils/appControlRequest';
 import {getServerUrl, getUserId, getAuthHeader, getServerType, userRoutes} from '@moonfin/app/src/services/jellyfinApi';
 
 const NEXT_UP_LIMIT = 2;
@@ -309,35 +311,19 @@ async function startSmartHubUpdater () {
 	}
 }
 
-// A tile's PAYLOAD comes in as app control data, and the app opens it from a moonfin:deepLink event.
+// A tile's PAYLOAD comes in as app control data, and the app opens it from a moonfin:deepLink event. On the Q67A a
+// running Moonfin was only brought to the front by a tile, so the request is also looked for when the page is shown or
+// gets focus (utils/appControlRequest.js). Every look that finds a request is written to the diagnostic report.
 // https://developer.samsung.com/smarttv/develop/guides/smart-hub-preview/implementing-public-preview.html
-function handleDeepLink () {
+const deepLinkGate = makeDeepLinkGate();
+
+function handleDeepLink (source, onlyNew) {
 	try {
-		const requestedAppControl = tizen.application.getCurrentApplication().getRequestedAppControl();
-		if (!requestedAppControl) {
-			return;
-		}
-
-		const appControlData = requestedAppControl.appControl.data;
-
-		for (let i = 0; i < appControlData.length; i++) {
-			if (appControlData[i].key === 'PAYLOAD') {
-				const actionData = JSON.parse(appControlData[i].value[0]).values;
-				const parsedActionData = JSON.parse(actionData);
-
-				if (parsedActionData.id) {
-					window.dispatchEvent(new CustomEvent('moonfin:deepLink', {
-						detail: {
-							id: parsedActionData.id,
-							type: parsedActionData.type,
-							serverId: parsedActionData.serverid,
-							seasonId: parsedActionData.seasonid,
-							seriesId: parsedActionData.seriesid
-						}
-					}));
-				}
-			}
-		}
+		const found = readRequestedDeepLink();
+		if (!found) return;
+		const accepted = deepLinkGate(found.detail, {onlyNew});
+		serverLogger.info(serverLogger.LOG_CATEGORIES.APP, 'Deep link: ' + source + ', accepted ' + accepted, {type: found.detail.type, n: found.detail.n});
+		if (accepted) window.dispatchEvent(new CustomEvent('moonfin:deepLink', {detail: found.detail}));
 	} catch (e) {
 		console.log('[SmartHub] Deep link error:', e.message);
 	}
@@ -363,8 +349,13 @@ export function initSmartHub () {
 		return;
 	}
 
-	window.addEventListener('appcontrol', handleDeepLink);
-	handleDeepLink();
+	// The request the app started with is acted on once, then known as handled so a later look does not take it for new
+	const started = readRequestedDeepLink();
+	if (started) deepLinkGate.markHandled(started.detail);
+	handleDeepLink('start', false);
+	window.addEventListener('appcontrol', () => handleDeepLink('appcontrol', false));
+	document.addEventListener('visibilitychange', () => { if (!document.hidden) handleDeepLink('visibilitychange', true); });
+	window.addEventListener('focus', () => handleDeepLink('focus', true));
 
 	startSmartHubUpdater().catch(function (err) {
 		console.error('[SmartHub] Updater failed:', err);
