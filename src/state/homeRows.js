@@ -31,6 +31,8 @@ import { loadCollectionRowItems } from '../utils/collectionRowItems.js'
 import { SEERR_SECTION_TO_CONFIG, fetchSeerrHomeRow, getSeerrHomeRowConfigs, normalizeMediaItem } from '../utils/seerrHomeRows.js'
 import { loadSliderHomeRow } from '../utils/seerrSliders.js'
 import { seasonalCountryParam } from '../utils/seasonalRow.js'
+import { currentMetadataLanguage } from '../utils/metadataLanguage.js'
+import { localizeExternalItems, localizeSeerrCards, pluginTranslatesRow } from '../utils/localizeExternalItems.js'
 import { setTmdbThumbsAvailable } from '../utils/tmdbThumb.js'
 import { resolveDeviceCountry } from '../utils/deviceCountry.js'
 import { withoutBlockedOrUnrated } from '../utils/parentalFilter.js'
@@ -486,7 +488,13 @@ const LOADERS = {
   seasonal: async (ctx) => {
     if (!(await pluginReady(ctx, 'seasonal'))) return []
     const country = seasonalCountryParam(ctx.s.seasonalRowCountry, await resolveDeviceCountry())
-    const built = buildSeasonalRow(await fetchSeasonalRow({ country, allYear: ctx.s.seasonalRowAllYear === true }), ctx.s.seasonalRowHiddenHolidays || [])
+    const payload = await fetchSeasonalRow({ country, allYear: ctx.s.seasonalRowAllYear === true })
+    // The plugin builds the suggestions in English, so they are put into the metadata language here.
+    const language = await currentMetadataLanguage().catch(() => null)
+    const localized = payload && payload.suggestions && payload.suggestions.length && language
+      ? { ...payload, suggestions: await localizeExternalItems(payload.suggestions, language).catch(() => payload.suggestions) }
+      : payload
+    const built = buildSeasonalRow(localized, ctx.s.seasonalRowHiddenHolidays || [])
     return built ? [row('seasonal', built.title, withoutBlockedOrUnrated(built.items, getActiveParentalFilter(), false), 'poster', { isExternalRow: true })] : []
   },
 }
@@ -528,9 +536,13 @@ const loadSinceYouWatchedSection = async (ctx, section) => {
 // A list the viewer pasted, resolved against the library like the charts.
 const loadCustom = async (ctx, section) => {
   const cfg = section.custom
-  const items = await fetchCustomHomeRow(cfg, { language: ctx.s.uiLanguage })
+  // The rows come in the language the Jellyfin server is set to, as Seerr's do. The viewer's own lists come back in English from
+  // the plugin, so what the library does not hold is put into that language here.
+  const language = await currentMetadataLanguage().catch(() => null)
+  const items = await fetchCustomHomeRow(cfg, { language })
   if (!items || !items.length) return []
-  const resolved = withoutBlockedOrUnrated(await resolveItemsByProviderIds(items), getActiveParentalFilter())
+  const held = withoutBlockedOrUnrated(await resolveItemsByProviderIds(items), getActiveParentalFilter())
+  const resolved = language ? await localizeSeerrCards(held, language).catch(() => held) : held
   return [row(section.id, cfg.name || cfg.title || $L('Custom'), resolved, 'poster', { isExternalRow: true, isCustomRow: true })]
 }
 
@@ -575,13 +587,17 @@ const loadCalendar = async (ctx, section) => {
 const loadChart = async (ctx, cfg) => {
   if (!(await pluginReady(ctx, cfg.id))) return []
   const imdb = cfg.id.indexOf('imdb-') === 0
-  const items = await fetchExternalPresetRow(cfg.id, {
-    language: ctx.s.uiLanguage,
+  const language = await currentMetadataLanguage().catch(() => null)
+  const fetched = await fetchExternalPresetRow(cfg.id, {
+    language,
     sortBy: imdb ? ctx.s.imdbRowsSortBy : ctx.s.tmdbRowsSortBy,
     sortOrder: imdb ? ctx.s.imdbRowsSortOrder : ctx.s.tmdbRowsSortOrder,
   })
-  if (!items || !items.length) return []
-  return [row(cfg.id, cfg.title, withoutBlockedOrUnrated(await resolveItemsByProviderIds(items), getActiveParentalFilter()), 'poster', { isExternalRow: true })]
+  if (!fetched || !fetched.length) return []
+  // The IMDb lists come back in English from the plugin, which translates the TMDB charts itself.
+  const held = withoutBlockedOrUnrated(await resolveItemsByProviderIds(fetched), getActiveParentalFilter())
+  const items = language && !pluginTranslatesRow(cfg.id) ? await localizeSeerrCards(held, language).catch(() => held) : held
+  return [row(cfg.id, cfg.title, items, 'poster', { isExternalRow: true })]
 }
 
 const seerrSignedIn = async (ctx) => {
