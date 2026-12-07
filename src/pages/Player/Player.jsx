@@ -73,6 +73,7 @@ import { getItemSecondarySubtitlePref, saveSecondarySubtitlePref, saveSubtitlePr
 import { resolveInitialSubtitle, rewindSeek, rewindSubtitle } from './initialSubtitle.js'
 import { asServerAudioStream, directPlayAudio, resolveSeriesAudio } from './initialAudio.js'
 import { createStandbyRecovery } from './standbyRecovery.js'
+import { PENDING_BACKGROUND_STOP_LOOKS, watchReporting } from './reportingWatch.js'
 import { osdButtons } from './osdButtons.js'
 import { trackShortcutAction } from './trackShortcut.js'
 import { remoteShortcut } from '../../utils/keys.js'
@@ -128,6 +129,8 @@ const SLIDESHOW_ERROR_DELAY = 2500
 const SILO_RENEWAL_CHECK_MS = 15000
 // A paused player closes instead of resuming once it's been in the background this long.
 const PAUSED_BACKGROUND_EXIT_MS = 15000
+// How often the reporting watch looks (what it does is in reportingWatch.js).
+const REPORTING_CHECK_MS = 15000
 // Shown when the reload after standby failed. A key press tries again, and the controller tries on its own too.
 const STANDBY_FAILED_MESSAGE = "Playback didn't resume automatically. Press any key to try again."
 // AVPlay logs every read of a live range, which only grows a segment at a time.
@@ -927,6 +930,9 @@ export default function Player(props) {
       if (mine !== my.startGen || gone || (overtaken && overtaken())) return null
       if (!info || !info.url) return false
       await restart(info, at)
+      my.reloadedAt = Date.now()
+      my.reloadedItem = s.itemId
+      serverLogger.playback('Standby diag: reload ready', { positionTicks: Math.floor(at * TICKS), reporting: playback.getReportingState() })
       return true
     } catch (e) {
       if (playback.isEndedOnServer(e)) return null
@@ -3018,11 +3024,68 @@ export default function Player(props) {
     })
   }
 
+  // Watches that the server is still being told where the picture is. A set that came back from a long standby once
+  // played for half an hour with nothing reaching the server. Reports that are not running are started again at once,
+  // and the state is written to the report: a session that is gone, reports that keep failing, and a line a minute for
+  // a quarter of an hour after a reload.
+  function watchReports() {
+    const mark = { healed: 0, logged: 0, fault: 0, noSession: 0, pendingLooks: 0 }
+    every(() => {
+      try {
+        const playing = !gone && !s.isLive && !s.loading && !s.paused && !s.buffering && !s.error && !my.suspended && !my.stopped
+        // The resume path starts a session again after a background stop, so it is waited for, but not for ever: a
+        // firmware that never sends the resume leaves the flag up while the picture plays.
+        mark.pendingLooks = playing && playback.isBackgroundStopPending() ? mark.pendingLooks + 1 : 0
+        const waiting = mark.pendingLooks > 0 && mark.pendingLooks <= PENDING_BACKGROUND_STOP_LOOKS
+        if (!playing || waiting || (my.standby && my.standby.reloading())) {
+          mark.noSession = 0
+          return
+        }
+        const state = playback.getReportingState()
+        const now = Date.now()
+        mark.noSession = state.hasSession ? 0 : mark.noSession + 1
+        const { heal, fault, log } = watchReporting({
+          state,
+          now,
+          noSessionChecks: mark.noSession,
+          healedAt: mark.healed,
+          loggedAt: mark.logged,
+          faultLoggedAt: mark.fault,
+          reloadedAt: my.reloadedAt || 0,
+          reloadedHere: my.reloadedItem === s.itemId,
+        })
+        if (!log) return
+        if (heal) {
+          mark.healed = now
+          serverLogger.playbackError(log.message, state)
+          if (mark.pendingLooks > PENDING_BACKGROUND_STOP_LOOKS) {
+            // A background stop ended the session and the resume never came: it starts again the way a resume does
+            playback.consumeBackgroundStopFired()
+            reportStartAt(posTicks())
+          } else {
+            // The session is live on the server, so only the reports start again, not a second start
+            startReporting()
+          }
+          return
+        }
+        const line = { positionTicks: posTicks(), afterReloadMs: my.reloadedAt ? now - my.reloadedAt : null, ...state }
+        if (fault) mark.fault = now
+        else mark.logged = now
+        if (log.level === 'error') serverLogger.playbackError(log.message, line)
+        else serverLogger.playback(log.message, line)
+      } catch (err) {
+        // A watch that only reads and reports must never get in the way of playback
+        void err
+      }
+    }, REPORTING_CHECK_MS)
+  }
+
   onMount(async () => {
     if (root) root.setFocus()
     await initVideo()
     if (gone) return
     setupLifecycle()
+    if (getPlatform() === 'tizen') watchReports()
     every(checkSiloToken, SILO_RENEWAL_CHECK_MS)
     // A route without a start position starts where the item was left.
     const given = props.startPositionTicks != null && props.startPositionTicks !== ''

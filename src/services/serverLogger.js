@@ -271,6 +271,7 @@ export const serverLogger = {
 	error: (category, message, context, immediate = true) => log(LOG_LEVELS.ERROR, category, message, context, immediate),
 
 	playback: (message, context) => log(LOG_LEVELS.INFO, LOG_CATEGORIES.PLAYBACK, message, context),
+	playbackError: (message, context) => log(LOG_LEVELS.ERROR, LOG_CATEGORIES.PLAYBACK, message, context, true),
 
 	getBuffer: () => [...logBuffer]
 };

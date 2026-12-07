@@ -102,6 +102,8 @@ export const createStandbyRecovery = ({
       clearRetry()
       attempt(0)
     },
+    // A reload is under way, or one started less than STILL_RUNNING_MS ago that has not settled.
+    reloading: () => inFlight || (runningSince !== 0 && now() - runningSince < STILL_RUNNING_MS),
     stop: () => {
       stopped = true
       clearRetry()
