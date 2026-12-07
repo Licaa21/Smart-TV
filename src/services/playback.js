@@ -580,7 +580,8 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 
 	let deviceProfile = applyProfileTuning(
 		options.deviceProfile || await getDeviceProfile(serverType, profileOptions, api),
-		storedSettings,
+		// The four direct play toggles are the Samsung player's, and a profile synced from another device must not act elsewhere.
+		isTizen() ? storedSettings : {...storedSettings, forceCompatibleAv1Transcode: false, dolbyVisionAsHdr10: false, allowManyStreams: false, allowHevcLevel52: false},
 		capabilities,
 		{isLiveTV}
 	);
@@ -1404,7 +1405,7 @@ const volumeReport = () => {
 // without any help from the API client. It names the live stream too, since no
 // other request follows it and the server only lets a tuner go when the stop
 // says which stream it held.
-const stopRequest = (positionTicks, session = session) => {
+const stopRequest = (positionTicks, session = currentSession) => {
 	if (!session) return null;
 
 	const creds = session.serverCredentials;
