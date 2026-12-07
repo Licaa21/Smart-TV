@@ -71,7 +71,10 @@ export const personDateLines = (birthValue, deathValue) => {
 
 const itemDate = (item) => parseServerDate(item.PremiereDate) || (item.ProductionYear ? new Date(item.ProductionYear, 0, 1) : null);
 
-const sortFilmography = (items, sortOption = 'alphabetical') => sortByOption(items, sortOption, (item) => item.Name || '', itemDate);
+export const sortFilmography = (items, sortOption = 'alphabetical') => (sortOption === 'popularity'
+	// the server's own order, newest first, which the person page then ranks by what Seerr says of the titles
+	? (Array.isArray(items) ? items.slice() : [])
+	: sortByOption(items, sortOption, (item) => item.Name || '', itemDate));
 
 // The filmography comes back as one list, and each kind of work gets its own
 // row. An episode of a series the person is billed on is already covered by
@@ -80,13 +83,27 @@ const sortFilmography = (items, sortOption = 'alphabetical') => sortByOption(ite
 // hidden one comes back empty.
 export const splitFilmography = (items, showsSection = SHOWS_EVERYTHING, sortOption = 'alphabetical') => {
 	const all = sortFilmography(Array.isArray(items) ? items : [], sortOption);
-	const movies = all.filter((item) => item.Type === 'Movie');
-	const series = all.filter((item) => item.Type === 'Series');
-	const musicVideos = showsSection('musicVideos') ? all.filter((item) => item.Type === 'MusicVideo') : [];
+	// The same title held twice, in two libraries or as two copies, is one card. The first is kept,
+	// which is the most recent since the list comes newest first.
+	const distinct = (list, keyOf) => {
+		const seen = new Set();
+		return list.filter((item) => {
+			const key = keyOf(item).toLowerCase();
+			if (seen.has(key)) return false;
+			seen.add(key);
+			return true;
+		});
+	};
+	const titled = (item) => `${item.Type}|${item.Name || item.Id}|${item.ProductionYear || ''}`;
+	const movies = distinct(all.filter((item) => item.Type === 'Movie'), titled);
+	const series = distinct(all.filter((item) => item.Type === 'Series'), titled);
+	const musicVideos = showsSection('musicVideos') ? distinct(all.filter((item) => item.Type === 'MusicVideo'), titled) : [];
 	const seriesIds = new Set(series.map((item) => item.Id));
-	const guestAppearances = showsSection('guestAppearances')
-		? all.filter((item) => item.Type === 'Episode' && (!item.SeriesId || !seriesIds.has(item.SeriesId)))
-		: [];
+	// A talk show can hold dozens of episodes with the same person, so a show gets one card.
+	const guestAppearances = showsSection('guestAppearances') ? distinct(
+		all.filter((item) => item.Type === 'Episode' && (!item.SeriesId || !seriesIds.has(item.SeriesId))),
+		(item) => (item.SeriesName || item.SeriesId ? `show|${item.SeriesName || item.SeriesId}` : `episode|${item.Id}`)
+	) : [];
 
 	return {movies, series, guestAppearances, musicVideos};
 };
@@ -155,10 +172,130 @@ const groupCredits = (credits, isCrew = false) => {
 	return grouped;
 };
 
-export const sortCredits = (credits, sortOption = 'alphabetical') =>
-	sortByOption(credits, sortOption, creditTitle, (credit) => personCalendarDate(creditDate(credit)));
+// TMDB's genre ids for talk shows and news, which a person turns up on as themselves and which
+// say little about what they are known for.
+const SELF_GENRES = [10767, 10763];
 
-export const prepareCredits = (credits, {isCrew = false, group = false, sortOption = 'alphabetical'} = {}) => {
+// Billing below this is a walk-on, and a guest spot of a few episodes is a cameo too. Such a credit can carry the
+// most votes of anyone's work and still say nothing about the person.
+const LEAD_BILLING = 10;
+const MIN_EPISODES = 5;
+// TMDB bills the movies of a cast list and leaves the series without a place in it, so a series credit with no
+// billing has only its episode count to show it was a main part
+const MIN_EPISODES_UNBILLED = 10;
+// A series this long is what its cast is known for, ahead of any film
+const LONG_RUN = 20;
+const CAMEO_CHARACTER = /uncredited|cameo/i;
+const SELF_CHARACTER = /^(self|himself|herself|themselves)\b/i;
+
+// The credits that are a main or supporting part, with a backdrop to show for them. Walk-ons, cameos, guest spots and
+// appearances as themselves are left out, and so is any title twice. A credit with no billing is judged by its
+// episodes, and a movie with neither is taken to be leading, since nothing tells it apart.
+const leadingCredits = (cast) => {
+	const seen = new Set();
+	const leading = [];
+	(Array.isArray(cast) ? cast : []).forEach((credit) => {
+		const path = credit.backdropPath || credit.backdrop_path;
+		if (!path || seen.has(path)) return;
+		const genres = credit.genreIds || credit.genre_ids || [];
+		if (genres.some((id) => SELF_GENRES.includes(id))) return;
+		const character = credit.character || '';
+		if (SELF_CHARACTER.test(character)) return;
+		seen.add(path);
+		const order = Number.isFinite(credit.order) ? credit.order : null;
+		const episodes = credit.episodeCount ?? credit.episode_count;
+		const longEnough = !Number.isFinite(episodes) || episodes >= (order === null ? MIN_EPISODES_UNBILLED : MIN_EPISODES);
+		if ((order !== null && order >= LEAD_BILLING) || !longEnough || CAMEO_CHARACTER.test(character)) return;
+		leading.push({
+			credit,
+			path,
+			order,
+			episodes: Number.isFinite(episodes) ? episodes : null,
+			votes: credit.voteCount || credit.vote_count || 0
+		});
+	});
+	return leading;
+};
+
+// The one title this person is known for: the series they were in for the most episodes, when one ran long, and
+// otherwise the film or series where they were billed highest, the most voted of those on a tie. Null when they
+// have no leading part with a backdrop.
+export const knownForCredit = (cast) => {
+	const leading = leadingCredits(cast);
+	const longest = leading
+		.filter((entry) => entry.episodes !== null && entry.episodes >= LONG_RUN)
+		.sort((a, b) => b.episodes - a.episodes)[0];
+	if (longest) return longest.credit;
+	const billed = (entry) => (entry.order === null ? Infinity : entry.order);
+	const best = leading.sort((a, b) => (billed(a) - billed(b)) || (b.votes - a.votes))[0];
+	return best ? best.credit : null;
+};
+
+// Its backdrop, which is the picture the person's page is drawn over.
+export const knownForBackdropPath = (cast) => {
+	const credit = knownForCredit(cast);
+	return credit ? (credit.backdropPath || credit.backdrop_path) : null;
+};
+
+// A title is a film or a series, and the same number can be both, so the kind is part of what names it.
+const kindOf = (value) => (String(value || '').toLowerCase() === 'tv' ? 'tv' : 'movie');
+export const creditKey = (credit) => (credit ? `${kindOf(credit.mediaType || credit.media_type)}:${credit.id}` : null);
+
+// The title the page's backdrop comes from, in the order the page tries them: the cast, then the crew of a person
+// who only directs or writes.
+export const knownForKey = (cast, crew) => creditKey(knownForCredit(cast) || knownForCredit(crew));
+
+const creditPopularity = (credit) => (Number.isFinite(credit.popularity) ? credit.popularity : -1);
+
+// `pinKey` names a title that goes first whatever the order, which is the one the page's backdrop comes from.
+export const sortCredits = (credits, sortOption = 'alphabetical', pinKey = null) => {
+	if (sortOption !== 'popularity') {
+		return sortByOption(credits, sortOption, creditTitle, (credit) => personCalendarDate(creditDate(credit)));
+	}
+
+	// The most popular first. A title TMDB gives no popularity for goes to the end, in name order.
+	const sorted = (Array.isArray(credits) ? credits : []).slice();
+	const byTitle = (a, b) => creditTitle(a).toLowerCase().localeCompare(creditTitle(b).toLowerCase());
+	sorted.sort((a, b) => (creditPopularity(b) - creditPopularity(a)) || byTitle(a, b));
+	const at = pinKey ? sorted.findIndex((credit) => creditKey(credit) === pinKey) : -1;
+	if (at > 0) sorted.unshift(sorted.splice(at, 1)[0]);
+	return sorted;
+};
+
+export const prepareCredits = (credits, {isCrew = false, group = false, sortOption = 'alphabetical', pinKey = null} = {}) => {
 	const usable = usableCredits(credits, isCrew);
-	return sortCredits(group ? groupCredits(usable, isCrew) : usable, sortOption);
+	return sortCredits(group ? groupCredits(usable, isCrew) : usable, sortOption, pinKey);
+};
+
+// How the library's own titles on a person's page are ranked, taken from what Seerr knows of them: each TMDB title's
+// popularity, and the title that goes first. Null while Seerr has not answered.
+export const libraryRanking = (credits) => {
+	if (!credits) return null;
+	const popularity = new Map();
+	[...(credits.cast || []), ...(credits.crew || [])].forEach((credit) => {
+		const key = creditKey(credit);
+		if (key && creditPopularity(credit) > (popularity.get(key) ?? -1)) popularity.set(key, creditPopularity(credit));
+	});
+	return {popularity, pinKey: knownForKey(credits.cast, credits.crew)};
+};
+
+// The library's titles in that order: the pinned one first, then the most popular, and the ones Seerr does not
+// know by community rating. The order they came in settles a tie.
+export const rankLibraryItems = (items, ranking) => {
+	const list = Array.isArray(items) ? items : [];
+	if (!ranking) return list;
+	const keyOf = (item) => {
+		const tmdb = item?.ProviderIds?.Tmdb;
+		if (!tmdb) return null;
+		if (item.Type === 'Movie') return `movie:${tmdb}`;
+		return item.Type === 'Series' ? `tv:${tmdb}` : null;
+	};
+	const weigh = (item) => {
+		const key = keyOf(item);
+		return {pinned: Boolean(key) && key === ranking.pinKey, popularity: key && ranking.popularity.has(key) ? ranking.popularity.get(key) : -1, rating: item?.CommunityRating || 0};
+	};
+	return list
+		.map((item, order) => ({item, order, ...weigh(item)}))
+		.sort((a, b) => (Number(b.pinned) - Number(a.pinned)) || (b.popularity - a.popularity) || (b.rating - a.rating) || (a.order - b.order))
+		.map((entry) => entry.item);
 };

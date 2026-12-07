@@ -11,7 +11,8 @@ import { getItemAudioPref, getSeriesAudioPref, syncSeriesTrackChoices } from '..
 import { fromServerStream, matchSeriesTrackIndex } from '../../utils/seriesTrackPrefs.js'
 import { isStreamlessStaticSource, probedSources } from '../../utils/placeholderSource.js'
 import { mergeEpisodeCast, mergeEpisodePeople, resolveParentCast } from '../../utils/episodeCast.js'
-import { withPersonRoles } from '../../utils/personCredits.js'
+import { rankLibraryItems, withPersonRoles } from '../../utils/personCredits.js'
+import { loadSeerrPersonCredits } from './seerrPersonCredits.js'
 import { sectionVisibility } from '../../utils/detailSectionLayout.js'
 import { loadTmdbReviews, reviewsQuery } from '../../utils/tmdbReviews.js'
 import * as playback from '../../services/playback.js'
@@ -314,7 +315,18 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
   if (t === 'Person') {
     const films = await api.getItemsByPerson(id, 50).catch(() => null)
     if (!alive()) return
-    if (films) set({ similar: withPersonRoles(keep(films), id) })
+    if (films) {
+      let titles = withPersonRoles(keep(films), id)
+      // Popularity is what Seerr says of the same titles, so the library's own are ranked by it once Seerr answers.
+      const tmdbId = data.ProviderIds && data.ProviderIds.Tmdb
+      if (all().personPageSortOption === 'popularity' && tmdbId) {
+        const seerr = await Promise.resolve(checkSeerr()).catch(() => null)
+        const credits = seerr && seerr.available ? await loadSeerrPersonCredits(tmdbId).catch(() => null) : null
+        if (!alive()) return
+        if (credits) titles = rankLibraryItems(titles, credits.ranking)
+      }
+      set({ similar: titles })
+    }
   }
 }
 

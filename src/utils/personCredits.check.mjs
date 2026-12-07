@@ -1,0 +1,32 @@
+import '../../scripts/extensionless.mjs'
+import assert from 'node:assert/strict'
+const { knownForBackdropPath, knownForKey, libraryRanking, rankLibraryItems, sortCredits, splitFilmography } = await import('./personCredits.js')
+
+// The most popular come first, a title with no popularity goes last by name, the pinned title leads.
+const credit = (id, title, popularity, extra) => ({ id, title, mediaType: 'movie', posterPath: `/${id}.jpg`, popularity, ...extra })
+const list = [credit(1, 'Beta', 5), credit(2, 'Alpha', undefined), credit(3, 'Gamma', 50), credit(4, 'Delta', undefined)]
+assert.deepEqual(sortCredits(list, 'popularity').map((c) => c.title), ['Gamma', 'Beta', 'Alpha', 'Delta'])
+assert.deepEqual(sortCredits(list.slice(0, 3), 'popularity', 'movie:2').map((c) => c.title), ['Alpha', 'Gamma', 'Beta'])
+assert.deepEqual(sortCredits(list.slice(0, 3), 'popularity', 'movie:99').map((c) => c.title), ['Gamma', 'Beta', 'Alpha'])
+
+// Known for: the series with the most episodes when one ran long, else the highest billed.
+const cast = [
+  { id: 1, mediaType: 'movie', backdropPath: '/a.jpg', order: 0, voteCount: 10 },
+  { id: 2, mediaType: 'tv', backdropPath: '/b.jpg', order: 1, episodeCount: 120, voteCount: 5 },
+  { id: 3, mediaType: 'movie', backdropPath: '/c.jpg', order: 20, voteCount: 9000 },
+]
+assert.equal(knownForBackdropPath(cast), '/b.jpg')
+assert.equal(knownForKey(cast, []), 'tv:2')
+assert.equal(knownForBackdropPath(cast.slice(0, 1).concat(cast.slice(2))), '/a.jpg')
+
+// The library's own titles take their order from what Seerr says of them.
+const ranking = libraryRanking({ cast: [credit(10, 'X', 5), credit(11, 'Y', 80), credit(12, 'Z', 1)], crew: [] })
+const lib = (id, tmdb, rating) => ({ Id: id, Type: 'Movie', ProviderIds: { Tmdb: tmdb }, CommunityRating: rating })
+assert.deepEqual(rankLibraryItems([lib('a', '10'), lib('b', '11'), lib('c', '12'), lib('d', '99', 9)], ranking).map((i) => i.Id), ['b', 'a', 'c', 'd'])
+assert.equal(rankLibraryItems([lib('a', '10')], null).length, 1)
+
+// Popularity keeps the server's order for the filmography, and a title held twice is one card.
+const films = [{ Id: '1', Type: 'Movie', Name: 'Zed', ProductionYear: 2000 }, { Id: '2', Type: 'Movie', Name: 'zed', ProductionYear: 2000 }, { Id: '3', Type: 'Movie', Name: 'Abe', ProductionYear: 1990 }]
+assert.deepEqual(splitFilmography(films, undefined, 'popularity').movies.map((m) => m.Id), ['1', '3'])
+assert.deepEqual(splitFilmography(films, undefined, 'alphabetical').movies.map((m) => m.Id), ['3', '1'])
+console.log('personCredits ok')

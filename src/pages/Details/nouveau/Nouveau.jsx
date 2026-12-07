@@ -440,8 +440,8 @@ export default function Nouveau(props) {
     const personRails = isPerson
       ? buildPersonRails({
           filmography: splitFilmography(d.similar, d.showsSection, s.personPageSortOption),
-          appearances: d.showsSection('seerrPersonAppearances') ? seerrPersonCards(m.credits.cast, false, s) : [],
-          crewCredits: d.showsSection('seerrPersonCrew') ? seerrPersonCards(m.credits.crew, true, s) : [],
+          appearances: d.showsSection('seerrPersonAppearances') ? seerrPersonCards(m.credits.cast, false, s, m.credits.pinKey) : [],
+          crewCredits: d.showsSection('seerrPersonCrew') ? seerrPersonCards(m.credits.crew, true, s, m.credits.pinKey) : [],
         })
       : []
     const sec = layoutSections(

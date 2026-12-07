@@ -1,6 +1,6 @@
 import * as seerrApi from '../../services/seerrApi';
 import {normalizeMediaItem} from '../../utils/seerrHomeRows';
-import {sortCredits} from '../../utils/personCredits';
+import {knownForKey, libraryRanking, sortCredits} from '../../utils/personCredits';
 
 // Jobs that say nothing about what a person did on a title.
 const EXCLUDED_JOBS = new Set(['thanks', 'special thanks']);
@@ -46,20 +46,35 @@ const creditAsCard = (credit) => ({
 	cardKey: credit.credit_id || credit.creditId || `${credit.media_type || credit.mediaType || 'media'}-${credit.id}-${credit._credit || credit.job || credit.character || ''}`
 });
 
-// A person's combined credits, minus what the cards can't draw. Seerr is an extra here, so a
-// failure leaves the page with whatever the library knows.
+// A person's combined credits, minus what the cards can't draw, with the order the person page ranks by (the
+// most popular first, the title the person is known for ahead of them): pinKey for the cards and ranking for the
+// library's own titles. Seerr is an extra here, so a failure leaves the page with whatever the library knows. One read
+// is shared by the cards and the library rows, and kept for a minute.
+const CREDITS_KEPT_MS = 60000;
+const reads = new Map();
+const readCredits = (tmdbId) => {
+	const kept = reads.get(tmdbId);
+	if (kept && Date.now() - kept.at < CREDITS_KEPT_MS) return kept.read;
+	const read = seerrApi.getPersonCombinedCredits(tmdbId);
+	reads.set(tmdbId, {at: Date.now(), read});
+	read.catch(() => reads.delete(tmdbId));
+	return read;
+};
+
 export const loadSeerrPersonCredits = async (tmdbId) => {
-	const credits = await seerrApi.getPersonCombinedCredits(tmdbId);
+	const credits = await readCredits(tmdbId);
 	return {
 		cast: filterSeerrCredits(credits?.cast || [], false),
-		crew: filterSeerrCredits(credits?.crew || [], true)
+		crew: filterSeerrCredits(credits?.crew || [], true),
+		pinKey: knownForKey(credits?.cast, credits?.crew),
+		ranking: libraryRanking(credits || {cast: [], crew: []})
 	};
 };
 
 // The credits as cards, grouped and ordered the way the person page display options ask.
-export const seerrPersonCards = (credits, isCrew, settings) => {
+export const seerrPersonCards = (credits, isCrew, settings, pinKey = null) => {
 	const shaped = settings.personPageGroupItems
 		? groupSeerrCredits(credits, isCrew)
 		: credits.map((credit) => ({...credit, _credit: creditPart(credit, isCrew) || null}));
-	return sortCredits(shaped, settings.personPageSortOption).map(creditAsCard);
+	return sortCredits(shaped, settings.personPageSortOption, pinKey).map(creditAsCard);
 };

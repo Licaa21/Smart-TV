@@ -124,8 +124,9 @@ export const defaultSettings = {
 	displayAudioArtists: true,
 	displayAudioAlbums: true,
 	audioSortOption: 'name',
-	personPageSortOption: 'alphabetical',
-	personPageGroupItems: false,
+	// The fork's defaults here are not upstream's: popularity has no upstream equivalent.
+	personPageSortOption: 'popularity',
+	personPageGroupItems: true,
 	customHomeRows: [],
 	recentlyReleasedSeriesType: 'series',
 	mergeRadarrSonarrCalendars: false,

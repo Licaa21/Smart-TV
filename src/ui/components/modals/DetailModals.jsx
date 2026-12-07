@@ -695,6 +695,7 @@ export default function DetailModals(props) {
         items: [{ header: $L('Sort By') }]
           .concat(
             [
+              ['popularity', $L('Popularity')],
               ['alphabetical', $L('Alphabetical')],
               ['releaseDateAsc', $L('Release Date (Ascending)')],
               ['releaseDateDesc', $L('Release Date (Descending)')],

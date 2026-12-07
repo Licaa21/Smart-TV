@@ -260,7 +260,7 @@ export default function Spotlight(props) {
       playlistItems: it.Type === 'BoxSet' && !bag.showsSection('playlistOrder') ? [] : L.playlistItems,
       playlistSort: it.Type === 'BoxSet' ? { label: sortLabel(L.collectionSort), loading: Boolean(L.collectionPlaylistLoading) } : null,
       personMovies: film ? film.movies : [], personSeries: film ? film.series : [], filmography: film ? film.guestAppearances : [],
-      seerrAppearances: seerrPersonCards(credits.cast, false, s), seerrCrewCredits: seerrPersonCards(credits.crew, true, s),
+      seerrAppearances: seerrPersonCards(credits.cast, false, s, credits.pinKey), seerrCrewCredits: seerrPersonCards(credits.crew, true, s, credits.pinKey),
       bookSeriesItem: bag.bookSeriesItem || null, studioCards: bag.studioCards, canManagePlaylist: false,
       seerr: {
         details: sr.details, recommendations: sr.recommendationCards || [], similar: sr.similarCards || [],

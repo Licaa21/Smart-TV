@@ -354,7 +354,7 @@ export default function Classic(props) {
     const credits = await loadSeerrPersonCredits(tmdbId).catch(() => null)
     if (!credits || m.itemId !== it.Id || !m.bag) return
     const s = m.bag.settings
-    comp._person.credits = { appearances: seerrPersonCards(credits.cast, false, s), crew: seerrPersonCards(credits.crew, true, s) }
+    comp._person.credits = { appearances: seerrPersonCards(credits.cast, false, s, credits.pinKey), crew: seerrPersonCards(credits.crew, true, s, credits.pinKey) }
     repaint()
   }
 
