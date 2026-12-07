@@ -20,4 +20,8 @@ const s = seasonFromTmdb({ season_number: 2, episodes: [{ season_number: 2, epis
 assert.equal(s.seasonNumber, 2)
 assert.equal(s.episodes[0].stillPath, '/s.jpg')
 assert.equal(s.episodes[0].runtime, null)
+// A season poster the plugin carries fills a season Seerr has none for, and Seerr's own stays
+const withPosters = withTmdbText({ seasons: [{ seasonNumber: 1, posterPath: '' }, { seasonNumber: 2, posterPath: '/seerr2.jpg' }, { seasonNumber: 3 }] }, { seasons: [{ season_number: 1, poster_path: '/t1.jpg' }, { season_number: 2, poster_path: '/t2.jpg' }] })
+assert.deepEqual(withPosters.seasons.map((x) => x.posterPath), ['/t1.jpg', '/seerr2.jpg', undefined])
+assert.equal(keepingText({ seasons: [{ seasonNumber: 1 }] }, withPosters).seasons[0].posterPath, '/t1.jpg')
 console.log('tmdbText ok')

@@ -23,13 +23,14 @@ export const seasonFromTmdb = (season) => ({
 export const keepingText = (fresh, previous) => {
 	if (!previous) return fresh;
 	const names = new Map((previous.seasons || []).map((season) => [season.seasonNumber, season.name]));
+	const posters = new Map((previous.seasons || []).map((season) => [season.seasonNumber, season.posterPath]));
 	return {
 		...fresh,
 		overview: previous.overview || fresh.overview,
 		tagline: previous.tagline || fresh.tagline,
 		...(previous.title ? {title: previous.title} : {}),
 		...(previous.name ? {name: previous.name} : {}),
-		...(Array.isArray(fresh.seasons) ? {seasons: fresh.seasons.map((season) => ({...season, name: names.get(season.seasonNumber) || season.name}))} : {})
+		...(Array.isArray(fresh.seasons) ? {seasons: fresh.seasons.map((season) => ({...season, name: names.get(season.seasonNumber) || season.name, posterPath: season.posterPath || posters.get(season.seasonNumber) || season.posterPath}))} : {})
 	};
 };
 
@@ -37,6 +38,8 @@ export const keepingText = (fresh, previous) => {
 export const withTmdbText = (seerrData, tmdbData) => {
 	if (!tmdbData) return seerrData;
 	const names = new Map((tmdbData.seasons || []).map((season) => [season.season_number, season.name]));
+	// Seerr often has no poster for a season, and the plugin's Details carries TMDB's own.
+	const posters = new Map((tmdbData.seasons || []).map((season) => [season.season_number, season.poster_path]));
 	return {
 		...seerrData,
 		overview: tmdbData.overview || seerrData.overview,
@@ -44,7 +47,7 @@ export const withTmdbText = (seerrData, tmdbData) => {
 		...(tmdbData.title ? {title: tmdbData.title} : {}),
 		...(tmdbData.name ? {name: tmdbData.name} : {}),
 		...(Array.isArray(seerrData.seasons)
-			? {seasons: seerrData.seasons.map((season) => ({...season, name: names.get(season.seasonNumber) || season.name}))}
+			? {seasons: seerrData.seasons.map((season) => ({...season, name: names.get(season.seasonNumber) || season.name, posterPath: season.posterPath || posters.get(season.seasonNumber) || season.posterPath}))}
 			: {})
 	};
 };
