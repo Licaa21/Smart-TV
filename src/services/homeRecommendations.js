@@ -3,6 +3,8 @@ import {scopedGetItems, searchLibraries, visibleLibraryIds} from './libraryScope
 import {getActiveParentalFilter} from './parentalControls';
 import {byLastPlayedDesc} from '../utils/libraryScopeRules';
 import seerrApi from './seerrApi';
+import {tmdbGet} from './tmdbProxy';
+import {currentMetadataLanguage} from '../utils/metadataLanguage';
 import {normalizeMediaItem} from '../utils/seerrHomeRows';
 import {createRequestQueue} from '../utils/requestQueue';
 import {shuffled} from '../utils/shuffled';
@@ -505,32 +507,23 @@ export async function loadSinceYouWatchedRows(api, settings, enabledIndexes, onl
 	return rows.filter(Boolean);
 }
 
-// Online recommendations come from TMDB using the plugin's synced key, falling back
-// to the Seerr proxy. Results are normalized to the external card shape.
-async function fetchTmdbRecommendations(tmdbApiKey, tmdbId, mediaType) {
-	if (!tmdbApiKey) return [];
+// Online recommendations come from TMDB through the plugin, which holds the server-wide key (services/tmdbProxy.js), and
+// from Seerr where it cannot. Titles and posters come in the language the Jellyfin server is set to, as Seerr's do.
+// Results are normalized to the external card shape.
+async function fetchTmdbRecommendations(tmdbId, mediaType, language) {
 	try {
-		let url = `https://api.themoviedb.org/3/${mediaType}/${tmdbId}/recommendations?language=en-US&page=1`;
-		const options = {};
-		if (tmdbApiKey.startsWith('eyJ')) {
-			options.headers = {Authorization: `Bearer ${tmdbApiKey}`};
-		} else {
-			url += `&api_key=${encodeURIComponent(tmdbApiKey)}`;
-		}
-		const res = await fetch(url, options);
-		if (!res.ok) return [];
-		const data = await res.json();
+		const data = await tmdbGet(`/${mediaType}/${tmdbId}/recommendations`, language);
 		return Array.isArray(data && data.results) ? data.results : [];
 	} catch (_error) {
 		return [];
 	}
 }
 
-async function fetchSeerrRecommendations(tmdbId, mediaType) {
+async function fetchSeerrRecommendations(tmdbId, mediaType, language) {
 	try {
 		const res = mediaType === 'tv'
-			? await seerrApi.getTvRecommendations(tmdbId)
-			: await seerrApi.getMovieRecommendations(tmdbId);
+			? await seerrApi.getTvRecommendations(tmdbId, 1, language)
+			: await seerrApi.getMovieRecommendations(tmdbId, 1, language);
 		return Array.isArray(res && res.results) ? res.results : [];
 	} catch (_error) {
 		return [];
@@ -541,9 +534,10 @@ export async function getOnlineRecommendations(settings, seed) {
 	const tmdbId = seed.ProviderIds && seed.ProviderIds.Tmdb;
 	if (!tmdbId) return [];
 	const mediaType = seed.Type === 'Series' ? 'tv' : 'movie';
+	const language = await currentMetadataLanguage().catch(() => null);
 
-	let results = await fetchTmdbRecommendations(settings.tmdbApiKey, String(tmdbId), mediaType);
-	if (!results.length) results = await fetchSeerrRecommendations(String(tmdbId), mediaType);
+	let results = await fetchTmdbRecommendations(String(tmdbId), mediaType, language);
+	if (!results.length) results = await fetchSeerrRecommendations(String(tmdbId), mediaType, language);
 
 	return results.filter((item) => item && item.id).slice(0, 15).map(normalizeMediaItem);
 }

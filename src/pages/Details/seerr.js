@@ -7,6 +7,8 @@ import $L from '../../services/i18n.js'
 import * as seerrApi from '../../services/seerrApi.js'
 import { api, getServerType, getServerUrl } from '../../services/jellyfinApi.js'
 import { checkSeerr } from '../../state/seerr.js'
+import { currentMetadataLanguage } from '../../utils/metadataLanguage.js'
+import { fetchSeerrTitle } from '../../utils/seerrTitle.js'
 import { MEDIA_STATUS, REQUEST_STATUS } from '../../utils/seerrStatus.js'
 import { getStatusPills, isSeasonRerequestable, seasonMarkerStatus } from '../../utils/seerrBadges.js'
 import { cancelableRequests, isContinuingSeries, requestOfferFor, seasonNumbersOf, unavailableOrRequestedSeasons } from '../../utils/seerrRequestRules.js'
@@ -87,7 +89,8 @@ const loadSeerrSide = async (item, showsSection) => {
   const mediaType = target.mediaType
   const isTv = mediaType !== 'movie'
   const [details, userData, publicSettings] = await Promise.all([
-    (isTv ? seerrApi.getTv(target.mediaId) : seerrApi.getMovie(target.mediaId)).catch(() => null),
+    // The words come in the metadata language, through the plugin's TMDB routes where it has them.
+    currentMetadataLanguage().then((language) => fetchSeerrTitle(isTv ? 'tv' : 'movie', target.mediaId, language)).catch(() => null),
     seerrApi.getUser().catch(() => null),
     seerrApi.getPublicSettings().catch(() => null),
   ])

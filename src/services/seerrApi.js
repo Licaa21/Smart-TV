@@ -884,12 +884,12 @@ export const getLanguages = async () => {
 	return request('/languages');
 };
 
-export const getMovieRecommendations = async (movieId, page = 1) => {
-	return request(`/movie/${movieId}/recommendations?page=${page}`);
+export const getMovieRecommendations = async (movieId, page = 1, language) => {
+	return request(`/movie/${movieId}/recommendations?page=${page}${language ? `&language=${encodeURIComponent(language)}` : ''}`);
 };
 
-export const getTvRecommendations = async (tvId, page = 1) => {
-	return request(`/tv/${tvId}/recommendations?page=${page}`);
+export const getTvRecommendations = async (tvId, page = 1, language) => {
+	return request(`/tv/${tvId}/recommendations?page=${page}${language ? `&language=${encodeURIComponent(language)}` : ''}`);
 };
 
 export const getMovieSimilar = async (movieId, page = 1) => {
@@ -904,12 +904,15 @@ export const search = async (query, page = 1) => {
 	return request(`/search?query=${encodeURIComponent(query)}&page=${page}`);
 };
 
-export const getMovie = async (tmdbId) => {
-	return request(`/movie/${tmdbId}`);
+// Seerr answers in its own user's language unless asked for another, and passes the ask on to TMDB.
+const inLanguage = (path, language) => (language ? `${path}?language=${encodeURIComponent(language)}` : path);
+
+export const getMovie = async (tmdbId, language) => {
+	return request(inLanguage(`/movie/${tmdbId}`, language));
 };
 
-export const getTv = async (tmdbId) => {
-	return request(`/tv/${tmdbId}`);
+export const getTv = async (tmdbId, language) => {
+	return request(inLanguage(`/tv/${tmdbId}`, language));
 };
 
 export const getPerson = async (tmdbId) => {

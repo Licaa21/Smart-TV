@@ -560,6 +560,9 @@ const playedUserData = (played) => ({Played: played, PlayedPercentage: null, Pla
 export const api = {
 	getPublicInfo: () => request('/System/Info/Public'),
 
+	// The server's own settings, which only an administrator can read. They hold the metadata language.
+	getServerConfiguration: () => request('/System/Configuration'),
+
 	getPublicUsers: () => request('/Users/Public'),
 
 	// Everyone the signed-in user can see on the server, hidden logins included.

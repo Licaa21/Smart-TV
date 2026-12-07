@@ -4,6 +4,8 @@
 // opens as itself.
 import * as seerrApi from '../../services/seerrApi.js'
 import { checkSeerr } from '../../state/seerr.js'
+import { currentMetadataLanguage } from '../../utils/metadataLanguage.js'
+import { fetchSeerrTitle } from '../../utils/seerrTitle.js'
 import { buildSeerrDetailItem } from '../../utils/seerrDetailItem.js'
 import { discoverRegion } from '../../utils/seerrStreaming.js'
 import { libraryIdOf } from '../../utils/seerrTarget.js'
@@ -16,7 +18,7 @@ export const loadSeerrOnlyRecord = async (mediaType, mediaId) => {
   const seerr = await Promise.resolve(checkSeerr()).catch(() => null)
   if (!seerr || !seerr.available) return { blocked: true }
   const [details, user, publicSettings] = await Promise.all([
-    (type === 'tv' ? seerrApi.getTv(mediaId) : seerrApi.getMovie(mediaId)).catch(() => null),
+    currentMetadataLanguage().then((language) => fetchSeerrTitle(type, mediaId, language)).catch(() => null),
     seerrApi.getUser().catch(() => null),
     seerrApi.getPublicSettings().catch(() => null),
   ])
