@@ -178,4 +178,6 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
   (`pages/Details/modern/actions.js`); `avatarOrientation.js` and `uprightAvatar.js` (8 s give-up); `smartSearchRelevance.js`; Home on Home refreshes all
   (`navEntries.js`); `appControlRequest.js` and `platform/tizen/smarthub.js`; Calendar server art first and Ready to watch leaves out what is watched.
   Each has a `*.check.mjs`. The admin-only `getServerConfiguration` is `quiet403` so a 403 does not run the access check.
-- **Known open:** Romanian ș/ț drop where `uiFont(weight)` is used without its text (the SDF atlas has ş ţ only).
+- **Romanian ș/ț:** the SDF atlas has the cedilla ş ţ and not the comma-below ș ț, so the Romanian strings take the cedilla letters when they load (`services/i18n.js` `toCedilla`). Server text keeps its own letters (canvas fallback). **On a merge:** keep it; a new atlas with ș ț would make it unnecessary.
+- **Taken from upstream (the user said yes):** Library (Sort & Filter popup, no Refresh), Seerr Discover with its light studio logos, Seerr browse and Genre browse. Home's studio and network tiles use the same TMDB duotone filter (`seerrHomeRows.js`).
+- **Also ported:** CH +/- seasons and hint in the episode browser, the Seerr trailer for library titles with none (`loadSeerrTrailers`), Back from a person returns to the player, `autoLoginBehavior` synced, the audio pick of card previews and Details (`pickPreviewAudioIndex` with `audioSettingsForItem`), the Moonbase dialog of the setup wizard (`SetupWizard.jsx`, `installMoonbase`).
