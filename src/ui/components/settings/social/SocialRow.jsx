@@ -15,7 +15,7 @@ export default function SocialRow(props) {
   const m = () => props.m
   const p = () => props.p
   const on = () => !!props.focused
-  const r = () => (theme().isPixel ? 0 : 26.71)
+  const r = () => (theme('achievements').isPixel ? 0 : 26.71)
   const lead = (kind) => keyed(() => of(m().lead, kind), (l) => l.k)
   const line = (kind) => keyed(() => of(m().lines, kind), (l) => l.k)
   const trail = (kind) => keyed(() => of(m().trail, kind), (l) => l.k)
@@ -69,8 +69,8 @@ export default function SocialRow(props) {
       ))}
       {each(avatars, (t) => (
         <view x={t().x} y={t().y} width={56} height={56}>
-          <view width={56} height={56} borderRadius={28} color={theme().accentA(0.25)} />
-          <text fontFamily={t().font} fontSize={24} lineHeight={33} x={28} mountX={0.5} y={13.54} color={theme().onSurface}>
+          <view width={56} height={56} borderRadius={28} color={theme('achievements').accentA(0.25)} />
+          <text fontFamily={t().font} fontSize={24} lineHeight={33} x={28} mountX={0.5} y={13.54} color={theme('achievements').onSurface}>
             {t().letter || ' '}
           </text>
           <view
@@ -79,8 +79,8 @@ export default function SocialRow(props) {
             width={18}
             height={18}
             borderRadius={9}
-            color={t().online ? '#4caf50ff' : theme().os(0.35)}
-            border={{ width: 1, color: hex(theme().surface) }}
+            color={t().online ? '#4caf50ff' : theme('achievements').os(0.35)}
+            border={{ width: 1, color: hex(theme('achievements').surface) }}
             alpha={t().online === true || t().online === false ? 1 : 0}
           />
         </view>
@@ -107,7 +107,7 @@ export default function SocialRow(props) {
         </text>
       ))}
       {each(bars, (t) => (
-        <view x={t().x} y={t().y} width={t().w} height={t().h} borderRadius={t().h / 2} color={theme().os(0.15)}>
+        <view x={t().x} y={t().y} width={t().w} height={t().h} borderRadius={t().h / 2} color={theme('achievements').os(0.15)}>
           <view width={Math.max(0.01, t().w * t().value)} height={t().h} borderRadius={t().h / 2} color={t().fill} alpha={t().value > 0 ? 1 : 0} />
         </view>
       ))}
@@ -128,7 +128,7 @@ export default function SocialRow(props) {
         </text>
       ))}
       {each(checks, (t) => (
-        <view x={t().right - 30} y={t().mid - 15} width={30} height={30} src="icons/ach/check_circle.webp" color={theme().accent} />
+        <view x={t().right - 30} y={t().mid - 15} width={30} height={30} src="icons/ach/check_circle.webp" color={theme('achievements').accent} />
       ))}
       {each(chevrons, (t) => (
         <view
@@ -141,8 +141,8 @@ export default function SocialRow(props) {
         />
       ))}
       {each(unreads, (t) => (
-        <view x={t().right - t().w} y={t().mid - 18} width={t().w} height={36} borderRadius={18} color={theme().accent}>
-          <text fontFamily={t().font} fontSize={20} lineHeight={33} x={t().w / 2} mountX={0.5} y={3.2} color={theme().onAccent}>
+        <view x={t().right - t().w} y={t().mid - 18} width={t().w} height={36} borderRadius={18} color={theme('achievements').accent}>
+          <text fontFamily={t().font} fontSize={20} lineHeight={33} x={t().w / 2} mountX={0.5} y={3.2} color={theme('achievements').onAccent}>
             {String(t().count)}
           </text>
         </view>

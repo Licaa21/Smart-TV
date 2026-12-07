@@ -60,7 +60,7 @@ export default function SocialBlock(props) {
             maxWidth={m().textW || (COLUMN_W - 48)}
             contain="width"
             textAlign="center"
-            color={theme().os(0.7)}
+            color={theme('achievements').os(0.7)}
           >
             {m().text || ' '}
           </text>
@@ -70,8 +70,8 @@ export default function SocialBlock(props) {
       <view>
         <Show when={is('social.retry')}>
           <view transition={fx('scale', 150)} x={m().bx} y={8} width={m().w} height={63} pivot={0.5} scale={lit(m().sid) ? 1.05 : 1}>
-            <view width={m().w} height={63} borderRadius={28} color={theme().accent} />
-            <text fontFamily={regular()} fontSize={24} lineHeight={33} x={m().w / 2} mountX={0.5} y={17.04} color={theme().id === 'moonfin' ? '#000000ff' : theme().onAccent}>
+            <view width={m().w} height={63} borderRadius={28} color={theme('achievements').accent} />
+            <text fontFamily={regular()} fontSize={24} lineHeight={33} x={m().w / 2} mountX={0.5} y={17.04} color={theme('achievements').id === 'moonfin' ? '#000000ff' : theme('achievements').onAccent}>
               {m().label || ' '}
             </text>
           </view>
@@ -82,25 +82,25 @@ export default function SocialBlock(props) {
         <view x={24} y={8} width={(COLUMN_W - 48)} height={170}>
           <view width={88} height={88} borderRadius={24} color={r().fill} border={{ width: 1, color: hex(r().edge) }} />
           <view x={20} y={20} width={48} height={48} src={r().src} color={r().ink} />
-          <text fontFamily={r().nameFont} fontSize={34} lineHeight={33} x={108} y={11.89} color={theme().onSurface}>
+          <text fontFamily={r().nameFont} fontSize={34} lineHeight={33} x={108} y={11.89} color={theme('achievements').onSurface}>
             {r().name || ' '}
           </text>
-          <text fontFamily={regular()} fontSize={24} lineHeight={33} x={108} y={48.04} color={theme().os(0.7)}>
+          <text fontFamily={regular()} fontSize={24} lineHeight={33} x={108} y={48.04} color={theme('achievements').os(0.7)}>
             {r().score || ' '}
           </text>
-          <view y={106} width={(COLUMN_W - 48)} height={10} borderRadius={5} color={theme().os(0.15)}>
+          <view y={106} width={(COLUMN_W - 48)} height={10} borderRadius={5} color={theme('achievements').os(0.15)}>
             <view width={Math.max(0.01, (COLUMN_W - 48) * r().value)} height={10} borderRadius={5} color={r().ink} alpha={r().value > 0 ? 1 : 0} />
           </view>
-          <text fontFamily={rowFont(r().note || '')} fontSize={22} lineHeight={33} y={127.87} color={theme().os(0.7)}>
+          <text fontFamily={rowFont(r().note || '')} fontSize={22} lineHeight={33} y={127.87} color={theme('achievements').os(0.7)}>
             {r().note || ' '}
           </text>
         </view>
       ))}
 
       {each(chips, (c) => (
-        <view x={c().x} y={c().y} width={c().w} height={49} borderRadius={22} color={theme().darkFill('#141414ff', theme().os(0.08))}>
-          <view x={14} y={11.5} width={26} height={26} src={'icons/ach/' + c().icon + '.webp'} color={theme().accent} />
-          <text fontFamily={rowFont(c().label || '')} fontSize={22} lineHeight={33} x={50} y={9.87} color={theme().onSurface}>
+        <view x={c().x} y={c().y} width={c().w} height={49} borderRadius={22} color={theme('achievements').darkFill('#141414ff', theme('achievements').os(0.08))}>
+          <view x={14} y={11.5} width={26} height={26} src={'icons/ach/' + c().icon + '.webp'} color={theme('achievements').accent} />
+          <text fontFamily={rowFont(c().label || '')} fontSize={22} lineHeight={33} x={50} y={9.87} color={theme('achievements').onSurface}>
             {c().label || ' '}
           </text>
         </view>
@@ -119,36 +119,36 @@ export default function SocialBlock(props) {
 
       <view>
         <Show when={is('social.progress')}>
-          <text fontFamily={bold()} fontSize={30} lineHeight={33} x={24} y={2.55} color={theme().onSurface}>
+          <text fontFamily={bold()} fontSize={30} lineHeight={33} x={24} y={2.55} color={theme('achievements').onSurface}>
             {m().figure || ' '}
           </text>
         </Show>
       </view>
       {each(bars, (b) => (
-        <view x={24} y={45} width={(COLUMN_W - 48)} height={10} borderRadius={5} color={theme().os(0.15)}>
+        <view x={24} y={45} width={(COLUMN_W - 48)} height={10} borderRadius={5} color={theme('achievements').os(0.15)}>
           <view width={Math.max(0.01, (COLUMN_W - 48) * b().value)} height={10} borderRadius={5} color={b().fill} alpha={b().value > 0 ? 1 : 0} />
         </view>
       ))}
 
       <view>
         <Show when={is('social.blurb')}>
-          <text fontFamily={rowFont(m().text || '')} fontSize={24} lineHeight={32.4} x={24} y={2.04} maxWidth={(COLUMN_W - 48)} color={theme().os(0.7)}>
+          <text fontFamily={rowFont(m().text || '')} fontSize={24} lineHeight={32.4} x={24} y={2.04} maxWidth={(COLUMN_W - 48)} color={theme('achievements').os(0.7)}>
             {m().text || ' '}
           </text>
         </Show>
       </view>
 
-      {each(clockBars, (b) => <view x={b().x} y={b().y} width={b().w} height={b().h} borderRadius={2} color={theme().accent} />)}
+      {each(clockBars, (b) => <view x={b().x} y={b().y} width={b().w} height={b().h} borderRadius={2} color={theme('achievements').accent} />)}
       {each(clockLabels, (cl) => (
-        <text fontFamily={regular()} fontSize={18} lineHeight={33} x={cl().x} y={67.53} color={theme().os(0.7)}>
+        <text fontFamily={regular()} fontSize={18} lineHeight={33} x={cl().x} y={67.53} color={theme('achievements').os(0.7)}>
           {cl().text || ' '}
         </text>
       ))}
 
       <view>
         <Show when={is('social.profile')}>
-          <view x={323.3} y={8} width={88} height={88} borderRadius={44} color={theme().accentA(0.25)}>
-            <text fontFamily={rowFont(m().letter || '', 'bold')} fontSize={36} lineHeight={33} x={44} mountX={0.5} y={30.56} color={theme().onSurface}>
+          <view x={323.3} y={8} width={88} height={88} borderRadius={44} color={theme('achievements').accentA(0.25)}>
+            <text fontFamily={rowFont(m().letter || '', 'bold')} fontSize={36} lineHeight={33} x={44} mountX={0.5} y={30.56} color={theme('achievements').onSurface}>
               {m().letter || ' '}
             </text>
           </view>
@@ -161,7 +161,7 @@ export default function SocialBlock(props) {
             maxWidth={COLUMN_W}
             contain="width"
             textAlign="center"
-            color={theme().onSurface}
+            color={theme('achievements').onSurface}
           >
             {m().name || ' '}
           </text>
@@ -171,21 +171,21 @@ export default function SocialBlock(props) {
             width={18}
             height={18}
             borderRadius={9}
-            color={m().online ? '#4caf50ff' : theme().os(0.35)}
+            color={m().online ? '#4caf50ff' : theme('achievements').os(0.35)}
             border={{ width: 1, color: hex('#141414ff') }}
             alpha={m().online === true || m().online === false ? 1 : 0}
           />
         </Show>
       </view>
       {each(profileLines, (ln) => (
-        <text fontFamily={rowFont(ln().text || '')} fontSize={20} lineHeight={33} x={0} y={ln().y + 1.7} maxWidth={COLUMN_W} contain="width" textAlign="center" color={theme().os(0.7)}>
+        <text fontFamily={rowFont(ln().text || '')} fontSize={20} lineHeight={33} x={0} y={ln().y + 1.7} maxWidth={COLUMN_W} contain="width" textAlign="center" color={theme('achievements').os(0.7)}>
           {ln().text || ' '}
         </text>
       ))}
 
       {each(stats, (s) => (
-        <view x={s().x} y={4} width={s().w} height={49} borderRadius={12} color={theme().os(0.08)}>
-          <text fontFamily={rowFont(s().text || '')} fontSize={20} lineHeight={33} x={16} y={9.7} color={theme().onSurface}>
+        <view x={s().x} y={4} width={s().w} height={49} borderRadius={12} color={theme('achievements').os(0.08)}>
+          <text fontFamily={rowFont(s().text || '')} fontSize={20} lineHeight={33} x={16} y={9.7} color={theme('achievements').onSurface}>
             {s().text || ' '}
           </text>
         </view>
@@ -251,8 +251,8 @@ export default function SocialBlock(props) {
             width={m().w}
             height={m().bh}
             borderRadius={20}
-            color={m().own ? theme().accentA(0.3) : theme().os(0.1)}
-            border={{ width: 1, color: hex(lit(m().sid) ? theme().focus : '#00000000') }}
+            color={m().own ? theme('achievements').accentA(0.3) : theme('achievements').os(0.1)}
+            border={{ width: 1, color: hex(lit(m().sid) ? theme('achievements').focus : '#00000000') }}
           />
         </Show>
       </view>
@@ -264,7 +264,7 @@ export default function SocialBlock(props) {
           x={m().bx + 21}
           y={m().by + 15 + t().y + t().size * 0.085}
           maxWidth={m().maxW}
-          color={t().kind === 'sender' ? theme().accent : t().kind === 'meta' || t().kind === 'photo' ? theme().os(0.6) : theme().onSurface}
+          color={t().kind === 'sender' ? theme('achievements').accent : t().kind === 'meta' || t().kind === 'photo' ? theme('achievements').os(0.6) : theme('achievements').onSurface}
         >
           {t().text || ' '}
         </text>

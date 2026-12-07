@@ -281,7 +281,7 @@ const request = async (endpoint, options = {}) => {
 		if ((response.status === 401 || response.status === 403) && parentId) {
 			accessDeniedParentIds.add(parentId);
 		}
-		if (response.status === 403) forbiddenListeners.forEach((listener) => listener());
+		if (response.status === 403 && !options.quiet403) forbiddenListeners.forEach((listener) => listener());
 		const error = new Error('API Error: ' + response.status);
 		error.status = response.status;
 		error.connectionType = classifyError(error);
@@ -561,7 +561,8 @@ export const api = {
 	getPublicInfo: () => request('/System/Info/Public'),
 
 	// The server's own settings, which only an administrator can read. They hold the metadata language.
-	getServerConfiguration: () => request('/System/Configuration'),
+	// Admin only, so a viewer who is not one is refused: that refusal is the expected answer and is not told to the access check.
+	getServerConfiguration: () => request('/System/Configuration', {quiet403: true}),
 
 	getPublicUsers: () => request('/Users/Public'),
 

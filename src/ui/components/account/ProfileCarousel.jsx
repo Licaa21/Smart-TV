@@ -82,7 +82,8 @@ export default function ProfileCarousel(props) {
     const item = fp.item
     const slot = createMemo(() => slotOf(fp.index(), sel(), props.reach || REACH))
     const image = useUprightAvatar(() => item.imageUrl)
-    const initial = item.imageUrl ? '' : initialOf(item.name)
+    // The initial shows until the picture is ready, and stays when there is none.
+    const initial = () => (image() ? '' : initialOf(item.name))
     const ring = () => (slot().distance === 0 ? 1 : 0)
     return (
       <view
@@ -127,10 +128,10 @@ export default function ProfileCarousel(props) {
           alpha={ring()}
         />
         <view width={280.488} height={280.488} borderRadius={140.244} color={c().base + '1a'} />
-        <Show when={initial}>
+        <Show when={initial()}>
           <view width={280.488} height={280.488} borderRadius={140.244} color={initialsColor(item.id)} />
           <text
-            fontFamily={face(initial, 'bold')}
+            fontFamily={face(initial(), 'bold')}
             fontSize={INITIAL_SIZE}
             lineHeight={120.209}
             x={140.244}
@@ -138,10 +139,10 @@ export default function ProfileCarousel(props) {
             mountX={0.5}
             color={c().base}
           >
-            {initial}
+            {initial()}
           </text>
         </Show>
-        <Show when={!item.imageUrl && !initial}>
+        <Show when={!item.imageUrl && !initial()}>
           <view x={73.461} y={73.461} width={133.566} height={133.566} src="icons/acc_person.webp" color={c().base + '99'} />
         </Show>
         <Show when={image()}>
