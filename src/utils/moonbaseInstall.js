@@ -16,7 +16,7 @@ export const shouldOfferMoonbase = (serverType, ping, failure) => {
   return ping?.installed === false
 }
 
-// Staged for the install dialog the wizard's row still lacks (upstream's OK on it does nothing); only shouldOfferMoonbase is used so far.
+// The wizard's Moonbase row runs this from its dialog.
 // Leaving the version out lets Jellyfin pick the newest one the server can run. It answers once the plugin is on disk,
 // and the plugin turns on at the next restart.
 export const installMoonbase = async (api) => {

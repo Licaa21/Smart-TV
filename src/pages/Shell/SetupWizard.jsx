@@ -5,11 +5,12 @@ import { hex } from '../../ui/color.js'
 import { shadowColor, theme } from '../../ui/theme.js'
 import { spacingFor, textWidth, themeDy, wrapLines } from '../../ui/components/account/look.js'
 import * as settings from '../../state/settings.js'
-import { getStore } from '../../state/store.js'
+import { getStore, toast } from '../../state/store.js'
+import { api } from '../../services/jellyfinApi.js'
 import { reactive } from '../../state/reactive.js'
 import { getActiveServer } from '../../services/multiServerManager.js'
 import { moonfinPing } from '../../services/seerrApi.js'
-import { shouldOfferMoonbase } from '../../utils/moonbaseInstall.js'
+import { installMoonbase, shouldOfferMoonbase } from '../../utils/moonbaseInstall.js'
 import { builtInFocusColor, getAvailableThemeList, isBuiltInThemeId } from '../../theme/themeRegistry.js'
 import { NAVBAR_STYLE_KEYS, answeredNavbarStyles, markComplete, remainingSteps, visibleSteps } from '../../utils/setupWizardGate.js'
 import { STEP_INFO, LANGUAGE_PATH, tourDescription } from '../../ui/components/account/setupSteps.js'
@@ -21,8 +22,6 @@ import { wizardPick } from '../../ui/components/previews/scenePick.js'
 import { withRowTypesPatch } from '../../utils/homeRowTypes.js'
 
 // Answers are held and written as one batch at the end, except the theme, which restyles at once.
-// shortcut: there's no Moonbase install dialog, so its row shows but OK on it does nothing. Add the
-// dialog to make the row work.
 const label = (options, value, fallback) => {
   const hit = options.find((o) => o.value === value)
   return hit ? hit.label : fallback
@@ -345,6 +344,44 @@ export default function SetupWizard() {
     if (info().settingKey) pick(info().settingKey, value)
     else settings.update({ visualTheme: value, customThemeId: value, focusBorderColor: builtInFocusColor(value) })
   }
+  // The Moonbase row opens a small list: add the fork's plugin to the server, then restart the server so it turns on.
+  const moonbaseHints = {
+    install: () => $L("Adds the fork's Moonbase plugin from its own list. It needs a server administrator, and turns on after the server restarts. More at github.com/Licaa21/Plugin"),
+    restart: () => $L('Moonbase turns on once the server has restarted.'),
+  }
+  const openMoonbase = (added) => {
+    const first = added ? { value: 'restart', label: $L('Restart the server') } : { value: 'install', label: $L('Add Moonbase') }
+    batch(() => {
+      s.picker = {
+        title: added ? $L('Moonbase was added') : $L('Add Moonbase to your server'),
+        options: [first, { value: 'later', label: added ? $L('Later') : $L('Not now') }],
+        descriptionOf: (value) => (moonbaseHints[value] ? moonbaseHints[value]() : ''),
+        settingKey: 'moonbase',
+        current: '',
+      }
+      s.pickScroll = 0
+    })
+    pickTo(0)
+  }
+  const moonbaseAction = async (value) => {
+    if (value === 'install') {
+      toast($L('Adding Moonbase...'))
+      try {
+        await installMoonbase(api)
+        if (!gone) openMoonbase(true)
+      } catch (err) {
+        toast($L('Moonbase could not be added: {error}').replace('{error}', (err && err.message) || ''))
+      }
+    } else if (value === 'restart') {
+      try {
+        await api.restartServer()
+        toast($L('The server is restarting'))
+        if (!gone) s.offerMoonbase = false
+      } catch (err) {
+        toast($L('The server could not be restarted: {error}').replace('{error}', (err && err.message) || ''))
+      }
+    }
+  }
   const openPicker = (key) => {
     const lists = {
       audioLanguage: { title: $L('Default Audio Language'), options: getAudioLanguageOptions() },
@@ -414,6 +451,7 @@ export default function SetupWizard() {
       s.expanded = !s.expanded
       s.scroll = colScroll()
     } else if (id === 'set-preferDefaultAudioTrack') pick('preferDefaultAudioTrack', !selectedFor('preferDefaultAudioTrack'))
+    else if (id === 'moonbase') openMoonbase(false)
     else if (/^set-/.test(id)) openPicker(id.slice(4))
   }
   const shownValue = () => `opt-${shown() ? shown().value : ''}`
@@ -526,8 +564,10 @@ export default function SetupWizard() {
         if (s.picker) {
           const p = s.picker
           const option = p.options[s.pickIndex]
-          if (option && option.value !== p.current) pick(p.settingKey, option.value)
           s.picker = null
+          if (p.settingKey === 'moonbase') {
+            if (option) moonbaseAction(option.value)
+          } else if (option && option.value !== p.current) pick(p.settingKey, option.value)
           return true
         }
         activate()
