@@ -1397,6 +1397,18 @@ export default function Library(props) {
     }
     return true
   }
+  // Channel Up and Down switch between the header and the cards, as in the subtitle menu.
+  const onChannelUp = () => {
+    if (st.keyboard || st.panel) return true
+    if (my.zone === 'grid') toChrome(aboveGrid())
+    else if (my.zone === 'rows') toChrome(my.f.style === 'docked' ? '@dock' : my.f.style === 'modern' ? '@bar' : '@toolbar')
+    return true
+  }
+  const onChannelDown = () => {
+    if (st.keyboard || st.panel) return true
+    if (my.zone === 'chrome') toGrid()
+    return true
+  }
   const onLeft = () => {
     if (st.keyboard || st.panel) return true
     if ((my.zone === 'grid' || my.zone === 'rows') && my.f && my.f.style === 'docked') toChrome('@dock')
@@ -1470,6 +1482,8 @@ export default function Library(props) {
       }}
       onUp={onUp}
       onDown={onDown}
+      onChannelUp={onChannelUp}
+      onChannelDown={onChannelDown}
       onLeft={onLeft}
       onRight={() => true}
       onBack={onBack}

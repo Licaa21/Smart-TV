@@ -23,6 +23,8 @@ import { badgeNotes, chatNote, muteChat } from './ui/components/shell/notificati
 import { PageStack, isInside } from './app/PageStack.jsx'
 import { KEY_MAP } from './app/keys.js'
 import { current, router, setRouterHooks } from './app/router.js'
+import { remoteShortcut } from './utils/keys.js'
+import { navVisibility } from './ui/components/nav/navEntries.js'
 import { focusNav, focusNavEntry } from './app/focus.js'
 import { focusActivePage } from './state/pages.js'
 import { Details, WatchParty } from './routes.js'
@@ -442,6 +444,16 @@ const Shell = (props) => {
     if (wake() || (shell.timesUp && SWALLOW[e.keyCode])) {
       e.preventDefault()
       e.stopPropagation()
+      return
+    }
+    // The remote's Guide button opens the guide and Channel List the recordings, from any page that has no use for them.
+    // The player and Live TV answer these themselves.
+    const shortcut = remoteShortcut(e)
+    if ((shortcut === 'guide' || shortcut === 'recordings') && store.authenticated && !shellBusy() &&
+        !/^\/(player|livetv|recordings)(\/|$)/.test(routePath()) && navVisibility(store).showLiveTv) {
+      e.preventDefault()
+      e.stopPropagation()
+      router.to(shortcut === 'guide' ? '/livetv' : '/recordings')
     }
   }
   onMount(() => {

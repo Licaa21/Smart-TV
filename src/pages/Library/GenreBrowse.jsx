@@ -336,6 +336,22 @@ export default function GenreBrowse(props) {
         }
         return true
       }}
+      onChannelUp={() => {
+        if (st.panel) return true
+        if (my.zone === 'grid') {
+          my.zone = 'chrome'
+          if (chromeRef) chromeRef.selectGroup('toolbar')
+          focusZone()
+        }
+        return true
+      }}
+      onChannelDown={() => {
+        if (!st.panel && my.zone === 'chrome' && st.cards.length) {
+          my.zone = 'grid'
+          focusZone()
+        }
+        return true
+      }}
       onLeft={() => {
         if (!st.panel && my.zone === 'grid') focusNav()
         return true

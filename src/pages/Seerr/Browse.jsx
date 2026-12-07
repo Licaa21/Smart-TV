@@ -595,6 +595,18 @@ export default function Browse(props) {
         }
         return true
       }}
+      // Channel Up and Down switch between the header and the cards.
+      onChannelUp={() => {
+        if (!st.dialog) st.zone = 'tools'
+        return true
+      }}
+      onChannelDown={() => {
+        if (!st.dialog && st.zone !== 'grid' && st.items.length) {
+          st.zone = 'grid'
+          focusGrid(Math.min(st.gridIdx, st.items.length - 1))
+        }
+        return true
+      }}
       onDown={() => {
         const m = metrics()
         if (st.zone === 'tools') {

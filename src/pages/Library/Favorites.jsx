@@ -640,6 +640,20 @@ export default function Favorites(props) {
         }
         return true
       }}
+      onChannelUp={() => {
+        if (st.panel) return true
+        if (my.zone === 'grid') {
+          const tabs = visibleTabs(my.byKey)
+          if (st.home && tabs.length) toChrome('tab-' + st.tabKey)
+          else if (st.home) toChrome('@toolbar')
+          else toChrome('L-#')
+        }
+        return true
+      }}
+      onChannelDown={() => {
+        if (!st.panel && my.zone === 'chrome') toGrid()
+        return true
+      }}
       onBack={() => {
         if (st.panel) return closePanel() || true
         if (grid && grid.scrolled()) {

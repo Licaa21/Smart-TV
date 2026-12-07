@@ -369,6 +369,22 @@ export default function Genres(props) {
         }
         return true
       }}
+      onChannelUp={() => {
+        if (st.panel) return true
+        if (my.zone === 'grid') {
+          my.zone = 'chrome'
+          if (chromeRef) chromeRef.select('home')
+          focusZone()
+        }
+        return true
+      }}
+      onChannelDown={() => {
+        if (!st.panel && my.zone === 'chrome' && st.cards.length) {
+          my.zone = 'grid'
+          focusZone()
+        }
+        return true
+      }}
       onBack={() => {
         if (st.panel) closePanel()
         else router.back()
