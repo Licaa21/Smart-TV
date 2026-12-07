@@ -144,7 +144,8 @@ export const initDeviceId = async () => {
 export const getServerUrl = () => currentServer;
 export const getUserId = () => currentUser;
 export const getApiKey = () => accessToken;
-export const getDeviceInfo = () => ({appName: APP_NAME, appVersion: APP_VERSION, deviceName: DEVICE_NAME, deviceId});
+// Silo and Plex get Moonfin's own version, which they may compare with a minimum; only the Jellyfin and Emby sign-in carries the fork's.
+export const getDeviceInfo = () => ({appName: APP_NAME, appVersion: packageJson.version, deviceName: DEVICE_NAME, deviceId});
 export const refreshSavedSiloAvatars = (accounts) => refreshSiloAvatars(accounts, {deviceInfo: getDeviceInfo(), platform: platformTag});
 export const buildEmbyAuthHeader = (token) => buildAuthHeader('emby', token);
 

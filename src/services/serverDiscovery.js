@@ -412,7 +412,7 @@ export const buildPrivateSubnetCandidates = ({prefixes, currentHostByPrefix, ori
 			}
 			if (schemes.indexOf('http') >= 0) {
 				candidates.push('http://' + host + ':' + PLEX_PORT);
-				EXTRA_PORTS.forEach((port) => candidates.push('http://' + host + ':' + port));
+				if (!vega) EXTRA_PORTS.forEach((port) => candidates.push('http://' + host + ':' + port));
 				SILO_PORTS.forEach((port) => candidates.push('http://' + host + ':' + port));
 			}
 		}

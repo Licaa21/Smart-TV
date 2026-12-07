@@ -37,6 +37,9 @@ for (const file of sources) {
 
 const notListed = [...used].filter(([key]) => !(key in english))
 const notTranslated = Object.keys(english).filter((key) => !(key in romanian))
+// A translation that drops or renames a {placeholder} shows the raw name on the TV.
+const placeholders = (text) => (text.match(/\{\w+\}/g) || []).sort().join(' ')
+const wrongPlaceholders = Object.keys(english).filter((key) => key in romanian && placeholders(key) !== placeholders(romanian[key]))
 
 if (notListed.length) {
   console.log('Used in the code but not in public/resources/strings.json:')
@@ -46,5 +49,10 @@ if (notTranslated.length) {
   console.log('In public/resources/strings.json but not in public/resources/ro/strings.json:')
   for (const key of notTranslated) console.log(`  ${JSON.stringify(key)}`)
 }
-if (!notListed.length && !notTranslated.length) console.log('Every string has a Romanian one.')
-process.exit(notListed.length || notTranslated.length ? 1 : 0)
+if (wrongPlaceholders.length) {
+  console.log('A Romanian string whose {placeholders} differ from the English one:')
+  for (const key of wrongPlaceholders) console.log(`  ${JSON.stringify(key)}`)
+}
+const failed = notListed.length || notTranslated.length || wrongPlaceholders.length
+if (!failed) console.log('Every string has a Romanian one.')
+process.exit(failed ? 1 : 0)

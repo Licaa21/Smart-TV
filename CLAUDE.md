@@ -79,6 +79,10 @@ The checklist of everything the fork changed, and where each item stands in this
   releases when a number gains a digit. The update check takes the highest version, not the first of the list.
 - The TV-Store (Apps2Samsung's own source) reads `config.xml` from the repository's `main` branch every night. Putting the fork's version
   there is decided at the switch-over (checklist, section D).
+- The Enact line's app (2.1.6 and earlier) polls the same repository, so the first `fork-v3.x` release is what it offers as its update, with the
+  same app id: that is the upgrade path, and it means the first release waits until the switch-over is decided.
+- Silo and Plex get Moonfin's own version from `getDeviceInfo()` (they may compare it with a minimum); only the Jellyfin and Emby
+  sign-in header carries the fork's.
 - Not used: upstream's signed in-app update (it needs the release signing key, so a fork package finds no update package and the update
   panel only shows the release notes).
 

@@ -22,7 +22,7 @@ tags="$(gh release list --repo "$REPO" --limit 500 --json tagName --jq '.[].tagN
 last="$(echo "$tags" | grep -E '^fork-v[0-9]+\.[0-9]+(\.[0-9]+)?$' | sed 's/^fork-v//' | sort -V | tail -1 || true)"
 if [ -n "${FORK_VERSION:-}" ]; then
   n="$FORK_VERSION"
-  [ "$(echo "$n" | tr -cd .)" = "." ] && n="$n.0"
+  while [ "$(echo "$n" | tr -cd . | wc -c)" -lt 2 ]; do n="$n.0"; done
 elif [ -z "$last" ]; then
   n="1.0.0"
 else
@@ -45,6 +45,9 @@ if [ -z "$(git branch -r --contains "$from" 2>/dev/null)" ]; then
 fi
 # The description starts at the last release, or where PREV says
 prev="${PREV:-}"
+if [ -n "$prev" ] && ! git rev-parse -q --verify "$prev^{commit}" >/dev/null 2>&1; then
+  echo "PREV=$prev is not a commit or tag here." >&2; exit 1
+fi
 if [ -z "$prev" ] && [ -n "$last" ]; then
   git fetch -q origin "refs/tags/fork-v$last:refs/tags/fork-v$last" 2>/dev/null || true
   prev="fork-v$last"
