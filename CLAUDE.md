@@ -164,3 +164,18 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
 - **Report lines:** "Arrow held" and "Move timing" (`utils/arrowWatch.js`, registered in `index.jsx`); there is no list slide in the canvas app, so
   no `listMoves`.
 - **On a merge:** keep all of the above and run `node scripts/checks.mjs` (the same 10 checks fail as on untouched upstream).
+
+### The look (ported 2026-12-07, Phase 3, first part; none of it tried on the TV)
+- **Accents (entry 23's rows):** ten surfaces (navigation, home, settings, settingsFocus, achievements, details, player, skip, liveTv, other) plus
+  Apply to All Surfaces, under the old setting names so the plugin's defaults keep working: `theme/accentSurfaces.js`, `ui/theme.js`
+  (`theme(surface)`, the surface from the route; achievements screens call `theme('achievements')`), rows in `settingsSchema.js` (Accent colours).
+  **On a merge:** keep `theme(surface)` and the surface a new page belongs to; a new page upstream adds gets a surface in `surfaceOfPattern`.
+- **Skip prompt look and Next Up layout (entry 6):** `ui/components/player/skipLook.js` and `SkipPrompt.jsx` (capsule, rectangle, sweep, corner, size,
+  colours; opacity alone lays on the theme's own panel), `NextUpCard.jsx` (card, banner, button). **On a merge:** keep them whole.
+- **Person page (entry 16):** upstream's page with the Popularity sort and the two defaults (`utils/personCredits.js`, `seerrPersonCredits.js`,
+  ranking from `load.js`, also in Nouveau). Tell the user when upstream changes person pages.
+- **Entries 5, 12, 15, 25, 26, 27, 30, 32:** `metadataLanguage.js` and `localizeExternalItems.js`; `tmdbProxy.js`, `tmdbText.js`, `seerrTitle.js`; Rate is the thumb
+  (`pages/Details/modern/actions.js`); `avatarOrientation.js` and `uprightAvatar.js` (8 s give-up); `smartSearchRelevance.js`; Home on Home refreshes all
+  (`navEntries.js`); `appControlRequest.js` and `platform/tizen/smarthub.js`; Calendar server art first and Ready to watch leaves out what is watched.
+  Each has a `*.check.mjs`. The admin-only `getServerConfiguration` is `quiet403` so a 403 does not run the access check.
+- **Known open:** Romanian ș/ț drop where `uiFont(weight)` is used without its text (the SDF atlas has ş ţ only).
