@@ -85,6 +85,7 @@ import {
 	getScreensaverMovementOptions,
 	getScreensaverPositionOptions,
 	getSkipOverlayLayoutOptions,
+	getNextUpLayoutOptions,
 	getScreensaverSizeOptions,
 	getScreensaverTimeoutOptions,
 	getSeasonalDensityOptions,
@@ -1281,7 +1282,8 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.OPTION, key: 'skipOverlayBackground', label: () => $L('Background Color'), options: getAccentColorOptions, fallback: () => $L('Default'), icon: 'format_color_fill', padded: true, swatchOf: (value) => value || skipDefaultFill(settingsState.get('skipOverlayLayout')), swatchEdge: true},
 					{kind: KIND.SLIDER, key: 'skipOverlayOpacity', label: () => $L('Background Opacity'), min: 20, max: 100, step: 2, format: percent, icon: 'opacity'},
 					{kind: KIND.OPTION, key: 'skipOverlayAccent', label: () => $L('Accent Color'), options: getAccentColorOptions, fallback: () => $L('Default'), icon: 'palette', padded: true, swatchOf: (value) => value || theme('skip').accent, swatchEdge: true},
-					{kind: KIND.OPTION, key: 'skipOverlayText', label: () => $L('Text Color'), options: getAccentColorOptions, fallback: () => $L('Default'), icon: 'format_color_text', padded: true, swatchOf: (value) => value || skipDefaultText(settingsState.get('skipOverlayLayout')), swatchEdge: true}
+					{kind: KIND.OPTION, key: 'skipOverlayText', label: () => $L('Text Color'), options: getAccentColorOptions, fallback: () => $L('Default'), icon: 'format_color_text', padded: true, swatchOf: (value) => value || skipDefaultText(settingsState.get('skipOverlayLayout')), swatchEdge: true},
+					{kind: KIND.OPTION, key: 'nextUpLayout', label: () => $L('Next Episode Layout'), options: getNextUpLayoutOptions, fallback: () => $L('Card'), icon: 'view_carousel', padded: true, when: (ctx) => ctx.settings.nextUpBehavior !== 'disabled'}
 				]
 			},
 			{

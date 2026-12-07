@@ -270,7 +270,7 @@ export default function PlayerPreview(props) {
         </view>
         <view>
           <Show when={card()} keyed>
-            {(cd) => <NextUpCard card={cd.card} countdown={cd.count} show />}
+            {(cd) => <NextUpCard card={cd.card} countdown={cd.count} s={props.s} show />}
           </Show>
         </view>
       </view>

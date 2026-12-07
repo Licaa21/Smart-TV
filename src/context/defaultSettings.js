@@ -483,6 +483,7 @@ export const defaultSettings = {
 	accentLiveTv: '',
 	accentOther: '',
 	// The skip prompt's own look. An empty color keeps the theme's.
+	nextUpLayout: 'card',
 	skipOverlayLayout: 'capsule',
 	skipOverlayPosition: 'bottomRight',
 	skipOverlaySize: 'medium',

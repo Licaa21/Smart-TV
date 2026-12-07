@@ -6,7 +6,7 @@ import { legacyFields, readRowTypes } from '../../../utils/homeRowTypes.js'
 const PLAYER_MOMENTS = {
   introAction: 'intro', nextUpCountdownStyle: 'countdown', outroAction: 'outro', replaceSkipOutroWithNextUp: 'outro', nextUpBehavior: 'end',
   nextUpTimeout: 'end', showNextAirDate: 'airDate', dateFormat: 'airDate', showDescriptionOnPause: 'paused',
-  skipOverlayLayout: 'intro', skipOverlayPosition: 'intro', skipOverlaySize: 'intro', skipOverlayBackground: 'intro', skipOverlayOpacity: 'intro',
+  nextUpLayout: 'end', skipOverlayLayout: 'intro', skipOverlayPosition: 'intro', skipOverlaySize: 'intro', skipOverlayBackground: 'intro', skipOverlayOpacity: 'intro',
   skipOverlayAccent: 'intro', skipOverlayText: 'intro', accentSkip: 'intro',
 }
 // The subtitle look is judged with the controls away, the way most of a film is watched.

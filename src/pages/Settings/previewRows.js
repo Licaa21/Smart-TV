@@ -151,7 +151,7 @@ export const SCENE_BY_KEY = {
 	...sceneFor([
 		'introAction', 'outroAction', 'nextUpBehavior', 'nextUpCountdownStyle', 'nextUpTimeout', 'replaceSkipOutroWithNextUp', 'showNextAirDate',
 		'dateFormat',
-		'skipOverlayLayout', 'skipOverlayPosition', 'skipOverlaySize', 'skipOverlayBackground', 'skipOverlayOpacity', 'skipOverlayAccent', 'skipOverlayText'
+		'nextUpLayout', 'skipOverlayLayout', 'skipOverlayPosition', 'skipOverlaySize', 'skipOverlayBackground', 'skipOverlayOpacity', 'skipOverlayAccent', 'skipOverlayText'
 	], 'player'),
 	...sceneFor([...LOADING_KEYS, 'loadingAnimation', ...TRICKPLAY_KEYS], 'player'),
 	...sceneFor([...SUBTITLE_LOOK_KEYS, 'subtitleCustomization'], 'player'),

@@ -789,6 +789,13 @@ export const getSkipOverlayLayoutOptions = () => [
 	{ value: 'sweep', label: $L('Sweep') }
 ];
 
+// How the next episode prompt is built: the card with the still, a wide banner with the still beside the words, or only a button.
+export const getNextUpLayoutOptions = () => [
+	{ value: 'card', label: $L('Card') },
+	{ value: 'banner', label: $L('Banner') },
+	{ value: 'button', label: $L('Button') }
+];
+
 export const getNextUpCountdownStyleOptions = () => [
 	{ value: 'progressBar', label: $L('Progress Bar') },
 	{ value: 'timer', label: $L('Timer') },
