@@ -20,6 +20,7 @@ import { focusScroll, searchArtworkOptions, searchArtworkSource } from './search
 import { getImageUrl } from '../../utils/helpers.js'
 import { showsWatchedCheck } from '../../utils/playedState.js'
 import { episodeLine } from '../../utils/liveTvGuide.js'
+import { relevantSmartResults } from '../../utils/smartSearchRelevance.js'
 import { isGameLibrary, resolveGameLibraryId } from '../../utils/gameLibrary.js'
 import { isKidsMode } from '../../utils/kidsMode.js'
 import { closeNativeInput, openNativeInput, usesNativeKeyboard } from '../../ui/components/account/nativeInput.js'
@@ -603,12 +604,14 @@ export default function Search(props) {
       setSmartSeerr([])
     }
     if (!enabled || q.split(/\s+/).length < 2 || q.toLowerCase().indexOf('studio:') === 0) return none()
-    api.smartSearch(q, SMART_SEARCH_LIMIT).then((res) => {
+    api.smartSearch(q, SMART_SEARCH_LIMIT, true).then((res) => {
       if (id !== my.smartReq) return
       if (!res || res.Ready !== true) return none()
+      // The plugin answers its nearest titles with no cutoff, so each row keeps the close ones.
+      const close = relevantSmartResults(res)
       batch(() => {
-        setSmartItems(withoutBlockedItems(res.Items || []))
-        setSmartSeerr(seerrState().enabled && !isKidsMode(s) ? res.Seerr || [] : [])
+        setSmartItems(withoutBlockedItems(close.items))
+        setSmartSeerr(seerrState().enabled && !isKidsMode(s) ? close.seerr : [])
       })
     }).catch(() => {
       if (id === my.smartReq) none()
