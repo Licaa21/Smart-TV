@@ -70,7 +70,9 @@ export default function Settings(props) {
   const intervals = []
   // Opened on one screen (the nav's Friends), Settings is a side drawer over the page, with the
   // categories under that screen so Back walks out the usual way.
-  const drawer = Boolean(props.initial && SCREENS[props.initial])
+  // A screen of the schema (`{categoryId, subcategoryId}`) can be named as well as one of the custom screens.
+  const target = props.initial && typeof props.initial === 'object' ? props.initial : null
+  const drawer = Boolean(target || (props.initial && SCREENS[props.initial]))
   setColumnWidth(drawer ? DRAWER_W : dp(440))
   onCleanup(() => setColumnWidth(dp(440)))
   const colX = () => (drawer ? 1920 - DRAWER_W : COL_X)
@@ -189,6 +191,11 @@ export default function Settings(props) {
     return isOverlay(st[st.length - 1]) ? st[st.length - 2] || st[0] : st[st.length - 1]
   }
 
+  const schemaLabel = (catId, subId) => {
+    const cat = SETTINGS_SCHEMA.find((c) => c.id === catId)
+    const sub = cat && (cat.subcategories || []).find((x) => x.id === subId)
+    return sub ? resolve(sub.label, untrack(ctx)) : ''
+  }
   // The page a category opens on: its one screen when it has only one, else its menu.
   const rootViewFor = (id) => {
     const cat = SETTINGS_SCHEMA.find((c) => c.id === id)
@@ -781,7 +788,10 @@ export default function Settings(props) {
     const id = (first[0] && first[0].id) || 'account'
     setCategoryId(id)
     // Back from the drawer's screen lands on the first category, past the search field over them.
-    setStack(drawer ? [{ view: 'categories' }, { view: props.initial, returnFocusTo: 'cat-' + id }] : [rootViewFor(id)])
+    const opened = target
+      ? { view: 'subcategory', categoryId: target.categoryId, subcategoryId: target.subcategoryId, label: schemaLabel(target.categoryId, target.subcategoryId), returnFocusTo: 'cat-' + id }
+      : { view: props.initial, returnFocusTo: 'cat-' + id }
+    setStack(drawer ? [{ view: 'categories' }, opened] : [rootViewFor(id)])
     setRowSid('cat-' + id)
   }
 

@@ -22,16 +22,16 @@ const ids = (row) => row.buttons.map((b) => b.id)
 
 // Play leads, then the catalog in declaration order with nothing arranged.
 let row = actionRow({ ...base, settings: {} })
-assert.deepEqual(ids(row), ['play', 'audio', 'subtitles', 'trailer', 'watched', 'favorite', 'personalRating', 'playlist', 'collection'])
+assert.deepEqual(ids(row), ['play', 'audio', 'subtitles', 'trailer', 'watched', 'favorite', 'personalRating', 'playbackInfo', 'playlist', 'collection'])
 // A saved arrangement moves what it names, a button it doesn't name follows the one declared before
 // it, and hidden buttons go.
 row = actionRow({ ...base, settings: { detailButtonOrderTv: ['trailer', 'audio'], hiddenDetailButtonsTv: ['favorite'] } })
-assert.deepEqual(ids(row), ['play', 'trailer', 'watched', 'personalRating', 'playlist', 'collection', 'audio', 'subtitles'])
+assert.deepEqual(ids(row), ['play', 'trailer', 'watched', 'personalRating', 'playbackInfo', 'playlist', 'collection', 'audio', 'subtitles'])
 assert.ok(ids(row).indexOf('favorite') < 0)
 
 // Watch with group comes after Trailer, but never on a book, photo or person.
 row = actionRow({ ...base, settings: {}, inSyncPlayGroup: true })
-assert.deepEqual(ids(row), ['play', 'audio', 'subtitles', 'trailer', 'watchWithGroup', 'watched', 'favorite', 'personalRating', 'playlist', 'collection'])
+assert.deepEqual(ids(row), ['play', 'audio', 'subtitles', 'trailer', 'watchWithGroup', 'watched', 'favorite', 'personalRating', 'playbackInfo', 'playlist', 'collection'])
 for (const Type of ['Book', 'Photo', 'Person']) {
   row = actionRow({ ...base, settings: {}, inSyncPlayGroup: true, item: { ...movie, Type } })
   assert.ok(ids(row).indexOf('watchWithGroup') < 0, Type)
@@ -44,6 +44,9 @@ assert.equal(row.buttons[1].label, 'Restart')
 row = actionRow({ ...base, settings: { detailButtonsMaxVisible: 3 } })
 assert.deepEqual(ids(row), ['play', 'audio', 'subtitles', 'more'])
 assert.equal(row.behind[0].id, 'trailer')
+// Playback Info is for a file, not for a series.
+row = actionRow({ ...base, item: { ...movie, Type: 'Series' }, settings: {} })
+assert.ok(ids(row).indexOf('playbackInfo') < 0)
 // A person has nothing to play.
 row = actionRow({ ...base, item: { Id: 'p', Type: 'Person', UserData: {} }, hasMultipleAudio: false, supportsMediaSourceSelection: false, hasTrailer: false, canAddToCollection: false, showsPersonalRating: false, settings: {} })
 assert.equal(ids(row)[0], 'favorite')
@@ -52,7 +55,7 @@ assert.equal(ids(row)[0], 'favorite')
 // circles and More.
 row = actionRow({ ...base, settings: {} }, { omitTrackButtons: true, buttonCap: 5, overflowAsMenu: true })
 assert.deepEqual(ids(row), ['play', 'trailer', 'watched', 'favorite', 'more'])
-assert.deepEqual(row.behind.map((b) => b.id), ['personalRating', 'playlist', 'collection'])
+assert.deepEqual(row.behind.map((b) => b.id), ['personalRating', 'playbackInfo', 'playlist', 'collection'])
 // The viewer's own count lowers a cap but never lifts it.
 row = actionRow({ ...base, settings: { detailButtonsMaxVisible: 2 } }, { omitTrackButtons: true, buttonCap: 5 })
 assert.deepEqual(ids(row), ['play', 'trailer', 'more'])

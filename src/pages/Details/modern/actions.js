@@ -57,6 +57,7 @@ export const catalogue = (p) => {
     { id: 'favorite', icon: 'favorite', label: ud.IsFavorite ? $L('Favorited') : $L('Favorite'), active: !!ud.IsFavorite, when: offersFavorite(isPerson, p.serverUrl) },
     { id: 'personDisplay', icon: 'tune', label: $L('Display'), when: isPerson },
     { id: 'personalRating', icon: ratingIcon(p.ratingStyle, ud), label: ratingLabel(p.ratingStyle, ud), when: p.showsPersonalRating },
+    { id: 'playbackInfo', icon: 'core_info_outline', label: $L('Playback Info'), when: p.supportsMediaSourceSelection && t !== 'Series' && t !== 'Season' && t !== 'BoxSet' },
     { id: 'goToSeries', icon: 'series', label: $L('Go to Series'), when: offersGoToSeries(p) },
     { id: 'playlist', icon: 'playlist', label: $L('Add to Playlist'), when: !isPerson },
     { id: 'collection', icon: 'collection', label: $L('Add to Collection'), when: p.canAddToCollection },

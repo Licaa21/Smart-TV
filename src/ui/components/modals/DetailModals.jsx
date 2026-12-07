@@ -4,6 +4,7 @@ import OptionSheet from './OptionSheet.jsx'
 import PanelDialog, { layoutPanelDialog } from './PanelDialog.jsx'
 import ItemMenu from './ItemMenu.jsx'
 import ArtworkModal from './ArtworkModal.jsx'
+import PlaybackInfoModal from './PlaybackInfoModal.jsx'
 import IdentifyModal from './IdentifyModal.jsx'
 import SeerrSheets from './SeerrSheets.jsx'
 import SubtitleSearch from './SubtitleSearch.jsx'
@@ -639,6 +640,8 @@ export default function DetailModals(props) {
   }
 
   h.openArtwork = (item) => raise('artwork', { item })
+  // How the server would play it with the tracks picked on the screen, from a dry run of the real start.
+  h.openPlaybackInfo = (item, tracks) => raise('playbackInfo', { item, tracks, mediaSource: (item.MediaSources || [])[(tracks && tracks.version) || 0] || (item.MediaSources || [])[0] })
   h.openIdentify = (item) => raise('identify', { item })
 
   // The buttons a capped row folds behind More Actions.
@@ -826,6 +829,19 @@ export default function DetailModals(props) {
           onArtworkClose={(changed) => {
             close()
             if (changed && p.onItemRefreshed) p.onItemRefreshed()
+          }}
+        />
+      </Match>
+      <Match when={mode() === 'playbackInfo'}>
+        <PlaybackInfoModal
+          setRef={ref}
+          api={api}
+          item={a().item}
+          tracks={a().tracks}
+          mediaSource={a().mediaSource}
+          onClose={(settingsToo) => {
+            close()
+            if (settingsToo) router.to('/settings', { initial: { categoryId: 'playback', subcategoryId: 'qualityDecoding' } })
           }}
         />
       </Match>

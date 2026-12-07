@@ -1002,6 +1002,7 @@ export default function Details(props) {
     } else if (id === 'goToSeries') router.to(`/details/${it.SeriesId}`, detailsData(props.server))
     else if (id === 'version' || id === 'audio' || id === 'subtitles')
       modal('openTracks', id, { item: it, tracks: m.tracks, preferExternal: settings().preferExternalSubtitles === true })
+    else if (id === 'playbackInfo') modal('openPlaybackInfo', it, m.tracks)
     else if (id === 'trailer') modal('openTrailer', it)
     else if (id === 'watched' || id === 'favorite') toggle(id)
     else if (id === 'personalRating') modal('openRating', it, normalizeRatingStyle(settings().personalRatingStyle))
