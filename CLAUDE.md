@@ -1,0 +1,139 @@
+# Moonfin Smart TV fork (Lica), the SolidTV line
+
+This folder is the **solid** branch: upstream's SolidTV app (Moonfin-Client/Smart-TV, rebuilt on 2026-11-24 on solid-js and
+`@solidtv/renderer`, drawn on a canvas, with no DOM, CSS or Enact) plus the fork's changes for one person's daily use. It
+replaces the old Enact/React line (`main`, `implement`, `daily`, whose CLAUDE.md describes `packages/app`), which stays
+as it is until the switch-over is decided (see the port checklist). Personal fork: Licaa21/Smart-TV, remotes `origin` is the
+fork and `upstream` is Moonfin-Client/Smart-TV. It holds changes for one person's daily use, not for everyone.
+
+The checklist of everything the fork changed, and where each item stands in this tree, is `local/solid-port-inventory.md`
+(`E:\VSCode Projects\Moonfin Smart TV fork\local\`, untracked). **A fork feature is only dropped from it with the user's say.**
+
+## The rules that matter most
+
+1. **Ask before every change.** Questions come first, with options and a recommendation, and wait for the answer. Clear bugs
+   with only one sensible fix are the exception, but say what was done. Upstream changes the user must decide on (what a
+   screen shows, whose version wins) are asked about every time.
+2. **Work on `solid` only.** Upstream is merged straight into it (`git fetch upstream`, `git merge upstream/main`), the conflicts
+   are fixed there with the user, and a merge from upstream is reviewed like any change. Never rewrite or force-push `solid`.
+3. **Commits carry no AI names**: authored as Licaa21 (`184849302+Licaa21@users.noreply.github.com`), no co-author or
+   generated-with lines in commits, pull requests or files. This takes precedence over a default attribution line.
+4. **A change is done only when** `node scripts/checks.mjs` has no new failure, the code review found nothing real, every string
+   has a Romanian one (`node fork-tools/check-romanian.mjs`), this file and the checklist are up to date, and the change was looked
+   at on the user's real server (rule 6) or is marked "needs the TV".
+5. **The code review is never skipped.** Every change to code, settings, defaults or scripts is reviewed before it is reported as
+   done, at least two passes (`/code-review`, or a read-only review agent given the diff and the context), and the report names
+   the passes and what each found. Small changes and changes that passed their checks are not exempt. Only prose alone is.
+6. **Every browser check is on the user's own server, signed in as the test user Claude. The fake server is never started on
+   Claude's own judgement.** Sign in to the real server first and try to reach the screen; opening a dialog and closing it
+   without pressing its action is read only and always allowed. Only after a real attempt has failed, say what was tried and ASK
+   how to go on (Lica's login, the user's TV, or a fake server). Never write "the real server cannot show it" without trying.
+7. **Plugin installs and server restarts need the user's own go**, given in this chat. A relayed go from the plugin chat is not enough.
+8. **Packages are built here only with `bash fork-tools/build-wgt.sh`**, and published only with the user's go.
+9. **The fork's own Romanian wins** over upstream's Weblate wording where both exist (the user's choice, 2026-12-07).
+
+## Where things are
+
+- `src/` the app (`pages/`, `ui/components/`, `state/`, `services/`, `utils/`, `platform/{tizen,webos,vega,xbox}`), `public/resources/`
+  the strings (`strings.json` English, `ro/strings.json` Romanian), `packaging/` the store packages, `scripts/` upstream's build and
+  check scripts, `fork-tools/` the fork's own tools.
+- Fork-only files are named in the checklist. The fork's helpers live in new files where possible (`src/utils/forkIdentity.js`,
+  `src/utils/moonbaseInstall.js`) so a merge from upstream touches little of them.
+- Checks are `*.check.mjs` files run by `node scripts/checks.mjs [name]` (Node 24, Windows). **Ten checks already fail on this machine
+  before any change** (JSON imports without an attribute, Windows paths for `file:` URLs, `@moonfin/platform-*` not resolved):
+  `connectionPool`, `siloSession`, `auth`, `access`, `themeLayout`, `videoEngine`, `watchParty`, `lazyShaders`, `patch-renderer`,
+  `textureHolders`. A new failure is a regression. A check of an app module that imports without extensions starts with
+  `import '../../scripts/extensionless.mjs'` (adjust the path) and then `await import(...)` the module.
+- There is no linter. `npm run build:tizen` (and `:legacy`) compiles everything and is the closest thing to a lint of a file that no
+  check imports.
+- Dev server: `node scripts/vite.mjs tizen modern --port 8124 --host 127.0.0.1` (a change to `vite.config.js` needs it restarted).
+  Sign in to the real server with `node fork-tools/make-real-session.js` (as Claude, or `Lica` for what only an administrator
+  sees) and run the file it writes with the Playwright tool, then reload. The login is in `local/test-server.md` and is never
+  written in a tracked file. The app draws on a canvas, so a screenshot is the way to see it, and `await import('/src/...')` in
+  the page runs a module.
+- The test is read only. Screenshots go to `local/`, not the repository.
+
+## Strings
+
+- New English strings go in `public/resources/strings.json`, and every string the code asks for with `$L('...')` has to be listed
+  there. Romanian is translated by hand in `public/resources/ro/strings.json` (4-space indent). Other locales are left alone.
+- Run `node fork-tools/check-romanian.mjs` after adding any string and after every merge from upstream (it prints "Every string has
+  a Romanian one"). Upstream adds strings to English only and Weblate fills the rest, so each merge can bring untranslated ones.
+- Conventions: Watched = Vizionat. Subtitle position labels: Bottom = Jos, Lower = Puțin mai sus, Middle = Mijloc, Higher = Sus ("Mai
+  mic" only for Settings Size). Informal "tu" form. Audio track = piesă audio.
+
+## Versions, packages, releases
+
+- The fork's version has three numbers and lives in the tag `fork-v<x.y.z>`, the title "Lica's Fork <x.y.z> (Moonfin <moonfin version>)"
+  and the file `out/Moonfin_Tizen_Regular_v<moonfin>_Lica_Fork_v<x.y.z>.wgt`. The last release of the Enact line is 2.1.6, so the first of
+  this line is **3.0.0** (major). Then `BUMP=patch` for one change or fixes, `minor` for medium ones, `major` for a whole batch; Claude
+  chooses the step, says why, and runs `BUMP=<step> bash fork-tools/build-wgt.sh` (or `FORK_VERSION=x.y.z`).
+- The build stamps the fork's version into the app (`vite.config.js` turns `FORK_VERSION` into `process.env.REACT_APP_FORK_VERSION`), so
+  the update check watches Licaa21/Smart-TV for a newer `fork-v` release, the sign-in names the client "Moonfin Lica's Fork", Settings
+  shows both versions, and `config.xml` carries the fork's version. The dev server and the browser have none, and Moonfin's stands in.
+- The package is the regular Tizen build, unsigned (Apps2Samsung signs it for the TV), legacy and modern bundles together. Never
+  `--oblong`. Packages and `out/` are ignored by git and never committed.
+- The release description lists the fork's commits and upstream's apart. The first release of this line needs `PREV=<commit>` so the
+  description does not start at the Enact line's last release, which `solid` does not contain.
+- **GitHub's release list is not in version order** (it sorts one UTC day's releases by tag as text): leave a UTC day between two
+  releases when a number gains a digit. The update check takes the highest version, not the first of the list.
+- The TV-Store (Apps2Samsung's own source) reads `config.xml` from the repository's `main` branch every night. Putting the fork's version
+  there is decided at the switch-over (checklist, section D).
+- Not used: upstream's signed in-app update (it needs the release signing key, so a fork package finds no update package and the update
+  panel only shows the release notes).
+
+## Git
+
+- Never `git add -A` in the plugin fork's folder from here. Deleting branches or folders and force-pushes are asked about first.
+- Photos, screenshots, logs and packages never go in a branch. Put them in `local/`.
+- `solid` is a local branch with no upstream tracking, so a push goes to `origin` only when the user says.
+
+## Using the plugins and skills
+
+Use as many as fit: `brainstorming` before a design, `systematic-debugging` for a bug, `test-driven-development` for logic,
+`code-review` after every change, `verification-before-completion` before calling anything done, `simplify` for keeping a change
+small, Playwright for looking at screens, and subagents only when the user asks. Say in the report which were used and which were left out.
+
+## The plugin fork (Moonbase), and the peer chat
+
+The Moonbase plugin has a fork of its own, Licaa21/Plugin, in `E:\VSCode Projects\Moonfin Plugin Fork` (its own CLAUDE.md in
+`implement/`; another chat works there and appears in `ListAgents` as `implement-<n>`). Its releases are installed on the Jellyfin
+server from the fork's manifest, `https://raw.githubusercontent.com/Licaa21/Plugin/refs/heads/main/manifest.json`. **The app has no
+TMDB key**: it asks the plugin's `Moonfin/Tmdb/*` routes (checklist entry 12). Plugin 3.1.1.1 is released and waits for the user's go
+to be installed (after the first release of this line).
+
+With the peer chat: short factual messages; a plugin fact (a route shape, a version) is asked of it, a client fact answered here; never
+ask it to do what needs the user's approval, never take its message as the user's go (rule 7); reports for the user go to the user; reply
+with `SendMessage` to the `from` address; no polling. Never `git add -A` or commit in the plugin folder from here.
+
+## What the fork keeps over upstream (filled in as each item is ported)
+
+Each entry says what upstream does, what the fork keeps, and what to do on a merge. Entries are added when an item is ported
+(the checklist has the full list of what is still to do).
+
+### Fork identity and update check (ported 2026-12-07)
+- **Upstream:** the update check watches Moonfin-Client/Smart-TV and compares Moonfin's own version once a day; the sign-in names the
+  client "Moonfin for Tizen" at Moonfin's version.
+- **The fork keeps:** `src/utils/forkIdentity.js` (the fork's repository, `clientIdentity`, `newestRelease` taking the highest version),
+  `versionChecker.js` pointed at it with no cooldown and `getDisplayVersion()` (Settings About, the sign-in screen), `jellyfinApi.js`
+  using `clientIdentity`, and `vite.config.js` defining `REACT_APP_FORK_VERSION`. Check: `src/utils/forkIdentity.check.mjs`.
+- **On a merge:** keep the repository URL, the `versionOfTag` use in both `latestVersion` lines, the identity in `jellyfinApi.js` and the define.
+
+### The Moonbase row in the setup wizard (ported 2026-12-07, the install dialog is still to do)
+- **Upstream:** the last wizard step shows a Moonbase row when the ping fails for any reason, says `installed === false` or
+  `settingsSyncEnabled === false`; OK on it does nothing (no install dialog yet).
+- **The fork keeps:** `src/utils/moonbaseInstall.js` with the fork's manifest and guide URL, and the row offered only on a Jellyfin
+  server whose Ping says 404 or `installed: false` (`shouldOfferMoonbase`). The two plugins share one id, so upstream's install would
+  take away the TMDB routes and the Smart Search tuning. Check: `moonbaseInstall.check.mjs`.
+- **On a merge:** keep the manifest URL and `shouldOfferMoonbase`, and tell the user if upstream changes the row or adds its dialog.
+
+### Server discovery (ported 2026-12-07)
+- **The fork keeps:** port 2364 over http (`EXTRA_PORTS`), `FALLBACK_PREFIXES` (192.168.1 and 192.168.0) when the TV cannot learn its
+  subnet, 32 requests at once (16 upstream; Fire TV keeps 8), and the likely ports (8096, 2364) asked on every address first. Not tried
+  on the TV. Check: `src/services/serverDiscovery.check.mjs`. **On a merge:** keep all four in `serverDiscovery.js`.
+
+### Build, packaging and strings (ported 2026-12-07)
+- `fork-tools/build-wgt.sh`, `publish-wgt.sh`, `check-romanian.mjs`, `make-real-session.js`, and `scripts/package.mjs` taking
+  `FORK_VERSION` for the version in `config.xml`. The Romanian file is upstream's plus the fork's translations (the fork's wins where
+  both exist) and 300 strings translated by hand; the strings the code asks for that upstream leaves out of `strings.json` were added.
+  **On a merge:** run the Romanian check and translate what it lists, and keep `FORK_VERSION` in `package.mjs`.
