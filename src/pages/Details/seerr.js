@@ -88,13 +88,17 @@ const loadSeerrSide = async (item, showsSection) => {
   if (!target.mediaId) return { ...idleSeerr(), displayName: seerr.displayName }
   const mediaType = target.mediaType
   const isTv = mediaType !== 'movie'
-  const [details, userData, publicSettings] = await Promise.all([
+  const [fetched, userData, publicSettings] = await Promise.all([
     // The words come in the metadata language, through the plugin's TMDB routes where it has them.
     currentMetadataLanguage().then((language) => fetchSeerrTitle(isTv ? 'tv' : 'movie', target.mediaId, language)).catch(() => null),
     seerrApi.getUser().catch(() => null),
     seerrApi.getPublicSettings().catch(() => null),
   ])
-  if (!details) return { ...idleSeerr(), displayName: seerr.displayName }
+  if (!fetched) return { ...idleSeerr(), displayName: seerr.displayName }
+  // Seerr often has no poster for a season, so one without takes the show's own.
+  const details = fetched.posterPath && Array.isArray(fetched.seasons)
+    ? { ...fetched, seasons: fetched.seasons.map((x) => (x && !x.posterPath ? { ...x, posterPath: fetched.posterPath } : x)) }
+    : fetched
 
   const contextPerms = seerr.user && seerr.user.permissions
   const perms = userData && userData.permissions != null ? userData.permissions : contextPerms != null ? contextPerms : null
