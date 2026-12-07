@@ -9,6 +9,7 @@ import { getStore } from '../../state/store.js'
 import { reactive } from '../../state/reactive.js'
 import { getActiveServer } from '../../services/multiServerManager.js'
 import { moonfinPing } from '../../services/seerrApi.js'
+import { shouldOfferMoonbase } from '../../utils/moonbaseInstall.js'
 import { builtInFocusColor, getAvailableThemeList, isBuiltInThemeId } from '../../theme/themeRegistry.js'
 import { NAVBAR_STYLE_KEYS, answeredNavbarStyles, markComplete, remainingSteps, visibleSteps } from '../../utils/setupWizardGate.js'
 import { STEP_INFO, LANGUAGE_PATH, tourDescription } from '../../ui/components/account/setupSteps.js'
@@ -449,8 +450,8 @@ export default function SetupWizard() {
     // Not waited on, since only the last step needs it.
     moonfinPing(store.serverUrl)
       .then(
-        (ping) => !!ping && (ping.installed === false || ping.settingsSyncEnabled === false),
-        () => true,
+        (ping) => shouldOfferMoonbase(store.serverType, ping, null),
+        (failure) => shouldOfferMoonbase(store.serverType, null, failure),
       )
       .then((missing) => {
         if (!gone) s.offerMoonbase = missing
