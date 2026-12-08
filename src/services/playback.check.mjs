@@ -17,7 +17,7 @@ const STUBS = {
     }
     export const api = {
       getPlaybackInfo: async () => ({ PlaySessionId: 'p' + ++state.plays, MediaSources: [
-        { Id: 'm', LiveStreamId: state.stream, SupportsDirectPlay: true, Container: 'ts', MediaStreams: [] }] }),
+        state.source || { Id: 'm', LiveStreamId: state.stream, SupportsDirectPlay: true, Container: 'ts', MediaStreams: [] }] }),
       reportPlaybackStart: report('start'),
       reportPlaybackProgress: report('progress'),
       reportPlaybackStopped: report('stop'),
@@ -33,7 +33,7 @@ const STUBS = {
     export const getAuthHeaderFor = () => ''`,
   'services/deviceProfile.js': `export const getDeviceProfile = async () => ({})
     export const getDeviceCapabilities = async () => ({})`,
-  'services/video.js': `export const getPlayMethod = () => 'DirectPlay'
+  'services/video.js': `export const getPlayMethod = () => globalThis.__state?.method || 'DirectPlay'
     export const getMimeType = () => 'video/mp2t'
     export const isAudioStreamPlayable = () => true
     export const canRenderEmbeddedPgsInBand = () => false
@@ -144,5 +144,13 @@ await open('a', { item })
 await playback.reportStart(0)
 await playback.reportStop(1)
 assert.deepEqual(taken(), [['start', 'a'], ['stop', 'a']])
+
+// A direct stream with no address is opened as the file itself, but never once direct play was turned
+// off for it: the file as it is is what the set just refused.
+state.type = 'jellyfin'
+state.method = 'DirectStream'
+state.source = { Id: 'm', SupportsDirectPlay: false, SupportsDirectStream: true, Container: 'mkv', MediaStreams: [{ Type: 'Video', Index: 0 }] }
+assert.equal((await playback.getPlaybackInfo('film', { maxBitrate: 1000000 })).playMethod, 'DirectPlay')
+await assert.rejects(playback.getPlaybackInfo('refused', { maxBitrate: 1000000, directRefused: true }), /No playback URL/)
 
 console.log('playback.check: ok')
