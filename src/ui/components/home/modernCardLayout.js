@@ -1,8 +1,8 @@
 // The widths a modern home row card is laid out from.
 
-// Grandparents stops at the Extra Large height here, since a modern row any
-// taller no longer fits on the screen.
-const POSTER_SIZE_MULTIPLIERS = {small: 0.8, default: 1, large: 1.2, xlarge: 1.4, grandparents: 1.4};
+// The fork's poster heights on the 1080 screen: 240, 360, 440 and 520. Grandparents stops at the Extra Large
+// height here, since a modern row any taller no longer fits on the screen.
+const POSTER_SIZE_MULTIPLIERS = {small: 240 / 360, default: 1, large: 440 / 360, xlarge: 520 / 360, grandparents: 520 / 360};
 
 // Only the My Media row answers to the setting. Live TV draws its Guide and
 // Recordings tiles as collection folders too, and going by the item would

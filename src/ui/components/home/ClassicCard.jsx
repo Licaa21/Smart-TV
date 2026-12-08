@@ -7,6 +7,7 @@ import { labelSets, watchMarks } from './cardMarks.js'
 import { cssShift, uiFont } from '../../text.js'
 import { glowShadow, shadowColor, theme } from '../../theme.js'
 import { hex } from '../../color.js'
+import { noteThumbFailed } from './cards.js'
 import { tx } from '../../fx.js'
 
 // One card of a Classic row: the row's artwork in its own shape, the title and a detail line under
@@ -76,6 +77,14 @@ export default function ClassicCard(props) {
   const [seen, bump] = useMarks(c)
   const radius = () => (c().circle ? c().w / 2 : L().classicRadius)
   const corners = () => (c().circle ? c().w / 2 : L().classicRadii)
+  // A Seerr thumb that fails to load hands over to the title's backdrop.
+  const [failed, setFailed] = createSignal('')
+  const art = () => (failed() && failed() === c().image ? c().fallback : c().image)
+  const artFailed = () => {
+    if (!c().fallback || art() !== c().image) return
+    noteThumbFailed(c().image)
+    setFailed(c().image)
+  }
   const glows = createMemo(() => L().cardGlow.map(glowShadow))
   const labels = createMemo(() => {
     const s = seen()
@@ -139,7 +148,8 @@ export default function ClassicCard(props) {
           <view
             width={c().w}
             height={c().h}
-            src={c().image}
+            src={art()}
+            onEvent={{ failed: artFailed }}
             textureOptions={c().contain ? CONTAIN : COVER}
             borderRadius={corners()}
             border={L().border.w ? { width: L().border.w, color: hex(L().border.color) } : undefined}

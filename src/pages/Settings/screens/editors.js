@@ -316,14 +316,13 @@ const allRowsEntries = (page) => {
       settings.set('homeRowTypes', withAll(rt, { details: !rt.all.details }))
     ),
   ]
-  if (rt.all.type === 'classic') {
-    const image = rt.all.imageType || 'poster'
-    out.push(
-      typeCard('homerows-image-all', $L('Image Type'), $L('Card image for rows set to Follow All rows'), 'image', imageTypeLabel(image), (pg) =>
-        pickRowTypes(pg, 'homerows-image-all', $L('Image Type'), getImageTypeOptions(), image, (type, now) => withAll(now, { imageType: type }))
-      )
+  // Offered for every row type, since Modern and Carousel rows draw it too.
+  const image = rt.all.imageType || 'poster'
+  out.push(
+    typeCard('homerows-image-all', $L('Image Type'), $L('Card image for rows set to Follow All rows'), 'image', imageTypeLabel(image), (pg) =>
+      pickRowTypes(pg, 'homerows-image-all', $L('Image Type'), getImageTypeOptions(), image, (type, now) => withAll(now, { imageType: type }))
     )
-  }
+  )
   return out
 }
 

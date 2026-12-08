@@ -4,7 +4,8 @@ import $L from '../../../services/i18n.js'
 import { getImageUrl, toAbsoluteImageUrl } from '../../../utils/helpers.js'
 import { showsWatchedCheck } from '../../../utils/playedState.js'
 import { serverCountOf } from '../../../utils/mergedCopies.js'
-import { isUnownedSeerrTitle, seerrThumbUrl, seerrWideArtUrl } from '../../../utils/tmdbThumb.js'
+import { CARD_THUMB_SIZE, isUnownedSeerrTitle, seerrThumbUrl, seerrWideArtUrl } from '../../../utils/tmdbThumb.js'
+import { externalArtwork } from '../../../utils/externalArtwork.js'
 import { getServerUrl } from '../../../services/jellyfinApi.js'
 import { areAnimeMarkersEnabled } from '../../../services/animeMarkersApi.js'
 import { MEDIA_STATUS } from '../../../utils/seerrStatus.js'
@@ -15,7 +16,7 @@ import { theme } from '../../theme.js'
 import { luminance } from './posterLabels.js'
 import { getCardDisplayTitle, getEpisodeLabels, isCarouselRow, isStaticLibraryCard, modernCardMetrics } from './modernCardLayout.js'
 import { classicCardSize, classicShape, rowCardType, rowImageType } from './rowPeek.js'
-import { classicEpisodeArtwork, modernCardImageUrl, requestedArtwork } from './cardArtwork.js'
+import { classicEpisodeArtwork, modernCardImageUrl, modernRowArtwork, requestedArtwork } from './cardArtwork.js'
 import { isLiveTvProgram } from '../../../utils/liveTvLibrary.js'
 
 const formatRuntime = (ticks) => {
@@ -155,21 +156,46 @@ const overviewOf = (it) => {
 // is handed to a component as a prop.
 export const withRaw = (card, it) => Object.defineProperty(card, 'raw', { value: it, enumerable: false, writable: true })
 
+// A thumb the plugin has none of (an IMDb title with no TMDB id gets a 404) is skipped for five minutes, so every
+// card of that title goes to its backdrop at once.
+const THUMB_FAIL_MS = 5 * 60 * 1000
+const failedThumbs = {}
+export const noteThumbFailed = (url) => {
+  failedThumbs[url] = Date.now()
+}
+
+// The wide art of a Seerr title the server doesn't hold, and the backdrop to use if its thumb fails to load.
+const seerrWideOf = (it, serverUrl) => {
+  const url = toAbsoluteImageUrl(seerrWideArtUrl(it, null, CARD_THUMB_SIZE), serverUrl)
+  const backdrop = it._externalBackdropUrl ? toAbsoluteImageUrl(it._externalBackdropUrl, serverUrl) : ''
+  if (!url || !seerrThumbUrl(it, CARD_THUMB_SIZE)) return { url, fallback: '' }
+  return Date.now() - failedThumbs[url] < THUMB_FAIL_MS && backdrop ? { url: backdrop, fallback: '' } : { url, fallback: backdrop }
+}
+
 // One card of a Modern or Carousel row.
-export const modernCard = (it, i, { s, rowKey, carousel, hideProgress, hideCount, showServerBadge = false, posterLabels = true }) => {
+export const modernCard = (it, i, { s, rowKey, carousel, imageType, hideProgress, hideCount, showServerBadge = false, posterLabels = true }) => {
   const serverUrl = it._serverUrl || getServerUrl()
   const isStatic = isStaticLibraryCard(rowKey === 'library-tiles', s)
   const isSquare = it.Type === 'MusicAlbum' || it.Type === 'Audio'
   const isGenre = it.Type === 'Genre' || it.Type === 'MusicGenre'
-  const m = modernCardMetrics({ posterSize: s.homeRowsPosterSize, isSquareItem: isSquare, isStatic })
-  const seerrWide = isUnownedSeerrTitle(it) ? seerrWideArtUrl(it) || seerrThumbUrl(it) : null
-  const opts = { itemServerUrl: serverUrl, isStaticMyMedia: isStatic, useSeriesThumbnails: s.useSeriesThumbnails }
+  const rowArtwork = modernRowArtwork(it, imageType, {
+    serverUrl,
+    isLibraryRow: rowKey === 'library-tiles',
+    posterSize: s.homeRowsPosterSize,
+    useSeriesThumbnails: s.useSeriesThumbnails,
+  })
+  // A card holding the row's artwork is a still wide one.
+  const m = modernCardMetrics({ posterSize: s.homeRowsPosterSize, isSquareItem: isSquare, isStatic: isStatic || !!rowArtwork })
+  const seerr = isUnownedSeerrTitle(it) ? seerrWideOf(it, serverUrl) : { url: null, fallback: '' }
+  const opts = { itemServerUrl: serverUrl, isStaticMyMedia: isStatic, rowArtwork, useSeriesThumbnails: s.useSeriesThumbnails, posterSize: s.homeRowsPosterSize }
   const rest = modernCardImageUrl(it, false, opts) || ''
-  const wide = modernCardImageUrl(it, true, { ...opts, seerrWide }) || ''
+  const wide = modernCardImageUrl(it, true, { ...opts, seerrWide: seerr.url }) || ''
+  const logo = !!rowArtwork && imageType === 'logo'
   const metadata = [it._calendarDate && it.Subtitle, metadataLine(it)].filter(Boolean).join(' • ')
   const overview = overviewOf(it)
   const expands =
     !isStatic &&
+    !rowArtwork &&
     !isSquare &&
     (!!(metadata || it.CommunityRating || overview) || it.Type === 'Genre' || it.Type === 'CollectionFolder' || !!it.isLibraryTile || it._external === true || it._seerr === true)
   const title = getCardDisplayTitle(it) || ''
@@ -184,10 +210,11 @@ export const modernCard = (it, i, { s, rowKey, carousel, hideProgress, hideCount
     ew: expands ? m.expandedWidth : m.cardWidth,
     h: m.imageHeight,
     rest,
-    // A card that doesn't grow shows its focused art in place.
-    wide: expands ? wide : wide || rest,
-    // A guide gives a show a wide image as its Primary, which a poster shows whole.
-    fit: isLiveTvProgram(it) && it.PrimaryImageAspectRatio > 1,
+    // A card that doesn't grow shows its focused art in place. A logo stays whole, never covered by a cropped copy.
+    wide: expands ? wide : logo && wide === rest ? '' : wide || rest,
+    fallback: seerr.fallback,
+    // A guide gives a show a wide image as its Primary, which a poster shows whole, as a logo is.
+    fit: logo || (isLiveTvProgram(it) && it.PrimaryImageAspectRatio > 1),
     // A card that grows keeps its poster until the wide art is in.
     waits: expands && !!rest && !!wide && wide !== rest,
     expands,
@@ -200,7 +227,7 @@ export const modernCard = (it, i, { s, rowKey, carousel, hideProgress, hideCount
     restLine,
     restLineFont: fontFor(restLine, 'medium'),
     focusLines,
-    overview: carousel ? '' : overview,
+    overview: carousel || rowArtwork ? '' : overview,
     overviewFont: fontFor(overview),
     ...ind,
     ...corner(it, s, showServerBadge, ind, { modern: true }),
@@ -214,11 +241,13 @@ export const classicCard = (it, i, { s, cardType, imageType, hideProgress, hideC
   const serverUrl = it._serverUrl || getServerUrl()
   const type = imageType || 'poster'
   const artItem = (it.Type === 'Genre' && it._representative) || it
-  const rowArt = requestedArtwork(artItem, type, serverUrl)
-  const seerrWide =
+  const externalRowArt = externalArtwork(it, type, serverUrl)
+  const rowArt = externalRowArt || requestedArtwork(artItem, type, serverUrl)
+  const seerr =
     type === 'thumb' && (cardType === 'portrait' || cardType === 'landscape') && isUnownedSeerrTitle(it)
-      ? toAbsoluteImageUrl(seerrWideArtUrl(it) || seerrThumbUrl(it), serverUrl)
-      : null
+      ? seerrWideOf(it, serverUrl)
+      : { url: null, fallback: '' }
+  const seerrWide = seerr.url
   const isBanner = type === 'banner' && cardType !== 'square' && cardType !== 'circle'
   // A guide gives films a poster and shows a wide image, both as the program's Primary, so a program
   // takes the shape of its picture.
@@ -248,6 +277,7 @@ export const classicCard = (it, i, { s, cardType, imageType, hideProgress, hideC
   let image = null
   if (it._studioLogoUrl) image = it._studioLogoUrl
   else if (seerrWide) image = seerrWide
+  else if (externalRowArt) image = externalRowArt
   else if (externalPoster && ((it._external && !it._resolvedFromExternal) || !tags.Primary)) image = toAbsoluteImageUrl(externalPoster, serverUrl)
   else if (epArt && epArt.url) image = epArt.url
   else if (rowArt) image = rowArt
@@ -290,6 +320,7 @@ export const classicCard = (it, i, { s, cardType, imageType, hideProgress, hideC
     w: size.width,
     h: size.height,
     image: image || '',
+    fallback: seerr.fallback,
     contain: type === 'logo' || it.Type === 'Studio' || it.Type === 'Network',
     genre: it.Type === 'Genre' || it.Type === 'MusicGenre' ? (it.Name || '').toUpperCase() : '',
     genreSize: Math.min(24, Math.max(14, size.width * (14 / 200))),
@@ -366,7 +397,9 @@ export const shapeRow = (row, look, s) => {
   } else {
     // My Media, music and the Live TV tiles keep plain Modern cards in a Carousel look.
     const carousel = look.style === 'carousel' && isCarouselRow(row, s) && !row.isTileRow
-    cards = row.items.map((it, i) => modernCard(it, i, { ...opts, carousel }))
+    // Home Rows Image Type is for Modern rows too. Rows off Home keep poster art.
+    const imageType = look.plain ? 'poster' : rowImageType(row, s)
+    cards = row.items.map((it, i) => modernCard(it, i, { ...opts, carousel, imageType }))
     if (seesAll) {
       const m = modernCardMetrics({ posterSize: s.homeRowsPosterSize })
       seeAll = { w: m.cardWidth, h: m.imageHeight }

@@ -31,7 +31,7 @@ assert.equal(rowBox({ id: 'x', cards: [{ h: 360 }] }, { ...carousel, spacing: 34
 const classic = rowBox({ id: 'x', cards: [{ h: 360 }] }, { style: 'classic', spacing: 20 }, { ...s, homeRowsStyle: 'v1' })
 assert.equal(classic.cardsY, 69)
 assert.deepEqual(placeholderCard({ style: 'classic' }, { homeRowsPosterSize: 'large' }, 'portrait'), { w: 288, h: 432 })
-assert.deepEqual(placeholderCard(carousel, { homeRowsPosterSize: 'small' }, 'square'), { w: 288, h: 288 })
+assert.deepEqual(placeholderCard(carousel, { homeRowsPosterSize: 'small' }, 'square'), { w: 240, h: 240 })
 
 // Four loading rows, only what's on screen kept.
 const sk = skeletonBoxes({ style: 'carousel', top: 0, inset: 110, cardW: 240, cardH: 360, spacing: 0, carousel: true })

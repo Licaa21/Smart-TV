@@ -4,6 +4,7 @@ import LabelSet from './LabelSet.jsx'
 import SeerrBanner from './SeerrBanner.jsx'
 import { BADGE_SHADOW, DOT_SHADOW, MISSING_SHADOW, SEERR_ICONS, seerrDotLook, serverBadgeW, useMarks } from './ClassicCard.jsx'
 import { labelSets } from './cardMarks.js'
+import { noteThumbFailed } from './cards.js'
 import { cssShift, uiFont } from '../../text.js'
 import { hex } from '../../color.js'
 import { theme } from '../../theme.js'
@@ -50,7 +51,17 @@ export default function ModernCard(props) {
   )
   onCleanup(() => clearTimeout(closeTimer))
 
-  const wide = () => ((props.focused || closing()) && c().wide ? c().wide : '')
+  // A thumb that fails to load hands over to the title's backdrop.
+  const [failed, setFailed] = createSignal('')
+  const wideUrl = () => (failed() && failed() === c().wide ? c().fallback : c().wide)
+  const wide = () => ((props.focused || closing()) && wideUrl() ? wideUrl() : '')
+  const artFailed = () => {
+    if (c().fallback && wide() === c().wide) {
+      noteThumbFailed(c().wide)
+      setFailed(c().wide)
+    }
+    artIn()
+  }
   // The poster stays up until the renderer has the wide art, so an open card never shows a blank
   // box while its art uploads. Art loaded ahead is in before the next frame, so it swaps as before.
   const [wideIn, setWideIn] = createSignal(false)
@@ -109,7 +120,7 @@ export default function ModernCard(props) {
               borderRadius={radius()}
               border={border()}
               transition={tx(grows())}
-              onEvent={{ loaded: () => (setWideIn(true), artIn()), failed: artIn }}
+              onEvent={{ loaded: () => (setWideIn(true), artIn()), failed: artFailed }}
             />
           </Show>
         </view>

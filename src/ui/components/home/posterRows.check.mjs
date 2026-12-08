@@ -79,4 +79,49 @@ assert.ok(programCard(0.67, 'classic').h > programCard(0.67, 'classic').w)
 assert.equal(programCard(1.78, 'modern').fit, true)
 assert.equal(programCard(0.67, 'modern').fit, false)
 
+// The fork's Modern poster heights are 240, 360, 440 and 520, and the art is asked for at the size the card draws.
+const { modernCardMetrics } = await import('./modernCardLayout.js')
+assert.deepEqual(['small', 'default', 'large', 'xlarge', 'grandparents'].map((posterSize) => modernCardMetrics({ posterSize }).imageHeight), [240, 360, 440, 520, 520])
+const art = { ...movie, ImageTags: { Primary: 'p', Thumb: 't', Logo: 'l' }, BackdropImageTags: ['b'] }
+const modern = (it, s = {}, id = 'latest') => shapeRow({ id, key: id, type: 'portrait', items: [it] }, { style: 'modern' }, { ...classic, homeRowsStyle: 'v2', ...s }).cards[0]
+assert.match(modern(art).rest, /Primary.*maxHeight=360/)
+assert.match(modern(art).wide, /Thumb.*maxWidth=640/)
+assert.match(modern(art, { homeRowsPosterSize: 'large' }).rest, /maxHeight=440/)
+
+// Home Rows Image Type applies to Modern rows too: a still wide card with the art asked for.
+const thumbCard = modern(art, { homeRowsImageType: 'thumb' })
+assert.deepEqual([thumbCard.w, thumbCard.ew, thumbCard.expands, thumbCard.waits], [640, 640, false, false])
+assert.match(thumbCard.rest, /Images\/Thumb/)
+assert.equal(thumbCard.wide, thumbCard.rest)
+// Only a card that grows shows an overview under it.
+assert.equal(modern({ ...art, Overview: 'Text' }, { homeRowsImageType: 'thumb' }).overview, '')
+assert.equal(modern({ ...art, Overview: 'Text' }).overview, 'Text')
+assert.match(modern(art, { homeRowsImageType: 'backdrop' }).rest, /Images\/Backdrop/)
+assert.match(modern(art, { homeRowsImageType: 'banner' }).rest, /Images\/Backdrop/)
+const logoCard = modern(art, { homeRowsImageType: 'logo' })
+assert.match(logoCard.rest, /Images\/Logo/)
+assert.equal(logoCard.fit, true)
+// An outside title takes its list's backdrop, an episode with only a poster stays a poster card, and My Media keeps its tiles.
+const outside = { Id: 'x', Type: 'Movie', Name: 'Out', _external: true, _externalPosterUrl: 'http://tmdb/p.jpg', _externalBackdropUrl: 'http://tmdb/b.jpg' }
+assert.equal(modern(outside, { homeRowsImageType: 'backdrop' }).rest, 'http://tmdb/b.jpg')
+assert.equal(modern({ _serverUrl: 'http://server', Id: 'e2', Type: 'Episode', Name: 'No art', SeriesId: 's1', SeriesPrimaryImageTag: 'tag' }, { homeRowsImageType: 'thumb' }).w, 240)
+assert.equal(modern({ _serverUrl: 'http://server', Id: 'l1', Type: 'CollectionFolder', Name: 'Movies', ImageTags: { Primary: 'p', Logo: 'l' } }, { homeRowsImageType: 'logo' }, 'library-tiles').fit, false)
+
+// A Classic outside title takes its list's backdrop under a wide image type too.
+assert.equal(classicCard(outside, 0, { s: classic, cardType: 'portrait', imageType: 'backdrop' }).image, 'http://tmdb/b.jpg')
+
+// A Seerr title grows into the plugin's w780 thumb, falls back to its backdrop, and a thumb that failed is skipped.
+const { setServer, setAuth } = await import('../../../services/jellyfinApi.js')
+const { setTmdbThumbsAvailable } = await import('../../../utils/tmdbThumb.js')
+const { noteThumbFailed } = await import('./cards.js')
+setServer('http://server')
+setAuth('u', 'token')
+setTmdbThumbsAvailable(true)
+const seerr = { Id: 'seerr-1', Type: 'Movie', Name: 'Wanted', _seerr: true, _seerrMediaType: 'movie', ProviderIds: { Tmdb: '1' }, _externalPosterUrl: 'http://tmdb/p.jpg', _externalBackdropUrl: 'http://tmdb/b.jpg' }
+const wanted = modern(seerr)
+assert.match(wanted.wide, /Moonfin\/Tmdb\/Thumb.*size=w780/)
+assert.equal(wanted.fallback, 'http://tmdb/b.jpg')
+noteThumbFailed(wanted.wide)
+assert.equal(modern(seerr).wide, 'http://tmdb/b.jpg')
+
 console.log('posterRows ok')
