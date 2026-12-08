@@ -379,7 +379,7 @@ export const warmArt = (url) => {
 export const shapeRow = (row, look, s) => {
   // Every row but Seerr's, the online recommendations and Genres gets the poster labels.
   const posterLabels = !row.isSeerrRow && !row.isOnlineRecoRow && !row.isGenreRow
-  const opts = { s, rowKey: row.key, hideProgress: look.hideProgress, hideCount: look.hideCount, plain: !!look.plain, posterLabels }
+  const opts = { s, rowKey: row.key, hideProgress: look.hideProgress, hideCount: look.hideCount, plain: !!look.plain, posterLabels, showServerBadge: !!row.showServerBadge }
   const type = rowCardType(row, s)
   const cardType = type === 'poster' ? 'portrait' : type
   let cards

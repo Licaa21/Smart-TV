@@ -4,6 +4,8 @@ import { For, Show, batch, createEffect, createMemo, createSignal, on, onCleanup
 import Spinner from '../../ui/components/Spinner.jsx'
 import SeerrPill, { pillWidth } from '../../ui/components/seerr/SeerrPill.jsx'
 import MediaRow from '../../ui/components/home/MediaRow.jsx'
+import BackdropLayer from '../../ui/components/shell/BackdropLayer.jsx'
+import { FOCUS_MOVING_FADE_MS, FOCUS_SETTLE_MS } from '../../ui/components/shell/backdropTimers.js'
 import DiscoverRow from './DiscoverRow.jsx'
 import { textWidth } from '../../ui/components/seerr/look.js'
 import { shapeRow } from '../../ui/components/home/cards.js'
@@ -162,7 +164,6 @@ const scrim = () => {
   const rgb = (t.isLight ? t.page : t.scrim).slice(0, 7)
   return { angle: Math.PI * 2, ...cssStops(['cc', '54', 'de', 'de'].map((a) => hex(rgb + a)), [0, 0.25, 0.6, 1]) }
 }
-const COVER = { resizeMode: { type: 'cover' } }
 
 // The pill count stays for a minute across visits, so coming back doesn't refetch it.
 let cachedBadge = { count: 0, at: 0 }
@@ -190,12 +191,11 @@ export default function Discover(props) {
   const [badge, setBadge] = createSignal(cachedBadge.count)
   const noticeFont = uiFont()
   const infoFont = uiFont()
-  const my = { pages: {}, more: {}, curs: {}, backdropTimer: null, checkTimer: null, alive: true }
+  const my = { pages: {}, more: {}, curs: {}, checkTimer: null, alive: true }
   const rowNodes = {}
   let root
   onCleanup(() => {
     my.alive = false
-    clearTimeout(my.backdropTimer)
     clearTimeout(my.checkTimer)
   })
 
@@ -515,7 +515,6 @@ export default function Discover(props) {
     setRowIndex(i)
     const row = rows()[i]
     if (!row) return
-    clearTimeout(my.backdropTimer)
     // A tile takes the last card's picture away.
     if (row.kind === 'tile') {
       my.curs[row.key] = card.idx
@@ -526,12 +525,12 @@ export default function Discover(props) {
       return
     }
     const item = card.raw._source
-    // Only the info panel shows the focused title.
-    if (overlay()) setFocusedItem(item)
-    my.backdropTimer = setTimeout(() => {
-      const path = item && (item.backdrop_path || item.backdropPath)
-      if (path) setBackdrop(seerrApi.getImageUrl(path, 'w1280'))
-    }, 150)
+    const path = item && (item.backdrop_path || item.backdropPath)
+    batch(() => {
+      // Only the info panel shows the focused title.
+      if (overlay()) setFocusedItem(item)
+      setBackdrop(path ? seerrApi.getImageUrl(path, 'w1280') : '')
+    })
   }
   const onRowSelect = (i, card) => {
     const row = rows()[i]
@@ -629,8 +628,9 @@ export default function Discover(props) {
       }}
     >
       <view width={1920} height={1080}>
+        <BackdropLayer url={backdropSrc()} blur={s().backdropBlurHome} scrim="#00000000" settleMs={FOCUS_SETTLE_MS} fadeWhileMovingMs={FOCUS_MOVING_FADE_MS} />
         <Show when={backdropSrc()}>
-          <view width={1920} height={1080} src={backdropSrc()} textureOptions={COVER} linearGradient={scrim()} />
+          <view width={1920} height={1080} color="#00000000" linearGradient={scrim()} />
         </Show>
       </view>
 

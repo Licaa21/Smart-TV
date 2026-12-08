@@ -5,8 +5,9 @@ import { scrimSrc } from '../../../utils/scrimImage.js'
 import { theme } from '../../theme.js'
 import { rgbTriplet } from '../../themeColor.js'
 import { shownColor } from './pageColor.js'
+import { backdropTimers } from './backdropTimers.js'
 
-// Two layers that cross fade to the focused title's backdrop half a second after focus settles,
+// Two layers that cross fade to the focused title's backdrop once focus settles (half a second),
 // placed full screen, in the top right corner or along the top, under the theme's scrim. The corner
 // and top placements fade out at their edges. Over a plain background, a fade like that is the same
 // as laying the background over the picture in the inverse gradient, so these draw baked gradients
@@ -16,7 +17,8 @@ import { shownColor } from './pageColor.js'
 // Home also passes `bg` and `scrim` (the page color and the scrim, the theme's by default),
 // `instant` to show the picture at once for a copy joining one already showing it, and `flat`: the
 // page color under the scrim as one opaque color, which the backdrop then draws itself, as one
-// layer where the page and the scrim were two.
+// layer where the page and the scrim were two. `settleMs` is how long focus rests before the picture
+// is asked for, and `fadeWhileMovingMs` takes the shown one away while focus keeps moving.
 const DEBOUNCE_MS = 500
 // The edge fade's stops, as the cover's strength at each offset.
 const FADE = [[0, 1], [0.12, 0.85], [0.3, 0.5], [0.48, 0.15], [0.6, 0], [1, 0]]
@@ -40,7 +42,6 @@ const BOXES = {
 }
 
 export default function BackdropLayer(props) {
-  let lastTarget = ''
   const bg = () => shownColor(props.bg || theme().background)
   const scrim = () => {
     if (props.scrim) return props.scrim
@@ -52,76 +53,81 @@ export default function BackdropLayer(props) {
   const box = () => BOXES[props.placement] || BOXES.fullScreen
   const blurAmount = () => Number(props.blur) || 0
   const served = () => (props.url ? serverBlurredUrl(props.url, blurAmount()) : null)
-  // A title the server holds no picture of (TMDB or Seerr art) can't be blurred by it, so the screen makes a soft copy of its own.
-  const [soft, setSoft] = createSignal({ key: '', src: '' })
-  const softKey = () => (props.url && !served() && blurAmount() > 0 && /^https?:/.test(props.url) && props.placement !== 'off' ? blurAmount() + '|' + props.url : '')
-  createEffect(() => {
-    const key = softKey()
-    if (!key) return
-    softBackdrop(props.url, blurAmount(), (src) => key === softKey() && setSoft({ key, src }))
-  })
-  const softReady = () => !!softKey() && soft().key === softKey()
-  const blurred = () => !!(served() || (softReady() && soft().src !== props.url))
+  // A title the server holds no picture of (TMDB or Seerr art) can't be blurred by it, so the screen
+  // makes a soft copy of its own, once focus has rested.
+  const softened = () => !!(props.url && !served() && blurAmount() > 0 && /^https?:/.test(props.url))
   // A blurred picture keeps the 3% oversize that hides a blur's darkened edges.
   const layer = createMemo(() => {
     const b = box()
-    return blurred() ? { x: b.x - b.w * 0.03, y: b.y - b.h * 0.03, w: b.w * 1.06, h: b.h * 1.06 } : b
+    return served() || softened() ? { x: b.x - b.w * 0.03, y: b.y - b.h * 0.03, w: b.w * 1.06, h: b.h * 1.06 } : b
   })
-  const target = createMemo(() => {
-    if (!props.url || props.placement === 'off') return (lastTarget = '')
-    const s = served()
-    if (s) return (lastTarget = s)
-    if (!softKey()) return (lastTarget = props.url)
-    // The soft copy is waited for, with the picture on screen staying until it is made.
-    if (softReady()) return (lastTarget = soft().src)
-    return lastTarget
-  })
+  // The picture wanted and how soft, so a changed blur draws the same one again.
+  const wanted = createMemo(() => (props.url && props.placement !== 'off' ? blurAmount() + '|' + props.url : ''))
 
-  const start = props.instant ? target() : ''
+  const NONE = { key: '', src: '' }
+  const start = props.instant && wanted() && !softened() ? { key: wanted(), src: served() || props.url } : NONE
   const [a, setA] = createSignal(start)
-  const [b, setB] = createSignal('')
+  const [b, setB] = createSignal(NONE)
   const [showA, setShowA] = createSignal(true)
-  const [shown, setShown] = createSignal(!!start)
-  const [pending, setPending] = createSignal('')
-  let timer = null
+  const [shown, setShown] = createSignal(!!start.key)
+  const [pending, setPending] = createSignal(NONE)
+  const ask = () => {
+    const key = wanted()
+    if (!softened()) return setPending({ key, src: served() || props.url })
+    softBackdrop(props.url, blurAmount(), (src) => key === wanted() && setPending({ key, src }))
+  }
+  const timers = backdropTimers({
+    get settleMs() {
+      return props.settleMs || DEBOUNCE_MS
+    },
+    get fadeWhileMovingMs() {
+      return props.fadeWhileMovingMs
+    },
+    ask,
+    drop: () => setShown(false),
+  })
 
   createEffect(
     on(
-      target,
-      (url) => {
-        clearTimeout(timer)
+      wanted,
+      (key) => {
         // Clearing fades both layers out and keeps the picture they hold.
-        if (!url) {
-          setPending('')
+        if (!key) {
+          timers.rest()
+          setPending(NONE)
           setShown(false)
           return
         }
-        if (url === (showA() ? a() : b())) {
+        if (key === (showA() ? a() : b()).key) {
+          timers.rest()
           setShown(true)
           return
         }
-        timer = setTimeout(() => setPending(url), DEBOUNCE_MS)
+        timers.move(key, shown())
       },
-      { defer: !!start },
+      { defer: !!start.key },
     ),
   )
-  onCleanup(() => clearTimeout(timer))
+  onCleanup(timers.rest)
 
   // A picture that took its time to come in is dropped if focus has moved on since.
   const arrived = () => {
-    const url = pending()
-    if (!url || url !== target()) return
-    if (showA()) setB(url)
-    else setA(url)
+    const next = pending()
+    if (!next.key) return
+    if (next.key !== wanted()) return setPending(NONE)
+    timers.stopMoving()
+    if (showA()) setB(next)
+    else setA(next)
     setShowA(!showA())
     setShown(true)
-    setPending('')
+    // Let go of only once a layer holds the picture.
+    setPending(NONE)
   }
 
   // Page color over the page draws nothing, so the covers wait for a first picture. Carousel and
   // Modern rows never show one, and the two covers were a screen of fill on every frame.
   const covers = createMemo(() => {
-    if (!a() && !b()) return []
+    if (!a().src && !b().src) return []
     const rgb = rgbTriplet(bg())
     const bx = box()
     if (props.placement === 'corner') {
@@ -133,7 +139,7 @@ export default function BackdropLayer(props) {
     if (props.placement === 'top') return [{ x: 0, y: 0, w: 1920, h: 540, src: fadeSrc('top', rgb) }]
     return []
   })
-  const picture = () => !!(a() || b())
+  const picture = () => !!(a().src || b().src)
 
   return (
     <view width={1920} height={1080}>
@@ -142,13 +148,13 @@ export default function BackdropLayer(props) {
           <view width={1920} height={1080} color={bg()} />
         </Show>
       </view>
-      <view width={1} height={1} alpha={0.001} src={pending()} onEvent={{ loaded: arrived, failed: arrived }} />
+      <view width={1} height={1} alpha={0.001} src={pending().src} onEvent={{ loaded: arrived, failed: arrived }} />
       <view
         x={layer().x}
         y={layer().y}
         width={layer().w}
         height={layer().h}
-        src={a()}
+        src={a().src}
         textureOptions={COVER}
         alpha={shown() && showA() ? 1 : 0}
         transition={{ alpha: CROSS }}
@@ -158,7 +164,7 @@ export default function BackdropLayer(props) {
         y={layer().y}
         width={layer().w}
         height={layer().h}
-        src={b()}
+        src={b().src}
         textureOptions={COVER}
         alpha={shown() && !showA() ? 1 : 0}
         transition={{ alpha: CROSS }}

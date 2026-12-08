@@ -3,6 +3,8 @@ import { For, Show, batch, createEffect, createMemo, createSignal, on, onCleanup
 import { Dynamic, getRenderer } from '@solidtv/solid'
 import { barComponent } from '../ui/components/home/bars.js'
 import BackdropLayer from '../ui/components/shell/BackdropLayer.jsx'
+import { FOCUS_MOVING_FADE_MS, FOCUS_SETTLE_MS } from '../ui/components/shell/backdropTimers.js'
+import { backdropFor } from '../ui/components/home/rowBackdrop.js'
 import HomeRows from '../ui/components/home/HomeRows.jsx'
 import DetailSection from '../ui/components/home/DetailSection.jsx'
 import HomeSkeleton, { skeletonBoxes } from '../ui/components/home/HomeSkeleton.jsx'
@@ -15,7 +17,6 @@ import { shapeRow } from '../ui/components/home/cards.js'
 import { shapeTileRow, tileRowBox } from '../ui/components/home/tileCards.js'
 import { rowPeekHeight } from '../ui/components/home/rowPeek.js'
 import { rowSettings, rowTypeId, rowTypesOf, showsBand } from '../utils/homeRowTypes.js'
-import { isSeerrTile } from '../utils/seerrHomeRows.js'
 import { onScreen } from '../ui/components/home/onScreen.js'
 import { createCardPreview } from '../ui/components/home/cardPreview.js'
 import { setNavFeatured } from '../ui/components/nav/navEntries.js'
@@ -33,7 +34,6 @@ import { playThemeMusic, releaseThemeMusic } from '../state/themeMusic.js'
 import { shell, shellApp } from '../state/shell/shellState.js'
 import * as seerrApi from '../services/seerrApi.js'
 import { api, getApiKey, getServerUrl, getUserId } from '../services/jellyfinApi.js'
-import * as gamesApi from '../services/gamesApi.js'
 import { mediaPreviewAllowedOnDevice } from '../services/mediaPreviewSource.js'
 import { getDeviceCapabilities } from '../services/deviceProfile.js'
 import { bestSearchMatch } from '../utils/seerrTarget.js'
@@ -41,7 +41,6 @@ import { openSeerrShortcut } from './Seerr/seerrModels.js'
 import { mediaPreviewMode } from '../utils/mediaPreviewMode.js'
 import { getPlatform, isLegacyTizen } from '../platform.js'
 import { isLiveTvProgram } from '../utils/liveTvLibrary.js'
-import { getBackdropId, getBackdropTag, getImageUrl } from '../utils/helpers.js'
 import { homeBackdropStyle } from '../utils/homeBackdropStyle.js'
 import { isSiloServer } from '../utils/siloUrls.js'
 import { markHomeReady } from '../utils/homeReady.js'
@@ -87,15 +86,6 @@ const sameRow = (a, b) => {
   }
 }
 
-// The backdrop a focused title shows behind the rows.
-const backdropFor = (it) => {
-  if (!it || isSeerrTile(it)) return ''
-  if (it._externalBackdropUrl) return it._externalBackdropUrl
-  if (it.isGame) return gamesApi.gameThumbUrl(it._library && it._library.Id, it.id, 'snap') || ''
-  const target = it.Type === 'Genre' && it._representative ? it._representative : it
-  const id = getBackdropId(target)
-  return id ? getImageUrl(target._serverUrl || getServerUrl(), id, 'Backdrop', { maxWidth: 1280, quality: 80, tag: getBackdropTag(target) }) : ''
-}
 
 export default function Home(props) {
   const store = getStore()
@@ -957,6 +947,8 @@ export default function Home(props) {
                   url={backdrop()}
                   placement={placement()}
                   blur={s().backdropBlurHome}
+                  settleMs={look().style === 'classic' ? undefined : FOCUS_SETTLE_MS}
+                  fadeWhileMovingMs={look().style === 'classic' ? 0 : FOCUS_MOVING_FADE_MS}
                   bg={bg()}
                   scrim={look().scrim}
                   instant={b.k !== 'all'}
