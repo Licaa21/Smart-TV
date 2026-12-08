@@ -99,6 +99,9 @@ export const pageDirection = (keyCode) => {
 	return 0;
 };
 
+// Samsung's Guide, Channel List and Previous Channel buttons, which move between the navigation and the page.
+export const isNavMenuKey = (code) => code === KEYS.GUIDE || code === KEYS.CHANNEL_LIST || code === 10190;
+
 export const isBackKey = (e) => {
 	const code = e.keyCode || e.which;
 	return code === KEYS.BACK || code === 27 || code === 8;

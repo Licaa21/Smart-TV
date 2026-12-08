@@ -14,6 +14,8 @@ export const focusNav = () => {
   return true
 }
 
+export const navHasFocus = () => !!nav && nav.hasFocus()
+
 // Focus on one of the nav's entries by key, for a nav style that can (the top bar). False otherwise, so
 // the caller can fall back. The style picks the key up as it takes focus, and a key nobody took soon
 // after is dropped so a later visit enters as usual.

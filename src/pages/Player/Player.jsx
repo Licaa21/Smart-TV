@@ -496,6 +496,7 @@ export default function Player(props) {
       my.hlsRetries = 0
     }
     disposeTextSource()
+    if (itemId !== props.id) my.pauseAt = null
     s.itemId = itemId
     prepareSecondary(itemId)
     // A new episode starting takes the browser and the cast list with it, whether it was picked there or not, and
@@ -2482,20 +2483,27 @@ export default function Player(props) {
     seekTo(ticks / TICKS)
   }
   // The player stays in the history, so Back from the person's page returns to it. Its entry is rewritten to open what is playing
-  // now (not the item it was first opened on) with no start position, so it plays on from where it stopped.
+  // now (not the item it was first opened on) at the same place, with the same version and tracks, and still paused if it was.
   async function onCastMember(person) {
     if (!person || !person.Id) return
+    const back = {
+      startPositionTicks: s.isLive ? undefined : posTicks(),
+      audioStreamIndex: my.audioIndex,
+      subtitleStreamIndex: my.subIndex,
+      mediaSourceId: my.info && my.info.mediaSourceId,
+      pinVersion: my.pinVersion,
+      startPaused: s.paused,
+    }
     my.recovery.abandon('the viewer left the player')
     await stopSession()
     const entry = router.state
     const now = my.item && my.item.Id
-    const sameItem = !now || now === props.id
     ;[entry.data, entry.params].forEach((bag) => {
       if (!bag) return
-      ;['startPositionTicks', 'resume', 'queue', 'prerolls', 'serverShuffle'].forEach((key) => delete bag[key])
-      if (!sameItem) ['mediaSourceId', 'subtitleStreamIndex', 'pinVersion'].forEach((key) => delete bag[key])
+      ;['resume', 'queue', 'prerolls', 'serverShuffle', ...Object.keys(back)].forEach((key) => delete bag[key])
       if (now && 'id' in bag) bag.id = now
     })
+    Object.assign(entry.data, back)
     router.to(`/person/${person.Id}`)
   }
   // A new cap loads the item again from where it is.
@@ -3205,6 +3213,12 @@ export default function Player(props) {
         my.reconnect.playing()
       }
       onTime(t)
+      // A return to a paused picture pauses once the stream is at its place, since holding the start would lose
+      // the resume seek of a transcode.
+      if (my.pauseAt != null && t >= my.pauseAt - 5) {
+        my.pauseAt = null
+        engine.pause()
+      }
     }),
     engine.on('duration', (d) => {
       if (d > 0 && isFinite(d) && !my.growing) s.dur = d
@@ -3481,7 +3495,9 @@ export default function Player(props) {
       if (!gone) focusDefault()
       return
     }
-    await start(props.id, ticks == null || party.isInGroup() ? ticks : applyResumeRewind(ticks, settings.all()), featureStart(props.id))
+    const from = ticks == null || party.isInGroup() ? ticks : applyResumeRewind(ticks, settings.all())
+    if (props.startPaused === true && !party.isInGroup()) my.pauseAt = (from || 0) / TICKS
+    await start(props.id, from, featureStart(props.id))
     // The controls stay away until a key asks for them.
     if (!gone) focusDefault()
   })

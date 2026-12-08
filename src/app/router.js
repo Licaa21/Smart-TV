@@ -99,6 +99,16 @@ export const router = {
     commit(s.slice(0, -1))
     return true
   },
+  // Back to the nearest entry under this one that matches, dropping everything above it at once.
+  backTo(match) {
+    const s = stack()
+    for (let i = s.length - 2; i >= 0; i--) {
+      if (!match(s[i])) continue
+      commit(s.slice(0, i + 1))
+      return true
+    }
+    return false
+  },
   get state() {
     const top = current()
     return top ? toInfo(top) : { path: '', params: {}, data: {} }

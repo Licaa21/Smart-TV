@@ -1,8 +1,9 @@
-import { Dynamic } from '@solidtv/solid'
+import { Dynamic, activeElement } from '@solidtv/solid'
 import { Show, createMemo, createEffect, on } from 'solid-js'
 import * as settings from '../../state/settings.js'
 import { getStore } from '../../state/store.js'
 import { setNavHandle } from '../../app/focus.js'
+import { isInside } from '../../app/PageStack.jsx'
 import Sidebar from './nav/Sidebar.jsx'
 import Reel from './nav/Reel.jsx'
 import Mosaic from './nav/Mosaic.jsx'
@@ -29,6 +30,7 @@ export default function NavBar(props) {
   const handle = {
     available: () => !!props.show && !!style,
     focus: () => style && style.setFocus(),
+    hasFocus: () => !!props.show && !!style && isInside(activeElement(), style),
     takesEntry: () => kind() === 'topbar',
   }
   setNavHandle(handle)

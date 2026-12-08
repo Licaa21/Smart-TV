@@ -17,15 +17,15 @@ import NotificationToast from './ui/components/shell/NotificationToast.jsx'
 import SeasonalTheme from './ui/components/shell/SeasonalTheme.jsx'
 import Screensaver from './ui/components/shell/Screensaver.jsx'
 import MergedCopyPicker from './ui/components/modals/MergedCopyPicker.jsx'
-import ItemMenuHost from './ui/components/modals/ItemMenuHost.jsx'
+import ItemMenuHost, { closeItemMenu } from './ui/components/modals/ItemMenuHost.jsx'
 import PartyLayer from './ui/components/party/PartyLayer.jsx'
 import { badgeNotes, chatNote, muteChat } from './ui/components/shell/notifications.js'
 import { PageStack, isInside } from './app/PageStack.jsx'
 import { KEY_MAP } from './app/keys.js'
-import { current, router, setRouterHooks } from './app/router.js'
-import { remoteShortcut } from './utils/keys.js'
+import { current, entries, router, setRouterHooks } from './app/router.js'
+import { remoteShortcut, isNavMenuKey } from './utils/keys.js'
 import { navVisibility } from './ui/components/nav/navEntries.js'
-import { focusNav, focusNavEntry } from './app/focus.js'
+import { focusNav, focusNavEntry, navHasFocus } from './app/focus.js'
 import { focusActivePage } from './state/pages.js'
 import { Details, WatchParty } from './routes.js'
 import { achievements, clearUnlocks, onAchievementsChange, shownIncomingMessage, syncAchievements } from './state/achievements.js'
@@ -105,8 +105,9 @@ const Shell = (props) => {
   let badges = []
 
   // No nav over the sign-in gates, the player, the game screens or the pages that bring their own
-  // header. A trailer only fades it, through store.navVisible.
-  const chrome = createMemo(() => store.authenticated && GATE_ROUTES.indexOf(routePath()) < 0 && !NO_NAV.test(routePath()))
+  // header, nor on a screen opened from the player. A trailer only fades it, through store.navVisible.
+  const isPlayer = (entry) => entry.path.indexOf('/player') === 0
+  const chrome = createMemo(() => store.authenticated && GATE_ROUTES.indexOf(routePath()) < 0 && !NO_NAV.test(routePath()) && !entries().some(isPlayer))
   const pageBackground = createMemo(() => {
     const t = theme()
     const playing = routePath().indexOf('/player') === 0
@@ -449,11 +450,22 @@ const Shell = (props) => {
       e.stopPropagation()
       return
     }
-    // The remote's Guide button opens the guide and Channel List the recordings, from any page that has no use for them.
-    // The player and Live TV answer these themselves.
+    // The player, Live TV and Recordings answer the Guide and Channel List buttons themselves.
+    const ownKeys = !store.authenticated || shellBusy() || /^\/(player|livetv|recordings)(\/|$)/.test(routePath())
+    // On a Samsung remote they and Previous Channel go back to the player from a screen it opened, and otherwise
+    // move between the navigation and the page. A dialog drawn over the page keeps its focus.
+    if (getPlatform() === 'tizen' && isNavMenuKey(e.keyCode) && !ownKeys) {
+      e.preventDefault()
+      e.stopPropagation()
+      if (closeItemMenu() || router.backTo(isPlayer)) return
+      const page = current()
+      if (navHasFocus()) focusActivePage()
+      else if (page && isInside(activeElement(), page.root)) focusNav()
+      return
+    }
+    // Elsewhere Guide opens the guide and a recordings button the recordings.
     const shortcut = remoteShortcut(e)
-    if ((shortcut === 'guide' || shortcut === 'recordings') && store.authenticated && !shellBusy() &&
-        !/^\/(player|livetv|recordings)(\/|$)/.test(routePath()) && navVisibility(store).showLiveTv) {
+    if ((shortcut === 'guide' || shortcut === 'recordings') && !ownKeys && navVisibility(store).showLiveTv) {
       e.preventDefault()
       e.stopPropagation()
       router.to(shortcut === 'guide' ? '/livetv' : '/recordings')

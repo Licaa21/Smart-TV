@@ -16,6 +16,10 @@ let host = null
 // Whether the menu opened: false when the item offers nothing, so the hold can act as a press.
 export const openItemMenu = (item, options) => (host && item ? host(item, options || {}) : false)
 
+// False when no menu was up.
+let closer = null
+export const closeItemMenu = () => (closer ? closer() : false)
+
 export default function ItemMenuHost() {
   let modals = null
   let back = null
@@ -48,6 +52,11 @@ export default function ItemMenuHost() {
     if (!opened) back = null
     return opened
   }
-  onCleanup(() => (host = null))
+  closer = () => {
+    if (!modals || !modals.mode()) return false
+    modals.close()
+    return true
+  }
+  onCleanup(() => (host = closer = null))
   return <DetailModals ref={(h) => (modals = h)} page={page} tokens={tokens()} />
 }
