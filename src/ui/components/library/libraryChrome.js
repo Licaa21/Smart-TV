@@ -158,7 +158,7 @@ const layout = (s) => {
     out.controls.push(searchField(30, 126, 359, s.query, 'dock', ms, { next: { right: 'out' } }))
     const rows = [{ id: 'sort', icon: 'lib_sort', label: $L('Sort By'), value: s.sortLabel, arrow }]
     if (s.group) rows.push({ id: 'group', icon: 'lib_group', label: $L('Group By'), value: s.groupLabel })
-    if (s.show) rows.push({ id: 'show', icon: 'lib_show', label: $L('Show'), value: s.showLabel })
+    if (s.show) rows.push({ id: 'show', icon: 'lib_show', label: s.showTitle || $L('Show'), value: s.showLabel })
     if (s.shuffle) rows.push({ id: 'shuffle', icon: 'lib_shuffle', label: $L('Shuffle') })
     if (s.settings) rows.push({ id: 'settings', icon: 'lib_display', label: $L('Display'), value: s.displayLabel })
     rows.forEach((r, i) => out.controls.push(dockRow(r, 216 + i * 70, ms)))
@@ -186,7 +186,7 @@ const layout = (s) => {
     const down = s.letters ? 'L-#' : 'out'
     const pills = [{ id: 'sort', icon: 'lib_sort', label: $L('Sort By'), value: s.sortLabel, arrow }]
     if (s.group) pills.push({ id: 'group', icon: 'lib_group', label: $L('Group By'), value: s.groupLabel })
-    if (s.show) pills.push({ id: 'show', icon: 'lib_show', label: $L('Show'), value: s.showLabel })
+    if (s.show) pills.push({ id: 'show', icon: 'lib_show', label: s.showTitle || $L('Show'), value: s.showLabel })
     const built = pills.map((p) => pill(p, 0, 84, ms, { next: { down } }))
     const tail = []
     if (s.shuffle) tail.push(iconButton('shuffle', 'lib_shuffle', 0, 84, 66, 'bar', ms, { next: { down } }))
@@ -226,6 +226,8 @@ const layout = (s) => {
   out.infoY = s.info ? y + 3 : -1
   if (s.info) y += INFO_H
   const tools = [['home', 'lib_home'], ['sort', 'lib_sort']]
+  // A screen that names its own Show button has no other way to it in this style.
+  if (s.show && s.showTitle) tools.push(['show', 'lib_show'])
   if (s.group) tools.push(['group', 'lib_group'])
   if (s.shuffle) tools.push(['shuffle', 'lib_shuffle'])
   if (s.settings) tools.push(['settings', 'lib_settings'])
@@ -270,5 +272,8 @@ export const libraryChrome = (s, t = theme()) => {
     accent: t.accent, focus: t.focus, text: t.onSurface, os: t.os, ink: t.background,
     field: rgba(t.surface, 0.72), dock: rgba(t.surface, 0.88),
   }
-  return themed(layout(s), s, t)
+  const out = layout(s)
+  const search = s.placeholder && !s.query && out.controls.find((c) => c.id === 'search')
+  if (search) search.label = s.placeholder
+  return themed(out, s, t)
 }

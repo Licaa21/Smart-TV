@@ -29,6 +29,8 @@ const metaPieces = (item) => {
     out.push({ kind: continuing ? 'live' : 'ended', text: continuing ? $L('Continuing') : $L('Ended') })
   }
   if (item.OfficialRating && item.Type !== 'Playlist') out.push({ kind: 'rating', text: item.OfficialRating })
+  // What Seerr says of a title it browses: in the library, or on its way.
+  if (item.Availability) out.push({ kind: 'live', text: item.Availability })
   return out
 }
 
@@ -99,7 +101,8 @@ export default function FocusedInfo(props) {
     if (!pieces.length) return vv.metaY
     return vv.metaY + (pieces.some((p) => !p.isText) ? vv.pillH : vv.textLh)
   }
-  const plugin = () => isMdblistEnabled(settings.all())
+  // A title the server doesn't hold has no ratings to ask the plugin for.
+  const plugin = () => !props.communityOnly && isMdblistEnabled(settings.all())
 
   let shownId = null
   let ratingsTimer = null

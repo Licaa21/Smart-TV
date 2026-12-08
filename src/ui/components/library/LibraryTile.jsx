@@ -97,6 +97,12 @@ export default function LibraryTile(props) {
           </Show>
         </view>
         <view>
+          {/* What Seerr knows of a title: in the library, partly there or on its way. */}
+          <Show when={c().dot}>
+            <view x={o().cardW - 30} y={10} width={20} height={20} borderRadius={10} color={c().dot} />
+          </Show>
+        </view>
+        <view>
           <Show when={c().played}>
             <Disc x={o().cardW - 36} y={8} fill={o().watchedBg} icon="icons/lib_check.webp" ink={o().onBadge} />
           </Show>

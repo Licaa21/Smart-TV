@@ -1,793 +1,733 @@
 import $L from '../../services/i18n.js'
-import { For, Show, batch, createEffect, createMemo, on, onCleanup, onMount } from 'solid-js'
-import SeerrPosterCard from '../../ui/components/seerr/SeerrPosterCard.jsx'
-import BrowseDialog from '../../ui/components/seerr/BrowseDialog.jsx'
+import { For, Show, batch, createEffect, on, onCleanup, onMount } from 'solid-js'
+import Grid from '../../ui/components/Grid.jsx'
+import Keyboard from '../../ui/components/Keyboard.jsx'
 import Spinner from '../../ui/components/Spinner.jsx'
+import Chrome from '../../ui/components/library/Chrome.jsx'
+import LibraryPanel from '../../ui/components/library/LibraryPanel.jsx'
+import LibraryTile from '../../ui/components/library/LibraryTile.jsx'
+import FocusedInfo from '../../ui/components/library/FocusedInfo.jsx'
+import BackdropLayer from '../../ui/components/shell/BackdropLayer.jsx'
 import { Kept, keyed } from '../../ui/components/library/pageKit.js'
+import { libraryChrome } from '../../ui/components/library/libraryChrome.js'
+import { focusMs, slideMs } from '../../ui/components/library/motion.js'
+import { fitText, fontsReady } from '../../ui/components/library/measure.js'
 import { goHome } from '../../ui/components/library/goHome.js'
-import { fontFor, uiFont } from '../../ui/text.js'
-import { theme } from '../../ui/theme.js'
-import { hex } from '../../ui/color.js'
-import { textWidth } from '../../ui/components/seerr/look.js'
+import { openNativeInput, usesNativeKeyboard } from '../../ui/components/account/nativeInput.js'
+import { displayFont, displaySpacing, fontFor, hasDisplayFace, uiFont } from '../../ui/text.js'
+import { shadowColor, theme } from '../../ui/theme.js'
 import { reactive } from '../../state/reactive.js'
 import { getStore } from '../../state/store.js'
 import { router } from '../../app/router.js'
 import * as seerrApi from '../../services/seerrApi.js'
-import { POSTER_SIZE_OPTIONS, seerrPosterSize } from '../../utils/gridChrome.js'
+import { getFromStorage, saveToStorage } from '../../services/storage.js'
+import { libraryPosterSize } from '../../utils/gridChrome.js'
+import { pickStyleLibrary } from '../../utils/styleLibrary.js'
 import {
-  buildSeerrDiscoverParams, getSeerrSortOptions, getSeerrTvStatusOptions, getSeerrMinRatingOptions, getSeerrMinVoteOptions,
-  getSeerrRuntimeOptions, getSeerrReleaseOptions, hasSeerrDiscoverFilters,
+  buildSeerrDiscoverParams, filterSearchResults, filterTitlesByName, getSeerrMinRatingOptions, getSeerrMinVoteOptions,
+  getSeerrReleaseOptions, getSeerrRuntimeOptions, getSeerrSortOptions, getSeerrTvStatusOptions, hasSeerrDiscoverFilters,
+  mergeTitles,
 } from '../../utils/seerrBrowseFilters.js'
 import * as settings from '../../state/settings.js'
 import { checkSeerr } from '../../state/seerr.js'
-import { posterModel, openSeerrItem } from './seerrModels.js'
-import {
-  browseGridMetrics, browseStateKey, cardSubtitle, gridScrollFor, matchesBrowseFilters, readBrowseState, statusLabel,
-  writeBrowseState, yearOf,
-} from './browseGrid.js'
+import { openSeerrItem } from './seerrModels.js'
+import { matchesBrowseFilters, statusLabel, yearOf } from './browseGrid.js'
+import { IMAGE_TYPE_OPTIONS, displayPanelRows, gridMetrics } from '../Library/libraryModel.js'
 
-// Every title of a genre, studio, network or keyword (or all movies or series) in a poster
-// grid, with the status chips, the A to Z bar, the sort and filter panel and the poster size
-// panel. The nav stays hidden here.
+// Every title of a genre, studio, network or keyword (or all movies or series), in the Library's own
+// frame: its header in the Library Style, the focused title, its grid and its dialogs. The cards are
+// laid out by the movies library's settings, or the shows library's for series, and Display writes
+// back to them. The nav stays hidden here.
 const MAX_PAGES = 25
+// A page is read on until the status filter has this many more to show, at most this many pages at a time.
 const MIN_MATCHES = 10
 const MAX_PAGES_PER_SCAN = 6
-const LETTERS = ['', '#', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z']
+// A search of Seerr reads this many pages, a hundred titles, once typing has paused.
+const SEARCH_PAGES = 5
+const SEARCH_DELAY_MS = 400
+const GRID_INSET = 174
 const STATUS_FILTERS = [
   { key: 'all', label: () => $L('All') },
   { key: 'available', label: () => $L('Available') },
   { key: 'requested', label: () => $L('Requested') },
 ]
-const TOOLS = ['home', 'sort', 'settings']
-// The grid's window, from 24px under the header to the footer.
-const GRID_H = 684
-const FILTER_KEYS = ['sortBy', 'statusFilter', 'letter', 'genreIds', 'tvStatuses', 'language', 'minRating', 'minVotes', 'runtime', 'released']
-
-// The line under a poster in runs, the star apart, since Roboto has no star glyph.
-const subtitleRuns = (line) => {
-  const at = line.indexOf('★')
-  if (at < 0) return line ? [{ k: 'a', text: line, x: 0, font: fontFor(line) }] : []
-  // The renderer drops a run's outer spaces, so they go into the offsets instead.
-  const lead = line.slice(0, at)
-  const tail = line.slice(at + 1)
-  const starX = textWidth(lead, 20)
-  const tailX = starX + textWidth('★', 20) + textWidth(tail.slice(0, tail.length - tail.replace(/^\s+/, '').length), 20)
-  const runs = [{ k: 's', text: '★', x: starX, font: 'roboto-web' }, { k: 'b', text: tail.trim(), x: tailX, font: fontFor(tail) }]
-  return lead.trim() ? [{ k: 'a', text: lead.trim(), x: 0, font: fontFor(lead) }].concat(runs) : runs
-}
-
-const EMPTY_CARD = {
-  idx: -1, hidden: true, x: 0, y: -2000, title: '', subtitle: '', subParts: [], image: '', initial: '',
-  marks: { type: null, dot: null, banner: null, typeY: 10 },
-}
-
-const nearest = (list, x) => {
-  let best = 0
-  list.forEach((entry, i) => {
-    if (Math.abs(entry.cx - x) < Math.abs(list[best].cx - x)) best = i
-  })
-  return best
-}
+const NO_FILTERS = { genreIds: [], tvStatuses: [], language: '', minRating: '', minVotes: '', runtime: '', released: '' }
+// What a title's dot says: in the library, partly there, or on its way.
+const DOTS = { 5: 'available', 4: 'available', 3: 'downloading' }
 
 export default function Browse(props) {
   const store = getStore()
-  const s0 = settings.all()
   const st = reactive({
-    enabled: true,
-    items: [],
-    loading: true,
-    mt: 'movie',
-    sortBy: 'popularity.desc',
-    statusFilter: 'all',
-    letter: '',
-    genreIds: [],
-    tvStatuses: [],
-    language: '',
-    minRating: '',
-    minVotes: '',
-    runtime: '',
-    released: '',
-    filterGenres: [],
-    filterLanguages: [],
-    genresExpanded: false,
-    languagesExpanded: false,
-    posterSize: seerrPosterSize(s0),
-    zoom: s0.cardFocusZoom !== false,
-    dialog: '',
-    zone: 'tools',
-    toolIdx: 0,
-    alphaIdx: 0,
-    gridIdx: 0,
-    scroll: 0,
-    // The focused title's line, kept after a reload.
-    entry: null,
+    controls: [], texts: [], boxes: [], cards: [], opts: {}, cols: 1, tileW: 0, tileH: 0, horizontal: false,
+    gridX: 87, viewTop: 316, gridW: 1746, viewH: 754, infoX: 87, infoY: -1, loading: true, emptyText: '',
+    panel: '', panelTitle: '', panelRows: [], keyboard: false, focusedItem: null, backdrop: '',
   })
-  const my = { gen: 0, page: 1, totalPages: 1, loadingMore: false, missed: false, cooldown: false, optionsRequested: false, saved: null, key: '', alive: true }
-  const titleFont = uiFont()
-  const lineFont = uiFont('medium')
-  const chipFont = uiFont()
-  const chipOnFont = uiFont('bold')
-  const letterFont = uiFont('medium')
-  const letterOnFont = uiFont('bold')
-  const badgeFont = uiFont('bold')
-  const footFont = uiFont()
-  let root
-  let dialogRef = null
-  onCleanup(() => (my.alive = false))
+  const my = {
+    gen: 0, items: [], page: 1, totalPages: 1, total: 0, pending: null, zone: 'chrome', alive: true, ready: false, landed: false,
+    mt: 'movie', sortBy: 'popularity.desc', status: 'all', filters: { ...NO_FILTERS }, query: '', hits: null, searchGen: 0,
+    genres: [], languages: [], optionsRequested: false, open: null, opener: 'sort', layoutId: 'seerr-browse',
+    imageSize: null, imageType: 'poster', direction: 'vertical', cardText: null, metrics: null,
+  }
+  let chromeRef = null
+  let grid = null
+  let panelRef = null
+  let kb = null
+  let searchTimer = null
+  let backdropTimer = null
+  onCleanup(() => {
+    my.alive = false
+    clearTimeout(searchTimer)
+    clearTimeout(backdropTimer)
+  })
+  const texts = keyed(() => st.texts, (t) => t.k)
+  const boxes = keyed(() => st.boxes, (b) => b.k)
+  const emptyFont = uiFont()
 
-  const t = () => theme()
   const title = () => {
     if (props.name) return props.name
     if (props.kind === 'all') return props.mediatype === 'tv' ? $L('Series') : $L('Movies')
     return $L('Browse')
   }
-  const item = () => (props.kind === 'all' ? { name: title() } : { id: Number(props.itemid) || props.itemid, name: title() })
-  const metrics = createMemo(() => {
-    const m = browseGridMetrics(st.posterSize, st.zoom)
-    return { ...m, pitchX: m.cellWidth + m.spacing, pitchY: m.cellHeight + m.spacing }
-  })
-  // The toolbar in focus order: Home, Sort & Filter and Seerr Settings, then the status chips.
-  const tools = createMemo(() => {
-    const out = TOOLS.map((id, i) => ({ id, kind: 'tool', icon: id, x: 100 + i * 77, cx: 135 + i * 77, i }))
-    let x = 351
-    STATUS_FILTERS.forEach((option, n) => {
-      const on = st.statusFilter === option.key
-      const label = option.label()
-      const w = Math.round(textWidth(label, 20, on ? 'bold' : 'regular') + 34)
-      out.push({ id: option.key, kind: 'chip', label, on, x, w, cx: x + w / 2, i: n + 3 })
-      x += w + 10
-    })
-    return out
-  })
-  const toolFocus = () => (st.zone === 'tools' && !st.dialog ? st.toolIdx : -1)
-  const letters = createMemo(() => {
-    let x = 100
-    return LETTERS.map((entry, i) => {
-      const on = st.letter === entry
-      const label = entry || $L('All')
-      const w = Math.max(50, Math.round(textWidth(label, 25, on ? 'bold' : 'medium') + 20))
-      const at = x
-      x += w
-      return { key: entry || 'all', label, on, x: at, w, cx: at + w / 2, i }
-    })
-  })
-  const letterFocus = () => (st.zone === 'alpha' && !st.dialog ? st.alphaIdx : -1)
-  // Each title's card, built once per title and poster size.
-  const built = new WeakMap()
-  const cardAt = (i) => {
-    const entry = st.items[i]
-    if (!entry) return null
-    const m = metrics()
-    const was = built.get(entry)
-    if (was && was.i === i && was.m === m) return was.card
+  const routeId = () => Number(props.itemid) || props.itemid
+  // Seerr can search a genre or a plain Movies or TV Shows browse. A studio, network or keyword can't be
+  // searched inside, so there the search narrows the titles that have loaded.
+  const searchesSeerr = () => props.kind === 'genre' || props.kind === 'all'
+  const searching = () => !!my.query.trim() && searchesSeerr()
+  const style = () => {
+    const s = settings.get('libraryStyle')
+    return s === 'modern' || s === 'docked' ? s : 'classic'
+  }
+  const size = () => my.imageSize || libraryPosterSize(settings.all(), false)
+  const showText = () => (my.cardText ? my.cardText !== 'off' : settings.get('libraryCardTitles') !== false)
+
+  const matching = (list) => list.filter((e) => matchesBrowseFilters(e, my.status, ''))
+  // The pages read so far that pass the filters, and what the grid shows: those, or a search's own hits.
+  const loaded = () => matching(searching() ? my.items : filterTitlesByName(my.items, my.query))
+  const shown = () => (searching() ? matching(my.hits || []) : loaded())
+  // A card is made once per title, until the grid's shape changes.
+  let cache = new WeakMap()
+  const cardFor = (e, i) => {
+    const had = cache.get(e)
+    if (had && had.idx === i) return had
+    const m = my.metrics
+    const name = fitText(e.title || e.name || '', 19, 'bold', m.cardW)
+    const year = yearOf(e)
+    const line = [year.length === 4 ? year : null, e.voteAverage > 0 ? '★ ' + e.voteAverage.toFixed(1) : null].filter(Boolean).join('  ')
+    const wide = my.imageType !== 'poster' && e.backdropPath
+    const path = wide ? e.backdropPath : e.posterPath
+    const dot = DOTS[e.mediaInfo && e.mediaInfo.status]
     const card = {
-      ...posterModel(entry, i, { subtitle: '', artW: m.artWidth, mediaType: st.mt }),
-      subParts: subtitleRuns(cardSubtitle(entry)),
-      initial: '',
-      placeholderIcon: 'movie',
-      x: (i % m.columns) * m.pitchX + m.inset,
-      y: Math.floor(i / m.columns) * m.pitchY + m.headroom,
+      key: `${e.mediaType || my.mt}-${e.id}-${i}`, idx: i, raw: e,
+      image: path ? seerrApi.getImageUrl(path, wide ? 'w500' : 'w300') : '',
+      icon: 'lib_movie', title: name, titleFont: fontFor(name, 'bold'),
+      // Roboto's atlas has no star, which the web face draws.
+      subtitle: line, subtitleFont: 'roboto-web',
+      dot: dot ? theme().status[dot] : '', fav: false, played: false, clip: null,
     }
-    built.set(entry, { i, m, card })
+    cache.set(e, card)
     return card
   }
-  // The rows in and just around the window, so a long list only builds what can be seen.
-  const visibleRows = () => {
-    const p = metrics().pitchY
-    const from = Math.max(0, Math.floor(st.scroll / p) - 1)
-    return [from, from + Math.ceil(GRID_H / p) + 1]
-  }
-  // A fixed set of card slots the window's titles move through, each title keeping the slot its
-  // index lands on, so scrolling builds and drops no cards.
-  const shownCards = createMemo(() => {
-    const cols = metrics().columns
-    const [from, to] = visibleRows()
-    const slots = (to - from + 1) * cols
-    const out = []
-    for (let n = 0; n < slots; n++) {
-      const i = from * cols + n
-      const card = cardAt(i)
-      out.push({ slot: `slot${i % slots}`, card: card || EMPTY_CARD })
-    }
-    return out
-  })
-  const slots = keyed(shownCards, (e) => e.slot)
-  const gridFocus = () => (st.zone === 'grid' && !st.dialog ? st.gridIdx : -1)
-  const gridH = () => {
-    const m = metrics()
-    return Math.max(GRID_H, Math.ceil(st.items.length / m.columns) * m.pitchY + m.pitchY)
-  }
-  // The focused title and its year, rating, status and type, kept after focus leaves the grid.
-  const focusLine = createMemo(() => {
-    const e = st.entry
-    if (!e) return { title: '', titleFont, texts: [], star: null, badge: null }
-    const name = e.title || e.name || ''
-    const year = yearOf(e)
-    const status = e.mediaInfo && e.mediaInfo.status
-    const label = statusLabel(status)
-    const texts = []
-    let star = null
-    let badge = null
-    let x = 100
-    const text = (str) => {
-      texts.push({ key: `t${texts.length}`, text: str, x })
-      x += textWidth(str, 23, 'medium') + 13
-    }
-    if (year.length === 4) text(year)
-    if (e.voteAverage > 0) {
-      star = x
-      const rating = e.voteAverage.toFixed(1)
-      texts.push({ key: 'rating', text: rating, x: x + 26 })
-      x += 26 + textWidth(rating, 23, 'medium') + 13
-    }
-    if (label) {
-      const w = textWidth(label, 18, 'bold') + 20
-      const key = status === 4 || status === 5 ? 'available' : 'downloading'
-      badge = { text: label, x, w, color: t().status[key], ink: t().statusInk[key] }
-      x += w + 13
-    }
-    if (e.mediaType) text(e.mediaType === 'tv' ? $L('Series') : $L('Movie'))
-    return { title: name, titleFont: fontFor(name, 'bold'), texts, star, badge }
-  })
-  const statusFooter = () => {
-    const option = STATUS_FILTERS.find((o) => o.key === st.statusFilter)
-    return option ? option.label() : $L('All')
-  }
-  const countFooter = () => $L('{count} Items').replace('{count}', st.items.length)
-  const empty = () => {
-    if (st.loading || st.items.length) return ''
-    return st.enabled ? $L('No results') : $L('Seerr is not configured')
-  }
-  const showMediaTypeFilter = () => props.kind === 'genre' || props.kind === 'keyword' || props.kind === 'all'
-  const filterState = () => ({
-    genreIds: st.genreIds, tvStatuses: st.tvStatuses, language: st.language, minRating: st.minRating,
-    minVotes: st.minVotes, runtime: st.runtime, released: st.released,
-  })
-  const dialogRows = createMemo(() => {
-    if (st.dialog === 'settings') {
-      return [
-        { kind: 'title', id: 't', label: $L('Seerr Settings') },
-        { kind: 'subtitle', id: 's', label: $L('Poster Size') },
-        { kind: 'divider', id: 'd' },
-      ].concat(POSTER_SIZE_OPTIONS.map((o) => ({ kind: 'radio', id: `size:${o.key}`, label: o.label(), on: st.posterSize === o.key })))
-    }
-    if (st.dialog !== 'sort') return []
-    const rows = [{ kind: 'title', id: 't', label: $L('Sort & Filter') }, { kind: 'divider', id: 'd0' }]
-    getSeerrSortOptions(st.mt).forEach((o) => {
-      const active = st.sortBy.indexOf(o.key + '.') === 0
-      rows.push({ kind: 'radio', id: `sort:${o.key}`, label: o.label, on: active, arrow: active ? (/\.asc$/.test(st.sortBy) ? 'asc' : 'desc') : '' })
-    })
-    const section = (id, label) => rows.push({ kind: 'divider', id: `d-${id}` }, { kind: 'section', id: `s-${id}`, label })
-    if (showMediaTypeFilter()) {
-      section('type', $L('Media Type'))
-      rows.push(
-        { kind: 'radio', id: 'type:movie', label: $L('Movies'), on: st.mt === 'movie' },
-        { kind: 'radio', id: 'type:tv', label: $L('TV Shows'), on: st.mt === 'tv' }
-      )
-    }
-    if (st.filterGenres.length) {
-      rows.push({ kind: 'divider', id: 'd-genres' })
-      rows.push({ kind: 'expander', id: 'genres', label: $L('Genres'), count: st.genreIds.length, expanded: st.genresExpanded })
-      if (st.genresExpanded) {
-        st.filterGenres.forEach((g) => rows.push({ kind: 'check', id: `genre:${g.id}`, label: g.name, on: st.genreIds.indexOf(g.id) >= 0 }))
-      }
-    }
-    if (st.mt === 'tv') {
-      section('tvstatus', $L('Series Status'))
-      getSeerrTvStatusOptions().forEach((o) => rows.push({ kind: 'check', id: `tvstatus:${o.key}`, label: o.label, on: st.tvStatuses.indexOf(o.key) >= 0 }))
-    }
-    const radios = (id, label, options, value) => {
-      section(id, label)
-      options.forEach((o) => rows.push({ kind: 'radio', id: `${id}:${o.key}`, label: o.label, on: value === o.key }))
-    }
-    radios('released', $L('Released'), getSeerrReleaseOptions(), st.released)
-    radios('minRating', $L('Minimum Rating'), getSeerrMinRatingOptions(), st.minRating)
-    radios('minVotes', $L('Minimum Votes'), getSeerrMinVoteOptions(), st.minVotes)
-    radios('runtime', $L('Runtime'), getSeerrRuntimeOptions(), st.runtime)
-    if (st.filterLanguages.length) {
-      rows.push({ kind: 'divider', id: 'd-lang' })
-      rows.push({ kind: 'expander', id: 'languages', label: $L('Original Language'), count: st.language ? 1 : 0, expanded: st.languagesExpanded })
-      if (st.languagesExpanded) {
-        rows.push({ kind: 'radio', id: 'lang:', label: $L('All'), on: st.language === '' })
-        st.filterLanguages.forEach((l) => rows.push({ kind: 'radio', id: `lang:${l.code}`, label: l.name, on: st.language === l.code }))
-      }
-    }
-    if (hasSeerrDiscoverFilters(filterState())) rows.push({ kind: 'divider', id: 'd-clear' }, { kind: 'clear', id: 'clear', label: $L('Clear Filters') })
-    return rows
-  })
 
-  const focusZone = () => {
-    if (st.dialog && dialogRef) return dialogRef.setFocus()
-    if (root) root.setFocus()
+  const activeSort = () => getSeerrSortOptions(my.mt).find((o) => my.sortBy.indexOf(o.key + '.') === 0)
+  const filterCount = () => {
+    const f = my.filters
+    return f.genreIds.length + f.tvStatuses.length + [f.language, f.minRating, f.minVotes, f.runtime, f.released].filter(Boolean).length + (my.status === 'all' ? 0 : 1)
   }
-  const saveState = () => {
-    const state = { mediaType: st.mt }
-    FILTER_KEYS.forEach((k) => {
-      state[k] = st[k]
+  const countShown = () => (my.query.trim() || my.status !== 'all' ? shown().length : my.total || my.items.length)
+
+  // The header, and where the focused title and the grid go, for the Library Style in use.
+  const chrome = () => {
+    const name = title()
+    const face = hasDisplayFace()
+    const sort = activeSort()
+    const count = filterCount()
+    const c = libraryChrome({
+      style: style(),
+      title: name,
+      titleFont: face ? displayFont('bold', name) : fontFor(name, 'regular'),
+      titleFace: face ? displayFont('bold') : null,
+      titleSpacing: displaySpacing(),
+      count: countShown(),
+      crumbs: null,
+      query: my.query,
+      placeholder: $L('Search these titles...'),
+      info: settings.get('showMediaDetailsOnLibraryPage') !== false,
+      letters: false,
+      group: false,
+      shuffle: false,
+      show: true,
+      showTitle: $L('Filters'),
+      settings: true,
+      sortLabel: sort ? sort.label : '',
+      ascending: /\.asc$/.test(my.sortBy),
+      showLabel: count ? String(count) : $L('All'),
+      displayLabel: (IMAGE_TYPE_OPTIONS.find((o) => o.key === my.imageType) || IMAGE_TYPE_OPTIONS[0]).label(),
+      ms: focusMs(150),
     })
-    writeBrowseState(my.key, state)
+    const search = st.keyboard && c.controls.find((x) => x.id === 'search')
+    if (search) {
+      search.held = true
+      if (!my.query) search.label = ''
+    }
+    batch(() => {
+      st.controls = c.controls
+      st.texts = c.texts
+      st.boxes = c.boxes
+      st.gridX = c.gridX
+      st.infoX = c.infoX
+      st.infoY = c.infoY
+    })
+    return c
   }
-  const fetchMatches = async (page) => {
+  const layout = () => {
+    const gridW = 1920 - GRID_INSET - (style() === 'docked' ? 420 : 0)
+    // The header's height says where the grid starts.
+    const c = chrome()
+    const viewH = 1080 - c.gridTop - 20
+    const horizontal = my.direction === 'horizontal'
+    const text = showText()
+    const m = gridMetrics({ imageType: my.imageType, size: size(), gridWidth: gridW, viewH, showText: text, hasSubtitles: true, horizontal })
+    my.metrics = m
+    cache = new WeakMap()
+    const t = theme()
+    batch(() => {
+      st.gridW = gridW
+      st.viewTop = c.gridTop + 10
+      st.viewH = viewH
+      st.cols = m.cols
+      st.tileW = m.tileW
+      st.tileH = m.tileH
+      st.horizontal = horizontal
+      st.opts = {
+        cellW: m.tileW, cellH: m.tileH, padX: m.padX, padY: m.padY, cardW: m.cardW, cardH: m.cardH, posterH: m.posterH,
+        showText: text, ms: focusMs(200), slide: slideMs(200), artBg: t.os(0.05), mutedIcon: t.os(0.3), favY: 8,
+        boldFont: uiFont('bold'), watchedBg: t.badgeWatched, onBadge: t.onBadge, loadingBg: t.os(0.07),
+        titleColor: t.onSurface, subColor: t.accentTitles ? t.accentSecondary : t.os(0.6),
+        ...(t.edgeGlow ? { glow: { color: shadowColor(t.accentA(0.35)), x: 0, y: 0, blur: 12, spread: 0 } } : {}),
+      }
+    })
+  }
+  const redraw = () => {
+    if (!my.ready || !my.alive) return
+    batch(() => {
+      const cards = shown().map(cardFor)
+      st.cards = cards
+      // The header and backdrop don't keep a title that a filter or search has taken off the grid.
+      const at = st.focusedItem && st.focusedItem.Id
+      if (at && !cards.some((c) => `seerr-${my.mt}-${c.raw.id}` === at)) {
+        clearTimeout(backdropTimer)
+        st.focusedItem = null
+        st.backdrop = ''
+      }
+      const waiting = searching() && my.hits === null
+      st.emptyText = !st.loading && !waiting && !st.cards.length ? $L('No items found') : ''
+      chrome()
+    })
+  }
+
+  const fetchPage = (page) => {
     const params = {
       page,
-      sortBy: st.sortBy,
-      ...buildSeerrDiscoverParams({ routeGenreId: props.kind === 'genre' ? item().id : undefined, ...filterState() }),
+      sortBy: my.sortBy,
+      ...buildSeerrDiscoverParams({ routeGenreId: props.kind === 'genre' ? routeId() : undefined, ...my.filters }),
     }
-    if (props.kind === 'studio') params.studio = item().id
-    if (props.kind === 'network') params.network = item().id
-    if (props.kind === 'keyword') params.keywords = item().id
-    const result = await seerrApi.discoverFiltered(st.mt, params)
-    return {
-      matches: (result.results || []).filter((entry) => matchesBrowseFilters(entry, st.statusFilter, st.letter)),
-      totalPages: result.totalPages || 1,
-    }
+    if (props.kind === 'studio') params.studio = routeId()
+    if (props.kind === 'network') params.network = routeId()
+    if (props.kind === 'keyword') params.keywords = routeId()
+    return seerrApi.discoverFiltered(my.mt, params)
   }
-  const applyPage = (page, { matches, totalPages }, append) => {
-    my.totalPages = totalPages
-    my.page = page
-    st.items = append ? st.items.concat(matches) : matches
-    return matches.length
-  }
-  const scrollTo = (i) => {
-    const m = metrics()
-    st.scroll = gridScrollFor(Math.floor(i / m.columns), st.scroll, { pitch: m.pitchY, view: GRID_H, box: m.cellHeight + 24 })
-  }
-  // More loads once a card within eight of the end is drawn, counting three rows past the window.
-  // A load asked for while busy is asked again on the next move.
-  const maybeLoadMore = () => {
-    const m = metrics()
-    const drawn = (Math.floor((st.scroll + GRID_H) / m.pitchY) + 4) * m.columns - 1
-    if (st.items.length && drawn >= st.items.length - 8) loadMore()
-  }
-  const focusGrid = (i) => {
-    batch(() => {
-      st.gridIdx = i
-      scrollTo(i)
-      const e = st.items[i]
-      if (e) {
-        st.entry = {
-          title: e.title || e.name || '', releaseDate: e.releaseDate || '', firstAirDate: e.firstAirDate || '',
-          voteAverage: e.voteAverage || 0, mediaInfo: { status: e.mediaInfo ? e.mediaInfo.status : null }, mediaType: e.mediaType || '',
-        }
-      }
-    })
-    if (my.missed) loadMore()
-    else maybeLoadMore()
-  }
-  // A fresh load from the first page. Coming back to a browse that had been paged through reloads
-  // as far as it had reached, so the title it was left on is there to return to.
-  const reload = async (restoring) => {
-    saveState()
-    const gen = ++my.gen
-    batch(() => {
-      st.loading = true
-      st.items = []
-      st.scroll = 0
-      st.gridIdx = 0
-    })
-    my.loadingMore = true
-    my.missed = false
-    my.page = 1
-    const saved = restoring ? my.saved : null
-    const lastPage = saved && saved.pagesLoaded ? Math.min(saved.pagesLoaded, MAX_PAGES) : 1
+  // Reads on from a page until there are enough more titles to show. One run reads at a time, and a
+  // run replaced by a newer load adds nothing.
+  const readPages = async (from) => {
+    if (my.pending) return
+    const gen = my.gen
+    const run = (my.pending = {})
+    const wanted = loaded().length + MIN_MATCHES
     try {
-      let matched = 0
-      for (let page = 1; page <= MAX_PAGES; page++) {
-        const result = await fetchMatches(page)
-        if (gen !== my.gen) return
-        matched += applyPage(page, result, page > 1)
-        if (page >= my.totalPages) break
-        if (page >= lastPage && (matched >= MIN_MATCHES || page >= MAX_PAGES_PER_SCAN)) break
+      for (let page = from; page < from + MAX_PAGES_PER_SCAN && page <= MAX_PAGES; page++) {
+        const result = await fetchPage(page)
+        if (gen !== my.gen || !my.alive) return
+        my.items = mergeTitles(my.items, result.results || [], my.mt)
+        my.page = page
+        my.totalPages = result.totalPages || 1
+        my.total = result.totalResults || 0
+        if (page >= my.totalPages || loaded().length >= wanted) break
+        redraw()
       }
     } catch (e) {
       console.error('[seerr] browse failed', e)
     }
-    if (gen !== my.gen) return
-    my.loadingMore = false
+    if (my.pending !== run || !my.alive) return
+    my.pending = null
     st.loading = false
-    const at = saved && saved.focusedId != null ? st.items.findIndex((i) => i.id === saved.focusedId) : -1
-    if (at >= 0) {
-      st.zone = 'grid'
-      focusGrid(at)
-    } else maybeLoadMore()
+    redraw()
+    land()
   }
-  async function loadMore() {
-    if (my.loadingMore || my.cooldown) {
-      my.missed = true
+  const loadMore = () => {
+    // A search of Seerr is its own list, which has no more pages to read.
+    if (searching() || st.loading) return
+    if (my.page < my.totalPages && my.page < MAX_PAGES) readPages(my.page + 1)
+  }
+  const reload = () => {
+    my.gen++
+    my.pending = null
+    my.items = []
+    my.page = 1
+    my.totalPages = 1
+    my.total = 0
+    if (grid) grid.reset()
+    batch(() => {
+      st.loading = true
+      st.cards = []
+      st.emptyText = ''
+      st.focusedItem = null
+      st.backdrop = ''
+    })
+    redraw()
+    readPages(1)
+  }
+  // The first load puts focus on the first title, unless the viewer has moved or opened something.
+  const land = () => {
+    if (my.landed || st.panel || st.keyboard) return
+    my.landed = true
+    if (st.cards.length) my.zone = 'grid'
+    focusZone()
+  }
+
+  const focusZone = () => {
+    // A page kept under another one never takes focus from it.
+    if (!props.page.active()) return
+    if (st.keyboard) {
+      if (kb && my.kbOverlay) kb.setFocus()
       return
     }
-    my.missed = false
-    const start = my.page + 1
-    const last = Math.min(my.totalPages || 1, MAX_PAGES, start + MAX_PAGES_PER_SCAN - 1)
-    if (start > last) return
-    const gen = my.gen
-    my.loadingMore = true
+    if (st.panel && panelRef) return panelRef.setFocus()
+    if (my.zone === 'grid' && grid && st.cards.length) return grid.setFocus()
+    my.zone = 'chrome'
+    if (chromeRef) chromeRef.setFocus()
+  }
+  const toChrome = () => {
+    if (!chromeRef) return
+    my.landed = true
+    chromeRef.selectGroup(style() === 'docked' ? 'dock' : style() === 'modern' ? 'bar' : 'toolbar')
+    my.zone = 'chrome'
+    focusZone()
+  }
+  const toGrid = () => {
+    if (!st.cards.length) return
+    my.landed = true
+    my.zone = 'grid'
+    focusZone()
+  }
+
+  const showFocused = (e) => {
+    const year = yearOf(e)
+    batch(() => {
+      st.focusedItem = {
+        Id: `seerr-${my.mt}-${e.id}`,
+        Name: e.title || e.name || '',
+        Type: my.mt === 'tv' ? 'Series' : 'Movie',
+        ProductionYear: year.length === 4 ? Number(year) : undefined,
+        CommunityRating: e.voteAverage > 0 ? e.voteAverage : undefined,
+        Availability: statusLabel(e.mediaInfo && e.mediaInfo.status) || undefined,
+      }
+      st.backdrop = settings.get('showHomeBackdrop') !== false && e.backdropPath ? seerrApi.getImageUrl(e.backdropPath, 'w1280') : ''
+    })
+  }
+  const onGridFocus = (card) => {
+    clearTimeout(backdropTimer)
+    backdropTimer = setTimeout(() => card.raw && showFocused(card.raw), 150)
+    if (card.idx >= st.cards.length - 8) loadMore()
+  }
+  const openItem = (e) => {
+    if (!e) return
+    // Only the id and type go along, so the title opens on its Seerr page.
+    openSeerrItem(router, { id: e.id, mediaType: e.media_type || e.mediaType || (e.title ? 'movie' : 'tv') })
+  }
+
+  const searchSeerr = async (typedText, gen) => {
+    let hits = []
     try {
-      let matched = 0
-      for (let page = start; page <= last && matched < MIN_MATCHES; page++) {
-        const result = await fetchMatches(page)
-        if (gen !== my.gen) return
-        matched += applyPage(page, result, true)
+      for (let page = 1; page <= SEARCH_PAGES; page++) {
+        const result = await seerrApi.search(typedText, page)
+        if (gen !== my.searchGen || !my.alive) return
+        const found = filterSearchResults(result && result.results, { mediaType: my.mt, genreId: props.kind === 'genre' ? routeId() : null })
+        hits = mergeTitles(hits, found, my.mt)
+        if (page >= ((result && result.totalPages) || 1)) break
       }
     } catch (e) {
-      console.error('[seerr] browse paging failed', e)
+      console.error('[seerr] browse search failed', e)
     }
-    if (gen !== my.gen) return
-    my.loadingMore = false
-    my.missed = false
-    my.cooldown = true
-    setTimeout(() => (my.cooldown = false), 500)
-    maybeLoadMore()
+    if (gen !== my.searchGen || !my.alive) return
+    my.hits = hits
+    redraw()
   }
-  // The genre and language lists are only read once the panel opens.
+  const typed = (next) => {
+    if (next === my.query) return
+    my.query = next
+    my.hits = null
+    const gen = ++my.searchGen
+    clearTimeout(searchTimer)
+    if (grid) grid.reset()
+    redraw()
+    const text = next.trim()
+    if (!text) return
+    if (searchesSeerr()) searchTimer = setTimeout(() => searchSeerr(text, gen), SEARCH_DELAY_MS)
+    // The loaded titles are all this search can see, so it reads on for more of them.
+    else if (shown().length < MIN_MATCHES) searchTimer = setTimeout(loadMore, SEARCH_DELAY_MS)
+  }
+  const openKeyboard = () => {
+    st.keyboard = true
+    if (usesNativeKeyboard()) {
+      my.kbOverlay = false
+      chrome()
+      const field = chromeRef && chromeRef.find('search')
+      const opened = openNativeInput({
+        value: my.query,
+        rect: field ? { x: field.x, y: field.y, w: field.w, h: field.h } : { x: 760, y: 12, w: 400, h: 66 },
+        onChange: typed,
+        onClose: (submitted, key) => {
+          closeKeyboard()
+          if ((key === 'up' || key === 'down') && chromeRef) chromeRef.move(key)
+        },
+      })
+      if (!opened) closeKeyboard()
+      return
+    }
+    my.kbOverlay = true
+    chrome()
+    kb.open({ value: my.query })
+    kb.setFocus()
+  }
+  const closeKeyboard = () => {
+    if (!st.keyboard) return
+    st.keyboard = false
+    chrome()
+    focusZone()
+  }
+
+  // The genre and language lists are only read once the filters open.
   const loadFilterOptions = async () => {
     if (my.optionsRequested) return
     my.optionsRequested = true
+    // A genre screen is already in its genre, so it has no list of genres to pick.
     const [genres, languages] = await Promise.all([
-      (st.mt === 'tv' ? seerrApi.getGenreSliderTv() : seerrApi.getGenreSliderMovies()).catch(() => []),
+      props.kind === 'genre' ? [] : (my.mt === 'tv' ? seerrApi.getGenreSliderTv() : seerrApi.getGenreSliderMovies()).catch(() => []),
       seerrApi.getLanguages().catch(() => []),
     ])
     if (!my.alive) return
-    batch(() => {
-      st.filterGenres = genres || []
-      st.filterLanguages = (languages || [])
-        .filter((l) => l.iso_639_1)
-        .map((l) => ({ code: l.iso_639_1, name: l.english_name || l.name || l.iso_639_1 }))
-        .sort((a, b) => a.name.localeCompare(b.name))
-    })
+    my.genres = (Array.isArray(genres) ? genres : []).filter((g) => g && g.id !== undefined && g.name)
+    my.languages = (Array.isArray(languages) ? languages : [])
+      .filter((l) => l && l.iso_639_1)
+      .map((l) => ({ code: l.iso_639_1, name: l.english_name || l.name || l.iso_639_1 }))
+      .sort((a, b) => a.name.localeCompare(b.name))
+    if (st.panel === 'sort') st.panelRows = sortRows()
   }
-  const openDialog = (which) => {
-    if (which === 'sort') {
-      loadFilterOptions()
-      st.genresExpanded = false
-      st.languagesExpanded = false
+  const sortRows = () => {
+    const rows = []
+    const f = my.filters
+    const section = (key, label, summary, body) => {
+      const open = my.open === key
+      rows.push({ kind: 'section', id: 'section-' + key, key, label, summary, open, rows: open ? body() : null })
     }
-    st.dialog = which
-    if (dialogRef) dialogRef.open()
-    focusZone()
+    const sort = activeSort()
+    section('sort', $L('Sort By'), sort ? sort.label : null, () => getSeerrSortOptions(my.mt).map((o) => {
+      const active = my.sortBy.indexOf(o.key + '.') === 0
+      return { kind: 'radio', id: `sort:${o.key}`, label: o.label, selected: active, arrow: active ? (/\.asc$/.test(my.sortBy) ? 'lib_arrow_up' : 'lib_arrow_down') : '' }
+    }))
+    const status = STATUS_FILTERS.find((o) => o.key === my.status)
+    section('show', $L('Show'), my.status === 'all' ? null : status.label(), () =>
+      STATUS_FILTERS.map((o) => ({ kind: 'radio', id: `show:${o.key}`, label: o.label(), selected: my.status === o.key })))
+    const checks = (key, label, options) => section(key, label, f[key].length ? String(f[key].length) : null, () =>
+      options.map((o) => ({ kind: 'check', id: `${key}:${o.key}`, label: o.label, checked: f[key].indexOf(o.key) >= 0 })))
+    if (my.genres.length) checks('genreIds', $L('Genres'), my.genres.map((g) => ({ key: g.id, label: g.name })))
+    if (my.mt === 'tv') checks('tvStatuses', $L('Series Status'), getSeerrTvStatusOptions())
+    const radios = (key, label, options) => {
+      const picked = options.find((o) => o.key === f[key])
+      section(key, label, f[key] && picked ? picked.label : null, () =>
+        options.map((o) => ({ kind: 'radio', id: `${key}:${o.key}`, label: o.label, selected: f[key] === o.key })))
+    }
+    radios('released', $L('Released'), getSeerrReleaseOptions())
+    radios('minRating', $L('Minimum Rating'), getSeerrMinRatingOptions())
+    radios('minVotes', $L('Minimum Votes'), getSeerrMinVoteOptions())
+    radios('runtime', $L('Runtime'), getSeerrRuntimeOptions())
+    if (my.languages.length) radios('language', $L('Original Language'), [{ key: '', label: $L('Any') }].concat(my.languages.map((l) => ({ key: l.code, label: l.name }))))
+    if (hasSeerrDiscoverFilters(f) || my.status !== 'all') rows.push({ kind: 'wrap', id: 'wrap-clear', rows: [{ kind: 'clear', id: 'filter-clear', key: '', label: $L('Clear Filters') }] })
+    return rows
   }
-  const closeDialog = () => {
-    st.dialog = ''
-    focusZone()
-  }
-  // Media types own their genres and statuses, so switching type drops them.
-  const setMediaType = (mt) => {
-    if (mt === st.mt) return
+  const displayRows = () =>
+    displayPanelRows({ direction: my.direction, imageType: my.imageType, imageSize: size(), banner: my.imageType === 'banner', playlistTypes: [], showText: showText() })
+
+  const openPanel = (which, section) => {
+    const current = chromeRef && chromeRef.current()
+    my.opener = current ? current.id : 'sort'
+    if (which === 'sort') {
+      my.open = section
+      loadFilterOptions()
+    }
     batch(() => {
-      st.mt = mt
-      st.filterGenres = []
-      st.genreIds = []
-      st.tvStatuses = []
+      st.panel = which
+      st.panelTitle = which === 'sort' ? $L('Sort & Filter') : $L('Display')
+      st.panelRows = which === 'sort' ? sortRows() : displayRows()
     })
-    my.optionsRequested = false
+    if (panelRef) {
+      panelRef.reset()
+      panelRef.select(which === 'sort' ? 'section-' + section : 'display-scroll-' + my.direction)
+      focusZone()
+    }
   }
-  const onBrowseDialog = (row) => {
-    const parts = String(row.id).split(':')
-    const group = parts[0]
-    const value = parts.slice(1).join(':')
-    if (group === 'size') {
-      settings.set('seerrPosterSize', value)
-      st.posterSize = value
-      closeDialog()
-      st.scroll = 0
-      scrollTo(st.gridIdx)
+  const closePanel = () => {
+    st.panel = ''
+    my.zone = 'chrome'
+    if (chromeRef) chromeRef.select(my.opener)
+    focusZone()
+  }
+  const pickDisplay = (r) => {
+    const save = (key, value) => saveToStorage(`library_${key}_${my.layoutId}`, value)
+    if (r.group === 'text') {
+      my.cardText = showText() ? 'off' : 'on'
+      save('cardText', my.cardText)
+    } else if (r.group === 'direction') {
+      my.direction = r.value
+      save('gridDirection', r.value)
+    } else if (r.group === 'image') {
+      my.imageType = r.value
+      save('imageType', r.value)
+    } else if (r.group === 'size') {
+      my.imageSize = r.value
+      save('imageSize', r.value)
+    } else return
+    if (grid) grid.reset()
+    batch(() => {
+      layout()
+      redraw()
+      st.panelRows = displayRows()
+    })
+  }
+  const onPanelSelect = (r) => {
+    if (st.panel === 'display') return pickDisplay(r)
+    if (r.kind === 'section') {
+      my.open = my.open === r.key ? null : r.key
+      st.panelRows = sortRows()
+      if (panelRef) panelRef.select(r.id)
       return
     }
-    if (group === 'genres') return (st.genresExpanded = !st.genresExpanded)
-    if (group === 'languages') return (st.languagesExpanded = !st.languagesExpanded)
-    // Picking a sort, a media type or Clear closes the panel, a filter keeps it open.
-    let close = true
+    if (r.id === 'filter-clear') {
+      my.filters = { ...NO_FILTERS }
+      my.status = 'all'
+      closePanel()
+      reload()
+      return
+    }
+    const at = r.id.indexOf(':')
+    const group = r.id.slice(0, at)
+    const value = r.id.slice(at + 1)
     if (group === 'sort') {
-      const option = getSeerrSortOptions(st.mt).find((o) => o.key === value)
+      const option = getSeerrSortOptions(my.mt).find((o) => o.key === value)
       if (!option) return
-      // Picking the active axis again flips its direction.
-      if (st.sortBy.indexOf(value + '.') === 0) st.sortBy = /\.asc$/.test(st.sortBy) ? `${value}.desc` : `${value}.asc`
-      else st.sortBy = option.defaultValue
-    } else if (group === 'type') {
-      setMediaType(value)
-    } else if (group === 'genre') {
-      const id = parseInt(value, 10)
-      st.genreIds = st.genreIds.indexOf(id) >= 0 ? st.genreIds.filter((g) => g !== id) : st.genreIds.concat([id])
-      close = false
-    } else if (group === 'tvstatus') {
+      // Picking the sort in use turns it around.
+      if (my.sortBy.indexOf(value + '.') === 0) my.sortBy = /\.asc$/.test(my.sortBy) ? `${value}.desc` : `${value}.asc`
+      else my.sortBy = option.defaultValue
+    } else if (group === 'show') {
+      // The status filter only narrows what has loaded, which then reads on.
+      my.status = value
+      st.panelRows = sortRows()
+      if (grid) grid.reset()
+      redraw()
+      if (shown().length < MIN_MATCHES) loadMore()
+      return
+    } else if (group === 'genreIds' || group === 'tvStatuses') {
       const key = parseInt(value, 10)
-      st.tvStatuses = st.tvStatuses.indexOf(key) >= 0 ? st.tvStatuses.filter((k) => k !== key) : st.tvStatuses.concat([key])
-      close = false
-    } else if (group === 'lang' || group === 'released' || group === 'minRating' || group === 'minVotes' || group === 'runtime') {
-      st[group === 'lang' ? 'language' : group] = value
-      close = false
-    } else if (group === 'clear') {
-      batch(() => {
-        st.genreIds = []
-        st.tvStatuses = []
-        st.language = ''
-        st.minRating = ''
-        st.minVotes = ''
-        st.runtime = ''
-        st.released = ''
-      })
-    } else return
-    if (close) closeDialog()
+      const chosen = my.filters[group]
+      my.filters = { ...my.filters, [group]: chosen.indexOf(key) >= 0 ? chosen.filter((k) => k !== key) : chosen.concat([key]) }
+    } else my.filters = { ...my.filters, [group]: value }
+    st.panelRows = sortRows()
     reload()
   }
-  const selectTool = () => {
-    const tool = tools()[st.toolIdx]
-    if (tool.kind === 'chip') {
-      if (st.statusFilter === tool.id) return
-      st.statusFilter = tool.id
-      reload()
-    } else if (tool.id === 'home') goHome()
-    else openDialog(tool.id)
-  }
-  const openItem = (i) => {
-    const entry = st.items[i]
-    if (!entry) return
-    writeBrowseState(my.key, { focusedId: entry.id, pagesLoaded: my.page })
-    // Only the id and type go along, so the title opens on its Seerr page.
-    openSeerrItem(router, { id: entry.id, mediaType: entry.media_type || entry.mediaType || (entry.title ? 'movie' : 'tv') })
+  const onChromeSelect = (id) => {
+    my.landed = true
+    if (id === 'home') return goHome()
+    if (id === 'search') return openKeyboard()
+    if (id === 'sort') return openPanel('sort', 'sort')
+    if (id === 'show') return openPanel('sort', 'show')
+    if (id === 'settings') return openPanel('display')
   }
 
   createEffect(on(props.page.active, (a) => a && (store.navSection = 'seerr')))
   onMount(async () => {
     store.navSection = 'seerr'
-    my.key = browseStateKey(props.kind, item(), props.mediatype)
-    const saved = (my.saved = readBrowseState(my.key))
-    batch(() => {
-      if (saved && saved.mediaType) st.mt = saved.mediaType
-      else if (props.kind === 'studio') st.mt = 'movie'
-      else if (props.kind === 'network') st.mt = 'tv'
-      else st.mt = props.mediatype === 'tv' ? 'tv' : 'movie'
-      if (saved) {
-        FILTER_KEYS.forEach((k) => {
-          if (saved[k] != null) st[k] = saved[k]
-        })
-      }
-    })
+    // A studio lists movies and a network series. Any other browse lists the type it was opened for.
+    my.mt = props.kind === 'studio' ? 'movie' : props.kind === 'network' ? 'tv' : props.mediatype === 'tv' ? 'tv' : 'movie'
+    const lib = pickStyleLibrary(store.libraries, my.mt === 'tv' ? 'tvshows' : 'movies')
+    if (lib) my.layoutId = lib.Id
+    const [imageSize, imageType, direction, cardText] = await Promise.all(
+      ['imageSize', 'imageType', 'gridDirection', 'cardText'].map((k) => getFromStorage(`library_${k}_${my.layoutId}`)),
+    ).catch(() => [])
+    my.imageSize = imageSize || null
+    my.imageType = imageType || 'poster'
+    my.direction = direction || 'vertical'
+    my.cardText = cardText || null
+    await fontsReady()
+    if (!my.alive) return
+    layout()
+    my.ready = true
     focusZone()
     const seerr = await checkSeerr()
     if (!my.alive) return
     if (!seerr.enabled) {
       batch(() => {
-        st.enabled = false
         st.loading = false
+        st.emptyText = $L('Seerr is not configured')
       })
       return
     }
-    reload(true)
+    reload()
   })
 
   return (
     <view
-      ref={root}
       width={1920}
       height={1080}
-      color={t().background.slice(0, 7) + 'ff'}
-      onLeft={() => {
-        const cols = metrics().columns
-        if (st.zone === 'tools') st.toolIdx = Math.max(0, st.toolIdx - 1)
-        else if (st.zone === 'alpha') st.alphaIdx = Math.max(0, st.alphaIdx - 1)
-        else if (st.gridIdx % cols > 0) focusGrid(st.gridIdx - 1)
-        return true
-      }}
-      onRight={() => {
-        const cols = metrics().columns
-        if (st.zone === 'tools') st.toolIdx = Math.min(tools().length - 1, st.toolIdx + 1)
-        else if (st.zone === 'alpha') st.alphaIdx = Math.min(LETTERS.length - 1, st.alphaIdx + 1)
-        else if (st.gridIdx % cols < cols - 1 && st.gridIdx + 1 < st.items.length) focusGrid(st.gridIdx + 1)
+      forwardFocus={() => {
+        focusZone()
         return true
       }}
       onUp={() => {
-        // Up and Down move to the nearest control in the next band.
-        const m = metrics()
-        if (st.zone === 'alpha') {
-          batch(() => {
-            st.zone = 'tools'
-            st.toolIdx = nearest(tools(), letters()[st.alphaIdx].cx)
-          })
-        } else if (st.zone === 'grid') {
-          if (st.gridIdx >= m.columns) focusGrid(st.gridIdx - m.columns)
-          else {
-            batch(() => {
-              st.zone = 'alpha'
-              st.alphaIdx = nearest(letters(), m.edge + (st.gridIdx % m.columns) * m.pitchX + m.inset + m.artWidth / 2)
-            })
-          }
-        }
+        if (!st.panel && !st.keyboard && my.zone === 'grid') toChrome()
         return true
       }}
+      onDown={() => true}
       // Channel Up and Down switch between the header and the cards.
       onChannelUp={() => {
-        if (!st.dialog) st.zone = 'tools'
+        if (!st.panel && !st.keyboard && my.zone === 'grid') toChrome()
         return true
       }}
       onChannelDown={() => {
-        if (!st.dialog && st.zone !== 'grid' && st.items.length) {
-          st.zone = 'grid'
-          focusGrid(Math.min(st.gridIdx, st.items.length - 1))
-        }
+        if (!st.panel && !st.keyboard && my.zone === 'chrome') toGrid()
         return true
       }}
-      onDown={() => {
-        const m = metrics()
-        if (st.zone === 'tools') {
-          batch(() => {
-            st.zone = 'alpha'
-            st.alphaIdx = nearest(letters(), tools()[st.toolIdx].cx)
-          })
-        } else if (st.zone === 'alpha') {
-          if (!st.items.length) return true
-          const row = Math.floor((st.scroll + m.pitchY / 2) / m.pitchY)
-          const centers = []
-          for (let c = 0; c < m.columns; c++) centers.push({ cx: m.edge + c * m.pitchX + m.inset + m.artWidth / 2 })
-          st.zone = 'grid'
-          focusGrid(Math.min(row * m.columns + nearest(centers, letters()[st.alphaIdx].cx), st.items.length - 1))
-        } else if (st.gridIdx + m.columns < st.items.length) {
-          focusGrid(st.gridIdx + m.columns)
-        } else if (Math.floor(st.gridIdx / m.columns) < Math.floor((st.items.length - 1) / m.columns)) {
-          focusGrid(st.items.length - 1)
-        }
+      onLeft={() => {
+        if (!st.panel && !st.keyboard && my.zone === 'grid' && style() === 'docked') toChrome()
         return true
       }}
-      onEnter={() => {
-        if (st.zone === 'tools') selectTool()
-        else if (st.zone === 'grid') openItem(st.gridIdx)
-        else {
-          const entry = LETTERS[st.alphaIdx]
-          if (entry !== st.letter) {
-            st.letter = entry
-            reload()
-          }
-        }
-        return true
-      }}
+      onRight={() => true}
       onBack={() => {
-        // Back from the grid climbs to the A to Z bar's All first.
-        if (st.zone === 'grid') {
-          batch(() => {
-            st.zone = 'alpha'
-            st.alphaIdx = 0
-          })
-          return true
-        }
-        return false
+        if (st.keyboard) closeKeyboard()
+        else if (st.panel) closePanel()
+        else if (grid && grid.scrolled()) {
+          // Back on a scrolled grid returns to its first title, as in the library.
+          grid.focusIndex(0)
+          toGrid()
+        } else return false
+        return true
       }}
     >
-      <text x={100} y={22} fontFamily={titleFont} fontSize={43} lineHeight={51.6} maxWidth={1720} maxLines={1} contain="width" textAlign="center" color={t().onBackground}>
-        {title()}
-      </text>
-
-      <text x={100} y={84} fontFamily={focusLine().titleFont} fontSize={33} lineHeight={42} maxWidth={1720} maxLines={1} color={t().onBackground}>
-        {focusLine().title}
-      </text>
+      <view width={1920} height={1080} colorTl={theme().background} colorTr={theme().surface} colorBl={theme().surface} colorBr={theme().surface} />
+      <BackdropLayer url={st.backdrop} blur={settings.get('backdropBlurHome')} />
       <view>
-        <For each={focusLine().texts}>
-          {(p) => (
-            <text x={p.x} y={129} fontFamily={lineFont} fontSize={23} lineHeight={30} color={t().ob(0.7)}>
-              {p.text}
-            </text>
-          )}
+        <For each={boxes.keys()}>
+          {(k) => {
+            const b = boxes.item(k)
+            return <view x={b().x} y={b().y} width={b().w} height={b().h} borderRadius={b().r || 0} color={b().color} />
+          }}
         </For>
       </view>
       <view>
-        <Show when={focusLine().star != null}>
-          <view x={focusLine().star} y={130.5} width={23} height={23} src="icons/star.webp" color="#ff9800ff" />
-        </Show>
-      </view>
-      <view>
-        <Show when={focusLine().badge}>
-          {(b) => (
-            <view x={b().x} y={129.2} width={b().w} height={25.6} borderRadius={7} color={b().color}>
-              <text x={10} y={4} fontFamily={badgeFont} fontSize={18} lineHeight={21.6} color={b().ink}>
-                {b().text}
-              </text>
-            </view>
-          )}
-        </Show>
-      </view>
-
-      <view>
-        <For each={tools().slice(0, 3)}>
-          {(tool) => {
-            const focused = () => toolFocus() === tool.i
+        <For each={texts.keys()}>
+          {(k) => {
+            const t = texts.item(k)
             return (
-              <view x={tool.x} y={185} width={70} height={70}>
-                <view width={70} height={70} borderRadius={10} color={t().buttonFocused} alpha={focused() ? 1 : 0} />
-                <view width={70} height={70} borderRadius={10} color="#00000000" border={{ width: 2, color: hex(t().focus) }} alpha={focused() ? 1 : 0} />
-                <view x={11.5} y={11.5} width={47} height={47} src={'icons/' + tool.icon + '.webp'} color={focused() ? t().onButtonFocused : t().ob(0.5)} />
-              </view>
+              <text
+                fontFamily={t().font}
+                fontSize={t().size}
+                x={t().x}
+                y={t().y}
+                lineHeight={t().lh}
+                maxWidth={t().max || 1746}
+                maxLines={1}
+                color={t().color}
+                letterSpacing={t().spacing || 0}
+                textShadow={t().shadow}
+              >
+                {t().text}
+              </text>
             )
           }}
         </For>
       </view>
       <view>
-        <For each={tools().slice(3)}>
-          {(chip) => (
-            <view x={chip.x} y={201} width={chip.w} height={38}>
-              <view width={chip.w} height={38} borderRadius={19} color={chip.on ? t().status.downloading : t().ob(0.08)} />
-              <view width={chip.w} height={38} borderRadius={19} color="#00000000" border={{ width: 2, color: hex(t().focus) }} alpha={toolFocus() === chip.i ? 1 : 0} />
-              <text x={17} y={9} fontFamily={chip.on ? chipOnFont : chipFont} fontSize={20} lineHeight={24} color={chip.on ? t().statusInk.downloading : t().ob(0.7)}>
-                {chip.label}
-              </text>
-            </view>
-          )}
-        </For>
-      </view>
-
-      <view>
-        <For each={letters()}>
-          {(lt) => (
-            <view x={lt.x} y={268} width={lt.w} height={57}>
-              <view width={lt.w} height={57} borderRadius={7} color={t().ob(0.1)} alpha={lt.on ? 1 : 0} />
-              <view width={lt.w} height={57} borderRadius={7} color="#00000000" border={{ width: 2, color: hex(t().focus) }} alpha={letterFocus() === lt.i ? 1 : 0} />
-              <text
-                x={lt.w / 2}
-                y={13}
-                mountX={0.5}
-                fontFamily={lt.on ? letterOnFont : letterFont}
-                fontSize={25}
-                lineHeight={33}
-                color={lt.on ? t().status.downloading : t().ob(0.55)}
-              >
-                {lt.label}
-              </text>
-            </view>
-          )}
-        </For>
-      </view>
-
-      <view x={metrics().edge} y={356} width={1920 - 2 * metrics().edge} height={GRID_H} clipping>
-        <view transition={{ y: { duration: 250, easing: 'ease-out' } }} y={-st.scroll} width={1920} height={gridH()}>
-          <For each={slots.keys()}>
-            {(k) => {
-              const c = () => slots.item(k)().card
-              return (
-                <SeerrPosterCard
-                  x={c().x}
-                  y={c().y}
-                  alpha={c().hidden ? 0 : 1}
-                  card={c()}
-                  w={metrics().artWidth}
-                  h={metrics().imageHeight}
-                  focused={c().idx === gridFocus()}
-                  zoom={st.zoom}
-                  ring={t().focus}
-                  titleColor={t().ob(0.9)}
-                  subColor={t().ob(0.6)}
-                />
-              )
-            }}
-          </For>
-        </view>
-      </view>
-
-      <view>
-        <Show when={st.loading && !st.items.length}>
-          <Spinner x={928} y={654} size={64} />
+        <Show when={st.infoY >= 0}>
+          <FocusedInfo x={st.infoX} y={st.infoY} w={st.gridW} item={st.focusedItem} originalTitleMode="off" communityOnly />
         </Show>
       </view>
-      <text x={960} y={674} mountX={0.5} fontFamily={footFont} fontSize={24} color={t().ob(0.7)}>
-        {empty()}
-      </text>
-
-      <text x={100} y={1051.5} fontFamily={footFont} fontSize={18} color={t().ob(0.3)}>
-        {statusFooter()}
-      </text>
-      <text x={1820} y={1049} mountX={1} fontFamily={footFont} fontSize={22} color={t().ob(0.45)}>
-        {countFooter()}
-      </text>
-
-      <view>
-        <Show when={st.dialog}>
-          <Kept gone={() => (dialogRef = null)}>
-            <BrowseDialog
-              ref={(n) => (dialogRef = n)}
-              rows={dialogRows()}
-              onBrowseDialog={onBrowseDialog}
-              onBrowseDialogClose={closeDialog}
+      <view x={st.gridX} y={st.viewTop} width={st.gridW} height={st.viewH} clipping>
+        <Show when={st.cards.length}>
+          <Kept gone={() => (grid = null)}>
+            <Grid
+              ref={(n) => (grid = n)}
+              items={st.cards}
+              tile={LibraryTile}
+              cols={st.cols}
+              tileW={st.tileW}
+              tileH={st.tileH}
+              viewH={st.viewH}
+              viewW={st.gridW}
+              opts={st.opts}
+              horizontal={st.horizontal}
+              slideMs={st.opts.slide}
+              onGridFocus={onGridFocus}
+              onGridSelect={(card) => openItem(card.raw)}
+              onGridEnd={loadMore}
             />
           </Kept>
         </Show>
       </view>
+      <view>
+        <Show when={st.loading && !st.cards.length}>
+          <Spinner x={928} y={654} size={64} />
+        </Show>
+      </view>
+      <view>
+        <Show when={st.emptyText}>
+          <text fontFamily={emptyFont} fontSize={24} x={st.gridX + st.gridW / 2} y={st.viewTop + st.viewH / 2 - 14} mountX={0.5} color={theme().os(0.5)}>
+            {st.emptyText}
+          </text>
+        </Show>
+      </view>
+      <Chrome
+        ref={(n) => (chromeRef = n)}
+        controls={st.controls}
+        onChromeEdge={(dir, c) => {
+          my.landed = true
+          if (dir === 'down' || (dir === 'right' && c.group === 'dock')) toGrid()
+          return true
+        }}
+        onChromeSelect={onChromeSelect}
+      />
+      <view>
+        <Show when={st.panel}>
+          <Kept gone={() => (panelRef = null)}>
+            <LibraryPanel
+              ref={(n) => (panelRef = n)}
+              title={st.panelTitle}
+              rows={st.panelRows}
+              narrow={st.panel === 'display'}
+              themed
+              onPanelSelect={onPanelSelect}
+            />
+          </Kept>
+        </Show>
+      </view>
+      <Keyboard
+        ref={(n) => (kb = n)}
+        overlay
+        onKeyboardChange={typed}
+        onKeyboardClose={closeKeyboard}
+        onKeyboardNative={() => {
+          st.keyboard = false
+          openKeyboard()
+        }}
+      />
     </view>
   )
 }
