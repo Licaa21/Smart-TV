@@ -135,8 +135,8 @@ const animeLabel = (anime, labelled) => {
 // The label sets a card draws over art `w` by `h`: [{ k, right, nodes }], left corners and right
 // ones apart. `card` carries the corner offsets cards.js worked out (labelsTop, labelsTopRight,
 // labelsBottom). `anime` is the card's anime marker, drawn as the first top left label. Episode
-// stills pass their own `scale` and `inset`.
-export const labelSets = (badges, card, w, h, incomplete, onArt, { scale = 0.85, inset = 8, anime = null } = {}) => {
+// stills pass their own `scale` and `inset`, and `beside` for a badge the labels share a line with.
+export const labelSets = (badges, card, w, h, incomplete, onArt, { scale = 0.85, inset = 8, anime = null, beside = null } = {}) => {
   const own = animeLabel(anime, card.labelsId)
   if (own) badges = [own, ...(badges || NONE)]
   if (!badges || !badges.length) return NONE
@@ -153,6 +153,7 @@ export const labelSets = (badges, card, w, h, incomplete, onArt, { scale = 0.85,
       top: card.labelsTop + (incomplete ? 32 : 0),
       topRight: card.labelsTopRight,
       bottom: card.labelsBottom,
+      beside,
     },
     art
   )

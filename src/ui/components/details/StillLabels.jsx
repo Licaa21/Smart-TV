@@ -10,7 +10,7 @@ import LabelSet from '../home/LabelSet.jsx'
 // tile: the labels for `item` in a box `w` by `h`, each corner's stack starting at `top`, `topRight`,
 // `bottom` and `bottomLeft`, at `scale` with `inset` from the sides. It watches its own item and
 // redraws only when its labels do. `anime` adds the item's anime marker pill, for a still that draws
-// none of its own.
+// none of its own. `beside` ({ w, h }) is a badge in the top left corner whose line they share.
 export default function StillLabels(props) {
   const [marks, setMarks] = createSignal(0)
   const bump = () => setMarks(marks() + 1)
@@ -48,7 +48,7 @@ export default function StillLabels(props) {
       labelsBottom: at(props.bottom, 8),
       labelsBottomLeft: at(props.bottomLeft, at(props.bottom, 8)),
     }
-    return labelSets(seen.badges, card, Number(props.w), Number(props.h), false, bump, { scale: at(props.scale, 0.8), inset: at(props.inset, 8), anime: seen.anime })
+    return labelSets(seen.badges, card, Number(props.w), Number(props.h), false, bump, { scale: at(props.scale, 0.8), inset: at(props.inset, 8), anime: seen.anime, beside: props.beside })
   })
   return (
     <view x={props.x || 0} y={props.y || 0}>

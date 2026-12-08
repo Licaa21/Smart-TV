@@ -44,6 +44,19 @@ assert.equal(withOwn.left.length, 3)
 assert.equal(withOwn.left[0].own, true)
 near(withOwn.left[2].y, 8 + 2 * (box.h + 6))
 
+// With a badge already in the top left corner, the first label shares its line, centred on it, and
+// the next one goes under that line. The other corners don't move.
+const beside = posterLabelBoxes([badge(), badge(), badge({ corner: 'topRight' })], { w: 300, h: 450, beside: { w: 90, h: 39 } }, env)
+near(beside.left[0].x, 8 + 90 + 8)
+near(beside.left[0].y, 8 + (39 - box.h) / 2)
+near(beside.left[1].x, 8)
+near(beside.left[1].y, 8 + 39 + 6)
+near(beside.right[0].y, 8)
+
+// A long one beside the badge stops at the art's right edge.
+const tight = posterLabelBoxes([badge({ label: 'A very long label indeed for a card' })], { w: 200, h: 450, beside: { w: 90, h: 39 } }, env).left[0]
+near(tight.x + tight.w, 200 - 8)
+
 // Nothing to draw: no text and an icon the app doesn't know.
 assert.equal(posterLabelBoxes([badge({ label: ' ', icon: 'nope' })], { w: 300, h: 450 }, env), null)
 // An icon alone sits in a squarer pill, and a flag alone is its own 4:3 shape.

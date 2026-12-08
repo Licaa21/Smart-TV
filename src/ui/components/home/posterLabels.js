@@ -124,8 +124,9 @@ const labelBox = (badge, scale, maxW, env) => {
 // the admin's order and at most `perCorner` to a corner. A label the app adds itself (`own`, the
 // anime pill) stacks with them but doesn't take one of the admin's places. The left corners and
 // the right ones come back apart, so a card that grows can carry its right side along. Null when
-// there's nothing.
-export const posterLabelBoxes = (badges, { w, h, perCorner = 2, scale = 0.85, inset = 8, top = 8, topRight = 8, bottom = 8, bottomLeft = bottom }, env) => {
+// there's nothing. `beside` ({ w, h }) is a badge the card draws itself in the top left corner: the
+// first top left label shares its line and any others go under it.
+export const posterLabelBoxes = (badges, { w, h, perCorner = 2, scale = 0.85, inset = 8, top = 8, topRight = 8, bottom = 8, bottomLeft = bottom, beside = null }, env) => {
   const shown = {}
   const out = { left: [], right: [] }
   let any = false
@@ -134,13 +135,19 @@ export const posterLabelBoxes = (badges, { w, h, perCorner = 2, scale = 0.85, in
     const corner = CORNERS.indexOf(badge.corner) >= 0 ? badge.corner : 'topLeft'
     const list = shown[corner] || (shown[corner] = [])
     if (!badge.own && list.filter((b) => !b.own).length >= perCorner) return
-    const box = labelBox(badge, scale, maxW, env)
+    // A label sharing the badge's line has only what the badge leaves of it.
+    const shares = beside && corner === 'topLeft' && !list.length
+    const box = labelBox(badge, scale, shares ? Math.max(0, maxW - beside.w - 8) : maxW, env)
     if (!box) return
     const right = corner === 'topRight' || corner === 'bottomRight'
     const bottomSide = corner === 'bottomLeft' || corner === 'bottomRight'
     const before = list.reduce((y, b) => y + b.h + STACK_GAP, 0)
     box.x = right ? w - inset - box.w : inset
     box.y = bottomSide ? h - (corner === 'bottomLeft' ? bottomLeft : bottom) - before - box.h : (right ? topRight : top) + before
+    if (beside && corner === 'topLeft') {
+      box.x = shares ? inset + beside.w + 8 : inset
+      box.y = shares ? top + (beside.h - box.h) / 2 : top + beside.h + STACK_GAP + list.slice(1).reduce((y, b) => y + b.h + STACK_GAP, 0)
+    }
     box.k = `${corner}${list.length}-${i}`
     box.own = !!badge.own
     list.push(box)

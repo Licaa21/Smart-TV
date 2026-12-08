@@ -192,6 +192,8 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
   `pages/Details/detailMarks.js`; the user's choice of place), a line over the buttons in Minimalist (it has no year line),
   and `StillLabels anime` on stills and tiles that draw no pill of their own (never on Classic's or Modern's episode lists,
   which would draw two). The player's episode browser and Next Up pills are upstream's.
+- On Nouveau's Up Next still the pill sits beside the Up Next badge on the same line, centred on it (the user asked):
+  `StillLabels beside={{ w, h }}`, `beside` in `posterLabelBoxes`. Never stack the two.
 - **On a merge:** a new details style adds the piece to its facts line, and a new card surface takes `anime`.
 
 ### Also ported (2026-12-08)

@@ -62,6 +62,9 @@ const GONE = {
 const COVER = { resizeMode: { type: 'cover' } }
 const SLIDE = { x: { duration: 200, easing: 'ease-out' } }
 
+// Up Next sits 8 inside the art, and the still's first label shares its line.
+const NEXT_UP_H = 39
+
 export default function NouveauRail(props) {
   const [cur, setCur] = createSignal(0)
   const [shift, setShift] = createSignal(0)
@@ -314,12 +317,12 @@ export default function NouveauRail(props) {
                     <view alpha={c().progress > 0 ? 1 : 0} x={1} y={1 + c().artH - 4} width={c().artW} height={4} color={theme().os(0.25)}>
                       <view width={c().artW * c().progress} height={4} color={t().accent} />
                     </view>
-                    <view alpha={c().nextUp ? 1 : 0} x={9} y={9} width={c().nextUpW} height={39} borderRadius={19.5} color={t().accent}>
+                    <view alpha={c().nextUp ? 1 : 0} x={9} y={9} width={c().nextUpW} height={NEXT_UP_H} borderRadius={NEXT_UP_H / 2} color={t().accent}>
                       <text x={10} y={4.5} fontFamily={bold()} fontSize={13} lineHeight={33} color="#000000ff">
                         {c().nextUpLabel}
                       </text>
                     </view>
-                    <StillLabels anime x={1} y={1} w={c().artW} h={c().artH} item={c().item} top={c().nextUp ? 52 : 8} />
+                    <StillLabels anime x={1} y={1} w={c().artW} h={c().artH} item={c().item} beside={c().nextUp ? { w: c().nextUpW, h: NEXT_UP_H } : null} />
                     <view
                       alpha={isFocus(c().idx) && half() === 'art' ? 1 : 0}
                       width={c().w + 2}
