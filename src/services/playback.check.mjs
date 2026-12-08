@@ -126,6 +126,8 @@ await playback.reportStop(1)
 console.warn = warn
 state.failStop = false
 assert.deepEqual(taken(), [['start', 'a'], ['stop', 'a']])
+// The beacon that sends it again names the stream, or the tuner stays held.
+assert.equal(JSON.parse(await beacons.at(-1).text()).LiveStreamId, 'a')
 
 // Emby is told the stream the same way.
 state.type = 'emby'

@@ -1858,10 +1858,12 @@ export const reportStop = async (positionTicks) => {
 			// Only a failure of the network kind is worth it (a 401 or a 404 would fail again), and not for Plex, whose stop is
 			// a timeline address a beacon cannot be trusted with. Silo has no beacon stop at all.
 			const networkFailure = !e || !e.status || e.status >= 500;
+			// The stop that failed named the live stream, so the one sent again has to name it too.
+			if (liveStream) session.liveStreamClosed = false;
 			const request = networkFailure && !isPlexCreds(session.serverCredentials) ? stopRequest(positionTicks, session) : null;
 			const resent = request ? sendStopRequest(request, {allowBlocking: false}) : false;
-			// The stop that went out named the live stream, so it is not closed a second time.
-			if (resent) session.liveStreamClosed = true;
+			// Either stop may have reached the server with the stream in it, so there's no close after them.
+			if (liveStream || resent) session.liveStreamClosed = true;
 			serverLogger.playbackError('Playback: the stop report failed', {error: (e && e.message) || String(e), status: e && e.status, resentAsBeacon: resent, positionTicks});
 		} finally {
 			if (stopping && stopsOnTheirWay.get(session.itemId) === stopping) stopsOnTheirWay.delete(session.itemId);
