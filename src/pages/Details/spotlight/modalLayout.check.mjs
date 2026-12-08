@@ -17,6 +17,9 @@ assert.deepEqual([posters[0].cardW, posters[0].cardH], [234, 351])
 const line = posters.filter((c) => c.row === posters[0].row)
 assert.ok(line[line.length - 1].x + line[line.length - 1].w <= BODY_W)
 assert.equal(perRow(cards('portrait', 'seerr')), 6)
+// Home's Poster Size sizes them: Large posters are 288px before they are fitted to the line.
+const large = layoutModal({ sections: [{ kind: 'media', aspect: 'portrait', items: items(12) }] }, {}, { posterSize: 'large' }).cells.filter((c) => c.kind === 'card')
+assert.ok(large[0].cardW > posters[0].cardW && perRow(large) < perRow(posters))
 // Wide stills go from three 384px columns to four 363px ones by the same rule.
 const stills = cards('landscape')
 assert.equal(perRow(stills), 4)

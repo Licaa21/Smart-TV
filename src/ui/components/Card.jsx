@@ -20,8 +20,8 @@ export default function Card(props) {
   const smart = createMemo(() => {
     const raw = props.look === 'media' && props.card && props.card.raw
     if (!raw) return null
-    // Cards keep the default poster size, which the Details rows and grids are laid out for.
-    const s = { ...settings.all(), homeRowsPosterSize: 'default' }
+    // Details cards follow Home's Poster Size and card settings, and their rows and grids are laid out for it.
+    const s = settings.all()
     const look = { ...homeLook({ ...s, homeRowsStyle: 'v1' }), plain: true }
     const model = classicCard(raw, props.card.idx || 0, {
       s,

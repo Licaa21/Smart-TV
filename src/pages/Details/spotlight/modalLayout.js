@@ -12,13 +12,13 @@ import { reviewMeta, reviewPreview, reviewInitial } from '../../../utils/tmdbRev
 import * as seerrApi from '../../../services/seerrApi.js'
 import { castPhotoUrl } from '../detailsMedia.js'
 import { gridColumns } from '../modern/grid.js'
+import { classicCardSize } from '../../../ui/components/home/rowPeek.js'
 import { theme } from '../../../ui/theme.js'
 
 export const BODY_W = 1526
 // Cells sit 24px apart across a line, as on Home, and lines 30px apart.
 const GAP_X = 24
 const GAP = 30
-const MEDIA = { portrait: { w: 240, h: 360 }, square: { w: 240, h: 240 }, landscape: { w: 384, h: 216 } }
 
 const lines = (str, size, weight, w) => {
   let out = []
@@ -112,9 +112,10 @@ export const layoutModal = (card, expanded, ctx) => {
 
     if (kind === 'media' || kind === 'seerr') {
       // The cards shrink a little when that fits one more of them across the line, as on Modern.
-      const base = MEDIA[section.aspect] || MEDIA.portrait
-      const { w: cardW, scale } = gridColumns(BODY_W, base.w, GAP_X)
-      const size = { w: cardW, h: Math.round(base.h * scale) }
+      const shape = section.aspect === 'square' || section.aspect === 'landscape' ? section.aspect : 'portrait'
+      const base = classicCardSize(shape, ctx.posterSize)
+      const { w: cardW, scale } = gridColumns(BODY_W, base.width, GAP_X)
+      const size = { w: cardW, h: Math.round(base.height * scale) }
       const type = section.aspect === 'landscape' ? 'landscape' : section.aspect === 'square' ? 'square' : 'poster'
       section.items.forEach((it, i) => {
         const model = toCard(it, type, i)

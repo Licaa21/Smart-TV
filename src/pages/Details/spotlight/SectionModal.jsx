@@ -1,4 +1,5 @@
 import { For, Index, Show, createMemo, createSelector, createSignal } from 'solid-js'
+import * as settings from '../../../state/settings.js'
 import { activeElement } from '@solidtv/solid'
 import Card from '../../../ui/components/Card.jsx'
 import FileInfo from '../../../ui/components/details/FileInfo.jsx'
@@ -129,6 +130,7 @@ export default function SectionModal(props) {
     const tok = t()
     const next = layoutModal(card, m.expanded || {}, {
       serverUrl: state.serverUrl,
+      posterSize: settings.get('homeRowsPosterSize'),
       seerr: { ...sr, streaming: sr.overlay.streamingProviders || [], mediaType: sr.overlay.mediaType },
       ink: tok.onBackground,
       os: tok.os,

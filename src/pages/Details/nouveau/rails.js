@@ -2,6 +2,8 @@
 // each with their cards sized by nouveauMetrics, and the focus chain that walks them. Positions are
 // page coordinates, and a rail's cards are placed along its own track.
 import $L from '../../../services/i18n.js'
+import { classicCard } from '../../../ui/components/home/cards.js'
+import { classicCardSize } from '../../../ui/components/home/rowPeek.js'
 import { fontFor } from '../../../ui/text.js'
 import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { getImageUrl } from '../../../utils/helpers.js'
@@ -41,6 +43,16 @@ const stillCard = (key, i, w, artH, image, title, subtitle, placeholder, extra) 
   placeholderFont: fontFor(String(placeholder || ''), 'bold'),
   h: artH + 2 + 10 + (title ? 33 : 0) + (subtitle ? 33 : 0), progress: 0, subtitleY: artH + 1 + 10 + (title ? 33 : 0), ...extra,
 })
+
+// Another title (similar, recommended, a person's credit) is Home's Classic card at Home's Poster Size.
+const homeCard = (entry, i, settings) => {
+  const { width, height } = classicCardSize('portrait', settings.homeRowsPosterSize)
+  const second = classicCard(entry, i, { s: settings, cardType: 'portrait', imageType: 'poster', plain: true }).line2
+  return {
+    k: `m${i}-${entry.cardKey || entry.Id || i}`, idx: i, kind: 'media', item: entry, w: width, artW: width, artH: height,
+    h: height + (second ? 86 : 53), card: { raw: entry, idx: i },
+  }
+}
 
 // The summary keeps the two lines it wraps to in its fixed box and clips the rest, with no ellipsis.
 const landscapeCard = (entry, i, w, artH, image, nextUpId, settings) => {
@@ -143,8 +155,7 @@ export const layoutSections = (d, geo, top) => {
   const personW = peopleCardWidth(vp)
   const personAvatar = peopleAvatarSize(personW)
 
-  const posters = (list) => list.map((e, i) => posterCard(e, i, posterW, posterH, spotlightItemImageUrl(server, e), e.Name,
-    e.Subtitle || (e.ProductionYear ? String(e.ProductionYear) : null)))
+  const titles = (list) => list.map((e, i) => homeCard(e, i, s))
   const collectionCards = (list) => list.map((e, i) => posterCard(e, i, collectionW, collectionH, spotlightItemImageUrl(server, e), e.Name, collectionSubtitle(e)))
   const landscapes = (list) => list.map((e, i) => landscapeCard(e, i, episodeW, episodeH, nouveauCardImageUrl(server, e, { fallbackUrl: d.backdropUrl }), d.nextUpId, s))
 
@@ -193,8 +204,8 @@ export const layoutSections = (d, geo, top) => {
       }
       add(rail(id, isSeries ? '' : $L('Episodes'), landscapes(d.seasonEpisodes), TV_RAIL_GAP, { menu: true, playsArtwork: true }))
     } else if (id === SECTION_DISCOVERY) {
-      add(rail(`${id}-similar`, $L('Similar'), posters(discovery.related), RAIL_GAP, { menu: true }))
-      add(rail(`${id}-recommendations`, $L('Recommendations'), posters(discovery.recommendations), RAIL_GAP))
+      add(rail(`${id}-similar`, $L('Similar'), titles(discovery.related), RAIL_GAP, { menu: true }))
+      add(rail(`${id}-recommendations`, $L('Recommendations'), titles(discovery.recommendations), RAIL_GAP))
     } else if (id === SECTION_REVIEWS) {
       add(rail(id, $L('Reviews'), d.reviews.map(reviewCard), RAIL_GAP))
     } else if (id === SECTION_BOOKS) {
@@ -204,7 +215,7 @@ export const layoutSections = (d, geo, top) => {
       add(rail(id, title, d.cast.concat(d.crew).map((p, i) => personCard(p, i, personW, personAvatar, server)), TV_RAIL_GAP))
     } else {
       const pr = d.personRails.find((r) => r.id === id)
-      if (pr) add(rail(id, pr.title, posters(pr.items), RAIL_GAP, { menu: true }))
+      if (pr) add(rail(id, pr.title, titles(pr.items), RAIL_GAP, { menu: true }))
     }
     out.sections.push({ id, y: sectionTop })
   })

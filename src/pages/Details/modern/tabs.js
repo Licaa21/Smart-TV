@@ -20,12 +20,12 @@ import { splitAdditionalParts } from '../extraCategories.js'
 import { sortLabel } from '../nouveau/nouveauCollectionSort.js'
 import { collectionPlaylistItems } from '../collectionPlaylist.js'
 import { captionHeight } from './caption.js'
+import { classicCardSize } from '../../../ui/components/home/rowPeek.js'
 import { gridColumns } from './grid.js'
 
 // Cards sit 24px apart across a row, as on Home, and rows 30px apart.
 const GRID_GAP_X = 24
 const GRID_GAP = 30
-export const MEDIA = { portrait: { w: 240, h: 360, labels: 90 }, square: { w: 240, h: 240, labels: 90 }, landscape: { w: 384, h: 216, labels: 90 } }
 
 // Which tabs show, in order. Each only appears when it has something in it.
 export const tabsFor = (d) => {
@@ -92,10 +92,13 @@ const centeredLines = (str, size, weight, boxW, maxLines, lh) => {
   return lines.map((t, i) => ({ t, x: (boxW - textWidth(t, size, weight)) / 2, y: i * lh, font: fontFor(t, weight) }))
 }
 
-const mediaCells = (items, type, startIdx, scale = 1) => items.map((it, i) => {
-  const size = MEDIA[type] || MEDIA.portrait
-  const cardW = Math.round(size.w * scale)
-  const cardH = Math.round(size.h * scale)
+// Home's Classic card size at Home's Poster Size, per shape.
+const mediaSize = (type, posterSize) => classicCardSize(type === 'square' || type === 'landscape' ? type : 'portrait', posterSize)
+
+const mediaCells = (items, type, startIdx, scale = 1, posterSize) => items.map((it, i) => {
+  const size = mediaSize(type, posterSize)
+  const cardW = Math.round(size.width * scale)
+  const cardH = Math.round(size.height * scale)
   const card = toCard(it, type === 'portrait' ? 'poster' : type, i)
   // A title only Seerr knows of carries its TMDB poster instead of server artwork.
   if (!card.image && it._externalPosterUrl) card.image = it._externalPosterUrl
@@ -199,8 +202,9 @@ export const layoutTab = (id, d) => {
   const out = { cells: [], headings: [], height: 0, kind: 'grid' }
   const grid = (items, type, top = 0, startIdx = 0, rowBase = 0) => {
     // The cards shrink a little when that fits one more of them across the row.
-    const { cols, w, scale } = gridColumns(width, (MEDIA[type] || MEDIA.portrait).w, GRID_GAP_X)
-    const cells = mediaCells(items, type, startIdx, scale)
+    const posterSize = d.settings && d.settings.homeRowsPosterSize
+    const { cols, w, scale } = gridColumns(width, mediaSize(type, posterSize).width, GRID_GAP_X)
+    const cells = mediaCells(items, type, startIdx, scale, posterSize)
     const bottom = flow(cells, width, w, top, (c) => c.h, cols)
     cells.forEach((c) => (c.row += rowBase))
     return { cells, bottom }

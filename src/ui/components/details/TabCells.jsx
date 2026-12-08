@@ -56,8 +56,8 @@ export default function TabCells(props) {
   })
   const focusIdx = () => (focused() ? cur() : -1)
   const isFocus = createSelector(focusIdx)
-  // Cards keep the default poster size, which the tab grids are laid out for.
-  const cardSettings = () => ({ ...settings.all(), homeRowsPosterSize: 'default' })
+  // Cards follow Home's Poster Size and card settings, which the tab grids are laid out for (tabs.js).
+  const cardSettings = () => settings.all()
   const look = createMemo(() => ({ ...homeLook({ ...cardSettings(), homeRowsStyle: 'v1' }), plain: true }))
   const regular = () => uiFont('regular')
   const bold = () => uiFont('bold')

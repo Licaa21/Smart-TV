@@ -4,6 +4,7 @@ import { hex } from '../../../ui/color.js'
 import { holdPress } from '../../../utils/longPress.js'
 import { byKey } from '../../../ui/components/details/keyed.js'
 import StillLabels from '../../../ui/components/details/StillLabels.jsx'
+import Card from '../../../ui/components/Card.jsx'
 import { railShift } from './geometry.js'
 import { rgba, theme } from '../../../ui/theme.js'
 
@@ -92,6 +93,7 @@ export default function NouveauRail(props) {
   const of = (kinds) => byKey(() => shown().filter((c) => kinds.indexOf(c.kind) >= 0), GONE)
   const posters = of(['poster', 'still'])
   const landscapes = of(['landscape'])
+  const titles = of(['media'])
   const people = of(['person'])
   const reviews = of(['review'])
 
@@ -276,6 +278,18 @@ export default function NouveauRail(props) {
                       color="#00000001"
                       border={{ width: 1, color: ring() }}
                     />
+                  </view>
+                )
+              }}
+            </For>
+          </view>
+          <view width={trackW()} height={cardH()}>
+            <For each={titles.keys()}>
+              {(k) => {
+                const c = () => titles.at(k)
+                return (
+                  <view x={c().x} width={c().w} height={c().h}>
+                    <Card card={c().card} w={c().w} h={c().artH} focused={isFocus(c().idx)} look="media" cardType="portrait" />
                   </view>
                 )
               }}

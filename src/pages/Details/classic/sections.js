@@ -3,6 +3,7 @@
 // cast, the collections a title is in, More Like This, reviews and the Seerr pieces. Every row is
 // laid out flat here, its cells placed from the left edge of the content, so ClassicRow only draws.
 import $L from '../../../services/i18n.js'
+import { classicCardSize } from '../../../ui/components/home/rowPeek.js'
 import { fontFor } from '../../../ui/text.js'
 import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { toCard } from '../../../ui/models.js'
@@ -41,9 +42,9 @@ export const scrollRowFor = (k, kind, title, cells, gap, extra) => {
   }
 }
 
-const MEDIA_SIZE = { portrait: [240, 360], landscape: [384, 216] }
+// Home's Classic card at Home's Poster Size.
 const mediaCell = (k, it, i, extraCard, type = 'portrait') => {
-  const [w, h] = MEDIA_SIZE[type] || MEDIA_SIZE.portrait
+  const { width: w, height: h } = classicCardSize(type === 'landscape' ? 'landscape' : 'portrait', extraCard.s.homeRowsPosterSize)
   const card = toCard(it, type === 'landscape' ? 'landscape' : 'poster', i)
   if (!card.image && it._externalPosterUrl) card.image = it._externalPosterUrl
   const line2 = classicCard(it, i, { s: extraCard.s, cardType: type, imageType: type === 'landscape' ? 'thumb' : 'poster', plain: true }).line2

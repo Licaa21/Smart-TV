@@ -1,4 +1,5 @@
 import $L from '../../../services/i18n.js'
+import { classicCardSize } from '../home/rowPeek.js'
 import { For, createMemo, createSelector, createSignal } from 'solid-js'
 import ClassicCard from '../home/ClassicCard.jsx'
 import { classicCard } from '../home/cards.js'
@@ -32,8 +33,8 @@ const NO_LAID = { blocks: [], texts: [], imgs: [], cells: [], focusables: [], h:
 
 // The banner's call to action and its chevron take the theme's accent when drawn.
 const ACCENT = 'accent'
-// The cards keep the default poster size, which the grid is laid out for.
-const cardSettings = () => ({ ...settings.all(), homeRowsPosterSize: 'default' })
+// The cards follow Home's Poster Size and card settings.
+const cardSettings = () => settings.all()
 
 // Everything the tab draws, at its place, and its height `h`, which the page scrolls by. The page
 // lays it out once and hands it over as `tab.laid`.
@@ -134,8 +135,9 @@ export const seerrTabLayout = (tab) => {
       y = top + box.h
     }
     // The cards shrink a little when that fits one more of them across the row.
-    const { cols: perRow, w: cardW, scale } = gridColumns(width, CARD.w, GAP_X)
-    const cardH = Math.round(CARD.h * scale)
+    const card = classicCardSize('portrait', settings.get('homeRowsPosterSize'))
+    const { cols: perRow, w: cardW, scale } = gridColumns(width, card.width, GAP_X)
+    const cardH = Math.round(card.height * scale)
     let idx = 0
     const grid = (title, cards) => {
       if (!cards || !cards.length) return
