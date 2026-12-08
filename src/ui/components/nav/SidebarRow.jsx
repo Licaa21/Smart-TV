@@ -91,7 +91,7 @@ export default function SidebarRow(props) {
         x={lib() ? 65 : 67}
         y={(lib() ? 17 : 26) + faceDy(20, true)}
         lineHeight={1}
-        maxWidth={lib() ? 180 : props.row.toggle ? 144 : 178}
+        maxWidth={lib() ? 180 : props.row.refresh ? 118 : props.row.toggle ? 144 : 178}
         maxLines={1}
         color={ink()}
         alpha={props.open ? 1 : 0}
@@ -99,6 +99,24 @@ export default function SidebarRow(props) {
       >
         {props.row.label}
       </text>
+      <view>
+        <Show when={props.row.refresh}>
+          <view x={props.w - 78} y={16} width={36} height={36} alpha={props.open ? 1 : 0} transition={tx({ x: grow(), alpha: { duration: 150 } })}>
+            <view width={36} height={36} borderRadius={t().isPixel ? 0 : 18} color={t().navFocusFill} alpha={props.buttonFocused ? 1 : 0} />
+            <view
+              x={6}
+              y={6}
+              width={24}
+              height={24}
+              src={props.row.refresh}
+              color={props.buttonFocused ? t().navFocusInk : ink()}
+              pivot={0.5}
+              rotation={props.row.spin ? Math.PI * 2 : 0}
+              transition={tx({ rotation: { duration: props.row.spin ? props.row.spinMs : 0 } })}
+            />
+          </view>
+        </Show>
+      </view>
       <view>
         <Show when={props.row.toggle}>
           <view

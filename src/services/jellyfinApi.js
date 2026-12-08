@@ -558,7 +558,20 @@ const publishUserData = (itemId, patch) => (response) => {
 // progress bar under a watched mark.
 const playedUserData = (played) => ({Played: played, PlayedPercentage: null, PlaybackPositionTicks: 0});
 
+// Whether the server is scanning its libraries, or null when it does not say.
+const isLibraryScanRunningVia = async (send) => {
+	try {
+		const tasks = await send('/ScheduledTasks?isHidden=false');
+		const scan = Array.isArray(tasks) ? tasks.find((task) => task.Key === 'RefreshLibrary') : null;
+		return scan ? scan.State === 'Running' || scan.State === 'Cancelling' : null;
+	} catch (err) {
+		return null;
+	}
+};
+
 export const api = {
+	refreshLibraries: () => request('/Library/Refresh', {method: 'POST'}),
+	isLibraryScanRunning: () => isLibraryScanRunningVia(request),
 	getPublicInfo: () => request('/System/Info/Public'),
 
 	// The server's own settings, which only an administrator can read. They hold the metadata language.

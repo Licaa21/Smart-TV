@@ -11,6 +11,7 @@ import { navVisibility, navEntries, openEntry, badgeText } from './navEntries.js
 import { takeNavEntry } from '../../../app/focus.js'
 import { navClock, friendsTicker, fontsReady, sameFields, userOpacity } from './navKit.js'
 import { navBack } from './navBack.js'
+import { canRefreshLibraries, refreshIcon, refreshNote, REFRESH_BUSY_MS } from './libraryRefresh.js'
 import { focusScroll } from './focusScroll.js'
 import NavAvatar from './NavAvatar.jsx'
 import TopBarPill from './TopBarPill.jsx'
@@ -56,7 +57,9 @@ export default function TopBar(props) {
   const t = createMemo(() => theme('navigation'))
   const vis = createMemo(() => navVisibility(store, friendsTick()))
   const entries = createMemo(() => navEntries(vis()))
-  // The focus order: the avatar, then each pill, with the open libraries after their pill.
+  const canRefresh = createMemo(() => canRefreshLibraries(store.user))
+  // The focus order: the avatar, then each pill. The Libraries pill is followed by the administrator's refresh button
+  // and then by the open libraries.
   const items = createMemo(() => {
     const th = t()
     measured()
@@ -75,6 +78,10 @@ export default function TopBar(props) {
         badge: e.badge > 0 ? badgeText(e.badge) : '',
         wOpen: Math.round(94 + textWidth(label, 22, 'bold')),
       })
+      if (e.libraries && canRefresh()) {
+        const note = refreshNote()
+        out.push({ key: 'refresh', kind: 'pill', label: '', font: 'roboto', icon: refreshIcon(note), spinMs: REFRESH_BUSY_MS, spin: note === 'busy', rest: th.navSlot(e.slot), active: false, toggle: false, refresh: true, badge: '', wOpen: 72 })
+      }
       if (e.libraries && libsOpen()) {
         e.libraries.forEach((lib, i) => {
           out.push({
@@ -98,6 +105,7 @@ export default function TopBar(props) {
     const out = [{ action: 'account' }]
     entries().forEach((e) => {
       out.push(e)
+      if (e.libraries && canRefresh()) out.push({ action: 'refreshLibraries' })
       if (e.libraries && libsOpen()) e.libraries.forEach((lib) => out.push(lib))
     })
     return out
@@ -112,7 +120,7 @@ export default function TopBar(props) {
     const out = []
     list.forEach((it, i) => {
       if (it.kind === 'user') return
-      const expanded = it.kind === 'lib' || always || on === i
+      const expanded = !it.refresh && (it.kind === 'lib' || always || on === i)
       const w = expanded ? it.wOpen : 72
       if (it.kind === 'lib') {
         if (listStart < 0) listStart = x
@@ -160,7 +168,7 @@ export default function TopBar(props) {
   }
   const inLibs = (i) => {
     const it = items()[i]
-    return !!it && (it.kind === 'lib' || it.toggle)
+    return !!it && (it.kind === 'lib' || it.toggle || it.refresh)
   }
   const closeLibs = () => {
     if (!libsOpen()) return
@@ -237,10 +245,10 @@ export default function TopBar(props) {
       setLibsOpen(!libsOpen())
       if (libsOpen()) {
         const at = cur()
-        // Focus moves to the first library a beat after the list opens.
+        // Focus moves to the first library a beat after the list opens, past the button that scans the whole server.
         later(() => {
           if (libsOpen() && cur() === at) {
-            setCur(at + 1)
+            setCur(at + (canRefresh() ? 2 : 1))
             keepInView()
           }
         }, 50)

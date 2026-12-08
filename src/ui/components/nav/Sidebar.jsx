@@ -9,6 +9,7 @@ import { navVisibility, navEntries, openEntry, badgeText } from './navEntries.js
 import { navClock, friendsTicker, navUser } from './navKit.js'
 import { textShadowCopies } from './textShadow.js'
 import { navBack } from './navBack.js'
+import { canRefreshLibraries, refreshAllLibraries, refreshIcon, refreshNote, REFRESH_BUSY_MS } from './libraryRefresh.js'
 import { focusScroll } from './focusScroll.js'
 import SidebarRow from './SidebarRow.jsx'
 import SidebarMusicCard, { sidebarMusicHeight, CARD_KEYS } from '../music/SidebarMusicCard.jsx'
@@ -50,6 +51,8 @@ export default function Sidebar(props) {
   const [libsOpen, setLibsOpen] = createSignal(false)
   const [scroll, setScroll] = createSignal(0)
   const [mcur, setMcur] = createSignal(0)
+  // On the refresh button inside the Libraries row, which Right reaches.
+  const [onButton, setOnButton] = createSignal(false)
   const musicOn = () => audioPlayer.audio.active
   const rowNodes = {}
   let userNode
@@ -91,6 +94,9 @@ export default function Sidebar(props) {
         rest: th.navSlot(e.slot),
         active: !!e.active,
         toggle: !!e.libraries,
+        refresh: e.libraries && canRefreshLibraries(store.user) ? refreshIcon(refreshNote()) : '',
+        spin: refreshNote() === 'busy',
+        spinMs: REFRESH_BUSY_MS,
         badge: e.badge > 0 ? badgeText(e.badge) : '',
       })
       y += ITEM_PITCH
@@ -177,10 +183,12 @@ export default function Sidebar(props) {
     if (next < 0 || next > rows().length + (musicOn() ? 1 : 0)) return true
     setCur(next)
     setMcur(0)
+    setOnButton(false)
     keepInView()
     return true
   }
   const onFocusChanged = (has) => {
+    setOnButton(false)
     if (has) {
       // The sidebar always enters on Home.
       setCur(1)
@@ -207,6 +215,10 @@ export default function Sidebar(props) {
     }
     const r = rows()[cur() - 1]
     if (!r) return true
+    if (onButton() && r.refresh) {
+      refreshAllLibraries()
+      return true
+    }
     if (r.toggle) {
       setLibsOpen(!libsOpen())
       keepInView()
@@ -239,11 +251,14 @@ export default function Sidebar(props) {
       }}
       onLeft={() => {
         if (onMusic() && mcur() > 1) setMcur(mcur() - 1)
+        setOnButton(false)
         return true
       }}
       onRight={() => {
         // The card walks its own buttons and lets Right through to the page once it runs out.
+        const r = rows()[cur() - 1]
         if (onMusic() && mcur() >= 1 && mcur() < CARD_KEYS.length - 1) setMcur(mcur() + 1)
+        else if (!onMusic() && r && r.refresh && !onButton()) setOnButton(true)
         else focusActivePage()
         return true
       }}
@@ -362,7 +377,8 @@ export default function Sidebar(props) {
                   slideMs={slideMs}
                   row={row(k)}
                   w={itemW()}
-                  focused={open() && cur() === row(k).i}
+                  focused={open() && cur() === row(k).i && !(onButton() && row(k).refresh)}
+                  buttonFocused={open() && cur() === row(k).i && onButton()}
                   open={open()}
                   fx={fx}
                   widthMs={widthMs}

@@ -13,6 +13,7 @@ import { isLiveTvLibrary, librariesForNav } from '../../../utils/liveTvLibrary.j
 import { isGameLibrary } from '../../../utils/gameLibrary.js'
 import { isInGroup, state as partyState } from '../../../state/watchParty.js'
 import { friendsState } from './friends.js'
+import { refreshAllLibraries } from './libraryRefresh.js'
 
 const ICON_BY_COLLECTION_TYPE = {
   movies: 'movie_rounded',
@@ -140,6 +141,10 @@ export const openEntry = (nav, entry) => {
   }
   if (entry.action === 'shuffle') {
     if (app) app.openShuffle()
+    return
+  }
+  if (entry.action === 'refreshLibraries') {
+    refreshAllLibraries()
     return
   }
   if (entry.action === 'friends') {

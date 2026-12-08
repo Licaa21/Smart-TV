@@ -67,7 +67,9 @@ export default function TopBarPill(props) {
         src={props.item.icon || undefined}
         alpha={props.item.icon ? 1 : 0}
         color={ink()}
-        transition={tx({ x: fx(), color: fx() })}
+        pivot={0.5}
+        rotation={props.item.spin ? Math.PI * 2 : 0}
+        transition={tx({ x: fx(), color: fx(), rotation: { duration: props.item.spin ? props.item.spinMs : 0 } })}
       />
       <view>
         <Show when={props.item.badge}>
