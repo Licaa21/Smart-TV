@@ -13,7 +13,7 @@ import { tx } from '../../fx.js'
 // Every subtitle style setting, SDR or (with HDR on screen and subtitleHdrSeparate on) its HDR twin,
 // with a scroller and sliders. Up and Down walk the rows and the footer, Left and Right move a
 // slider, Enter cycles a value. It writes the settings itself and calls applySubtitleStyle() and
-// closePanel() on its holder. The holder mounts it and calls open(isHdr).
+// closePanel() on its holder. The holder mounts it and calls open(isHdr, pgs, ass).
 const TRACK_X = 67
 const TRACK_W = 546
 const SHADOW = { color: shadowColor('#000000cc'), x: 0, y: 15, blur: 50, spread: 0 }
@@ -29,6 +29,8 @@ export default function SubtitleSettings(props) {
   const [active, setActive] = createSignal(false)
   // A picture subtitle (PGS) on screen takes its own settings in place of the text style.
   const [pgs, setPgs] = createSignal(false)
+  const [ass, setAss] = createSignal(false)
+  const assNote = $L('This subtitle is styled by its own file, so only its size can be changed here.')
   const title = () => (pgs() ? $L('Picture Subtitles (PGS)') : $L('Subtitle Appearance'))
   const closeLabel = $L('Press BACK to close')
   const titleFont = uiFont('bold')
@@ -66,7 +68,7 @@ export default function SubtitleSettings(props) {
   const style = () => resolveSubtitleStyleSettings(settings.all(), hdr)
   const refresh = () => {
     const s = style()
-    const next = settingRows(s, pgs())
+    const next = settingRows(s, pgs(), ass())
     next.forEach((r) => {
       if (r.kind === 'button') r.raw = s[r.key]
     })
@@ -77,9 +79,10 @@ export default function SubtitleSettings(props) {
     setScroll(Math.min(scroll(), Math.max(0, next.contentH - VIEW_H)))
   }
   // Each open starts at the top on Size, and the panel fades and slides in.
-  const open = (isHdr, picture) => {
+  const open = (isHdr, picture, styled) => {
     hdr = !!isHdr
     setPgs(!!picture)
+    setAss(!!styled)
     refresh()
     setCur(picture ? 'pgsSize' : 'size')
     setScroll(0)
@@ -209,6 +212,10 @@ export default function SubtitleSettings(props) {
             </view>
           </view>
         </view>
+
+        <text fontFamily={closeFont} fontSize={22} lineHeight={32} x={71} y={270} maxWidth={660} maxLines={3} color={theme().os(0.7)} alpha={ass() ? 1 : 0}>
+          {assNote}
+        </text>
 
         <view x={51} y={800.2} width={700} height={41} borderRadius={4} color={closeOn() ? theme().os(0.1) : '#00000000'}>
           <text fontFamily={closeFont} fontSize={18} lineHeight={1} x={350} y={closeTextY} mountX={0.5} color={closeOn() ? theme().onSurface : theme().os(0.6)}>

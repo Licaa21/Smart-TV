@@ -2121,7 +2121,7 @@ export default function Player(props) {
       fillSecondarySettings()
       refs.secSettings.open()
     } else if (kind === 'subSettings') {
-      refs.subSettings.open(my.isHdr, bitmapSubs.isPgs())
+      refs.subSettings.open(my.isHdr, bitmapSubs.isPgs(), bitmapSubs.isAss())
     } else if (kind === 'secOffset' || kind === 'subOffset') {
       s.offsetShown = kind === 'subOffset' ? my.subDelay : my.secDelay
       refs.offset.open()

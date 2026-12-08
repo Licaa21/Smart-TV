@@ -1338,6 +1338,7 @@
     "This program is being recorded, so you can watch it from the beginning.": "This program is being recorded, so you can watch it from the beginning.",
     "This showing started 1 minute ago, so the recording will miss the start.": "This showing started 1 minute ago, so the recording will miss the start.",
     "This showing started {minutes} minutes ago, so the recording will miss the start.": "This showing started {minutes} minutes ago, so the recording will miss the start.",
+    "This subtitle is styled by its own file, so only its size can be changed here.": "This subtitle is styled by its own file, so only its size can be changed here.",
     "This theme couldn't be loaded.": "This theme couldn't be loaded.",
     "This TV refuses AV1 in a server stream, so it cannot be copied. Turn this setting on to re-encode it to HEVC.": "This TV refuses AV1 in a server stream, so it cannot be copied. Turn this setting on to re-encode it to HEVC.",
     "This TV refuses AV1 in a server stream, so the picture is re-encoded to HEVC. AV1 with AC3 audio plays as it is from MKV.": "This TV refuses AV1 in a server stream, so the picture is re-encoded to HEVC. AV1 with AC3 audio plays as it is from MKV.",

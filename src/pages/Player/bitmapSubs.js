@@ -178,6 +178,7 @@ let look = null
 let box = null
 let boxFrame = 0
 export const isPgs = () => !!pgs
+export const isAss = () => !!ass
 export const setLook = (settings, controlsTop) => {
   look = { settings, controlsTop }
   if (!ass && !pgs) return

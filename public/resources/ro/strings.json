@@ -600,6 +600,7 @@
     "Theme, navigation, home rows, and library visibility": "Tema, navigarea, rândurile din ecranul principal și vizibilitatea bibliotecilor",
     "These subtitles don't match the audio. They're probably for another release.": "Aceste subtitrări nu se potrivesc cu sunetul. Probabil sunt pentru altă versiune.",
     "This account can't sync subtitles.": "Acest cont nu poate sincroniza subtitrări.",
+    "This subtitle is styled by its own file, so only its size can be changed here.": "Această subtitrare are stilul în propriul fișier, așa că de aici se poate schimba doar mărimea.",
     "This TV refuses AV1 in a server stream, so it cannot be copied. Turn this setting on to re-encode it to HEVC.": "Acest televizor refuză AV1 într-un flux de la server, așa că nu poate fi copiat. Pornește această setare ca să fie recodat în HEVC.",
     "This TV refuses AV1 in a server stream, so the picture is re-encoded to HEVC. AV1 with AC3 audio plays as it is from MKV.": "Acest televizor refuză AV1 într-un flux de la server, așa că imaginea este recodată în HEVC. AV1 cu sunet AC3 se redă așa cum este din MKV.",
     "This TV's player cannot switch to another codec dependably, so the server builds your track with the picture copied. If that needs a re-encode, the file plays as it is instead.": "Playerul acestui televizor nu poate trece sigur la alt codec, așa că serverul construiește pista ta cu imaginea copiată. Dacă asta cere recodarea imaginii, fișierul se redă așa cum este.",
