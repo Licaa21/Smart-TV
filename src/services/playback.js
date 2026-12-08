@@ -1500,11 +1500,17 @@ export const getNextEpisode = async (item, step = 1) => {
 
 		// End of season, so roll into the first episode of the next one, or the last of the one before.
 		const seasonsResult = await api.getSeasons(item.SeriesId);
-		const nextSeason = findNextSeason(seasonsResult.Items, seasonId, item.ParentIndexNumber, step);
-		if (!nextSeason) return null;
-
-		const nextSeasonEpisodes = await api.getEpisodes(item.SeriesId, nextSeason.Id);
-		return firstPlayableEpisode(nextSeasonEpisodes.Items, step);
+		let fromId = seasonId;
+		let fromNumber = item.ParentIndexNumber;
+		for (;;) {
+			const season = findNextSeason(seasonsResult.Items, fromId, fromNumber, step);
+			if (!season) return null;
+			const found = firstPlayableEpisode((await api.getEpisodes(item.SeriesId, season.Id)).Items, step);
+			// Previous steps over a season with nothing playable in it, only missing episodes.
+			if (found || step > 0) return found;
+			fromId = season.Id;
+			fromNumber = season.IndexNumber;
+		}
 	} catch (e) {
 		console.warn('[playback] Failed to get next episode:', e.message);
 		return null;

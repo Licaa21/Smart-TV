@@ -14,12 +14,15 @@ export default function SeerrSeasonsModal(props) {
   const [castOpen, setCastOpen] = createSignal(false)
   const details = () => (props.seerr && props.seerr.details) || null
 
-  const guestsOf = (ep) => ({
-    ...ep,
-    People: (ep._guestStars || []).map((g) => ({ Id: g.id, Name: g.name, Role: g.character, Type: 'GuestStar', _photoUrl: g.photo })),
-  })
+  // The guest stars, then the people behind the episode, who have no page to open.
+  const peopleOf = (ep) => [
+    ...(ep._guestStars || []).map((g) => ({ Id: g.id, Name: g.name, Role: g.character, Type: 'GuestStar', _photoUrl: g.photo })),
+    ...(ep._directors || []).map((name) => ({ Name: name, Role: $L('Director') })),
+    ...(ep._writers || []).map((name) => ({ Name: name, Role: $L('Writer') })),
+  ]
+  const guestsOf = (ep) => ({ ...ep, People: peopleOf(ep) })
   const showGuests = (ep) => {
-    if (!(ep._guestStars || []).length) return
+    if (!peopleOf(ep).length) return
     setCastOpen(true)
     // The dialog mounts on the next tick of the render, and takes focus once it has opened on the episode.
     setTimeout(() => {

@@ -64,11 +64,12 @@ export default function CastModal(props) {
       cast: $L('Cast'),
       image: (p) =>
         p._photoUrl ||
-        getImageUrl(p._serverUrl || item._serverUrl || getServerUrl(), p.Id, 'Primary', {
+        // The server has no picture of a Seerr episode's people.
+        (!item._seerrPseudo && getImageUrl(p._serverUrl || item._serverUrl || getServerUrl(), p.Id, 'Primary', {
           maxHeight: 220,
           quality: 90,
           tag: p.PrimaryImageTag || p.ImageTag || (p.ImageTags && p.ImageTags.Primary) || null,
-        }) || '',
+        })) || '',
     })
     setCards(list.map((c) => ({ ...c, nameFont: fontFor(c.name, 'bold'), roleFont: fontFor(c.role) })))
     setRowH(CAST.TOP + h + CAST.BOTTOM)
@@ -97,8 +98,8 @@ export default function CastModal(props) {
     setCur(-1)
   }
   const open = (item) => {
-    // A Seerr episode lists its guest stars, whose pictures come as finished addresses.
-    const heading = item._seerrPseudo ? $L('Guest Stars') : $L('Cast & Crew')
+    // A Seerr episode lists its guest stars first, whose pictures come as finished addresses.
+    const heading = item._seerrPseudo && (item.People || []).some((p) => p.Type === 'GuestStar') ? $L('Guest Stars') : $L('Cast & Crew')
     const foot = $L('Press BACK to close')
     setTitle(heading)
     setFooter(foot)
