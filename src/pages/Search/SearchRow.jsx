@@ -1,5 +1,4 @@
 import { For, createSignal } from 'solid-js'
-import SearchCard from './SearchCard.jsx'
 import GameCard from '../../ui/components/games/GameCard.jsx'
 import { keyed } from '../../ui/components/library/pageKit.js'
 import { initialCardCount, expandedCardCount } from '../../utils/rowWindow.js'
@@ -86,11 +85,7 @@ export default function SearchRow(props) {
           <For each={cards.keys()}>
             {(k) => {
               const c = cards.item(k)
-              return c().kind === 'game' ? (
-                <GameCard x={c().x} y={12} card={c()} focused={c().idx === focusAt()} />
-              ) : (
-                <SearchCard x={c().x} card={c()} focused={c().idx === focusAt()} />
-              )
+              return <GameCard x={c().x} y={12} card={c()} focused={c().idx === focusAt()} />
             }}
           </For>
         </view>

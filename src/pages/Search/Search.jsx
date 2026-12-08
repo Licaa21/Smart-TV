@@ -5,22 +5,24 @@ import Spinner from '../../ui/components/Spinner.jsx'
 import PillTabs from '../../ui/components/seerr/PillTabs.jsx'
 import SearchRow from './SearchRow.jsx'
 import SearchGrid from './SearchGrid.jsx'
+import MediaRow from '../../ui/components/home/MediaRow.jsx'
+import BackdropLayer from '../../ui/components/shell/BackdropLayer.jsx'
+import { FOCUS_MOVING_FADE_MS, FOCUS_SETTLE_MS } from '../../ui/components/shell/backdropTimers.js'
+import { backdropFor } from '../../ui/components/home/rowBackdrop.js'
+import { homeLook } from '../../ui/components/home/look.js'
+import { rowSettings, rowTypesOf } from '../../utils/homeRowTypes.js'
+import { rowScroll, searchRow } from './searchRows.js'
 import { Kept, keyed, pageTimers } from '../../ui/components/library/pageKit.js'
 import { uiFont, fontFor, textWidth, cssShift } from '../../ui/text.js'
 import { glowShadow, navOnLeft, rgba, theme } from '../../ui/theme.js'
 import { hex } from '../../ui/color.js'
-import { api, getServerUrl, getServerType } from '../../services/jellyfinApi.js'
+import { api, getServerType } from '../../services/jellyfinApi.js'
 import * as seerrApi from '../../services/seerrApi.js'
 import { getFromStorage, saveToStorage } from '../../services/storage.js'
 import { withoutBlockedItems } from '../../services/parentalControls.js'
-import {
-  groupSearchResults, aspectClassForType, isCircleType, filterByName, fetchAllGames, filterGames, searchLibrary,
-} from '../../utils/searchGroups.js'
+import { groupSearchResults, filterByName, fetchAllGames, filterGames, searchLibrary } from '../../utils/searchGroups.js'
 import { rankSeerrByTitle, seerrSections } from '../../utils/titleRank.js'
-import { focusScroll, searchArtworkOptions, searchArtworkSource } from './searchWindow.js'
-import { getImageUrl } from '../../utils/helpers.js'
-import { showsWatchedCheck } from '../../utils/playedState.js'
-import { episodeLine } from '../../utils/liveTvGuide.js'
+import { focusScroll } from './searchWindow.js'
 import { relevantSmartResults } from '../../utils/smartSearchRelevance.js'
 import { isGameLibrary, resolveGameLibraryId } from '../../utils/gameLibrary.js'
 import { isKidsMode } from '../../utils/kidsMode.js'
@@ -35,14 +37,12 @@ import { relatedCard, gamePath } from '../Games/gameModels.js'
 import { openSeerrItem } from '../Seerr/seerrModels.js'
 import * as connectionPool from '../../services/connectionPool.js'
 import { unifiedMode } from '../../ui/components/library/multiServer.js'
-import { hasMergedCopies, mergesLibraries, serverCountOf } from '../../utils/mergedCopies.js'
+import { mergesLibraries } from '../../utils/mergedCopies.js'
 import { foldForSearch } from '../../utils/accentFolding.js'
 import { audio } from '../../state/audioPlayer.js'
-import { animeOf, labelsIdOf } from '../../ui/components/home/cards.js'
 import { listenRemoteSearch, pendingRemoteSearch } from './remoteSearch.js'
-import { menuHold } from '../../ui/components/modals/menuHold.js'
-import { initialCardCount } from '../../utils/rowWindow.js'
 
+// Every tab but Games is a stack of Home's own rows and cards (searchRows.js), and Games keeps its own.
 // The route isn't kept alive, so coming back from a result opens a fresh Search. Recent searches
 // stay on this device.
 const SEARCH_DEBOUNCE_MS = 400
@@ -70,106 +70,6 @@ const CHIPS_Y = 365
 
 const withinGrace = (promise, ms) => Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve(null), ms))])
 
-const jellyfinSubtitle = (item) => {
-  switch (item.Type) {
-    case 'Episode':
-      return `${item.SeriesName || ''} S${item.ParentIndexNumber != null ? item.ParentIndexNumber : '?'}E${item.IndexNumber != null ? item.IndexNumber : '?'}`
-    case 'Program':
-      return episodeLine(item) || item.ProductionYear || ''
-    case 'Person':
-      return $L('Person')
-    case 'MusicArtist':
-    case 'AlbumArtist':
-      return $L('Artist')
-    case 'MusicAlbum':
-      return item.AlbumArtist || item.ProductionYear || ''
-    case 'Audio':
-      return item.AlbumArtist || (item.Artists && item.Artists[0]) || item.Album || ''
-    default:
-      return item.ProductionYear || ''
-  }
-}
-
-// The card shapes, the art's box with its 3px frame.
-const SHAPES = {
-  poster: { w: 157, imgH: 157 * 1.5 + 6 },
-  wide: { w: 218, imgH: 218 * 0.5625 + 6 },
-  square: { w: 218, imgH: 218 + 6 },
-}
-
-// The title line is 8 + 33 + 2 and the subtitle another 33, but an empty subtitle takes no room.
-const finishCard = (card, idx) => {
-  card.idx = idx
-  card.h = card.imgH + (card.subtitle ? 76 : 43)
-  return card
-}
-
-// The server a result came from in unified mode, its text 180 wide at most, unless several servers
-// hold it, which the merged badge counts instead.
-const serverBadgeOf = (item, unified) => {
-  const name = unified && item._serverName && !hasMergedCopies(item) ? item._serverName : ''
-  return { serverName: name, serverW: name ? Math.min(180, Math.ceil(textWidth(name, 18, 'medium'))) + 20 : 0, serverFont: name ? fontFor(name, 'medium') : '' }
-}
-
-const jellyfinCard = (item, idx, serverUrl, watchedColor, ctx) => {
-  const aspect = aspectClassForType(item.Type)
-  const shape = SHAPES[aspect]
-  const art = searchArtworkSource(item)
-  const title = item.Name || ''
-  const subtitle = String(jellyfinSubtitle(item))
-  const watched = showsWatchedCheck(item)
-  const badge = serverBadgeOf(item, ctx.unified)
-  const servers = serverCountOf(item)
-  return finishCard({
-    key: `j-${item.Id}`,
-    kind: 'jellyfin',
-    w: shape.w,
-    imgH: shape.imgH,
-    circle: isCircleType(item.Type),
-    image: (art && getImageUrl(item._serverUrl || serverUrl, art.id, art.type, searchArtworkOptions(aspect, art.tag))) || '',
-    placeholder: isCircleType(item.Type) ? 'person' : 'movie',
-    title,
-    titleFont: fontFor(title, 'bold'),
-    subtitle,
-    subtitleFont: fontFor(subtitle),
-    watched,
-    watchedColor,
-    ...badge,
-    servers: servers > 1 ? String(servers) : '',
-    serversW: servers > 1 ? 9 + 18 + 4 + Math.ceil(textWidth(String(servers), 18, 'bold')) + 9 : 0,
-    // Poster labels keep clear of the watched check or the server badge.
-    labelsId: labelsIdOf(item, ctx.settings, item._serverUrl || serverUrl),
-    anime: animeOf(item, ctx.settings, item._serverUrl || serverUrl),
-    labelsTop: 8,
-    labelsTopRight: watched || badge.serverName ? 40 : 8,
-    labelsBottom: 8,
-    raw: item,
-  }, idx)
-}
-
-const seerrYearOf = (item) => {
-  const d = item.releaseDate || item.firstAirDate
-  return d ? String(new Date(d).getFullYear()) : ''
-}
-
-const seerrCard = (item, idx) => {
-  const title = item.title || item.name || ''
-  const subtitle = seerrYearOf(item)
-  return finishCard({
-    key: `s-${item.mediaType}-${item.id}`,
-    kind: 'seerr',
-    w: SHAPES.poster.w,
-    imgH: SHAPES.poster.imgH,
-    image: item.posterPath ? seerrApi.getImageUrl(item.posterPath, 'w300') : '',
-    placeholder: item.mediaType === 'movie' ? 'movie' : 'tv',
-    title,
-    titleFont: fontFor(title, 'bold'),
-    subtitle,
-    subtitleFont: fontFor(subtitle),
-    raw: item,
-  }, idx)
-}
-
 const gameCard = (game, idx) => {
   const card = relatedCard(resolveGameLibraryId(game._library), game, null)
   card.key = `g-${game.id}-${idx}`
@@ -178,11 +78,10 @@ const gameCard = (game, idx) => {
   return card
 }
 
-const cardsFor = (kind, items, serverUrl, watchedColor, ctx) =>
-  items.map((it, i) => (kind === 'seerr' ? seerrCard(it, i) : kind === 'game' ? gameCard(it, i) : jellyfinCard(it, i, serverUrl, watchedColor, ctx)))
+const gameCards = (games) => games.map(gameCard)
 
 // A game card carries a 12px margin all round, inside the row's 20px gap.
-const stepOf = (card) => (card.kind === 'game' ? card.w + 24 + CARD_GAP : card.w + CARD_GAP)
+const stepOf = (card) => card.w + 24 + CARD_GAP
 
 export default function Search(props) {
   const store = getStore()
@@ -198,7 +97,13 @@ export default function Search(props) {
   const [smartSeerr, setSmartSeerr] = createSignal([])
   const [activeTab, setActiveTab] = createSignal('all')
   const [zone, setZoneSig] = createSignal('field')
-  const [rowIndex, setRowIndex] = createSignal(0)
+  // The focused row is told by its key, so rows that arrive late don't move focus to another one.
+  const [rowKey, setRowKey] = createSignal('')
+  // Counts the searches shown, so a new one starts its rows at their first card.
+  const [gen, setGen] = createSignal(0)
+  // How much taller each row is while its focused card is open, as {rowKey: px}.
+  const [grows, setGrows] = createSignal({})
+  const [backItem, setBackItem] = createSignal(null)
   const [scroll, setScroll] = createSignal(0)
   const [recent, setRecent] = createSignal([])
   const [recentCur, setRecentCur] = createSignal(0)
@@ -214,20 +119,27 @@ export default function Search(props) {
   const shift18 = cssShift(18)
   const shift24 = cssShift(24)
   const shift28 = cssShift(28)
-  const my = { req: 0, smartReq: 0, gameLibs: [], hasLiveTv: false, names: [], remote: null, onRequests: false }
+  const my = { req: 0, smartReq: 0, gameLibs: [], hasLiveTv: false, names: [], remote: null, onRequests: false, curs: {} }
   let self = null
   let kb = null
   let tabsRef = null
   let gridRef = null
   const rowRefs = {}
-  // The result card focus is on, for the menu a held OK opens.
-  let heldCard = null
 
   const t = () => theme()
   const left = () => (navOnLeft() ? 78 : 0)
   // Music playing behind the screens hangs its pill under the top nav, so the page starts lower.
   const musicTop = () => (audio.active && !navOnLeft() ? MUSIC_BAR_OFFSET : 0)
-  const cardCtx = createMemo(() => ({ unified: unified(), settings: settings.all() }))
+  // The results look like Home's All rows.
+  const s = createMemo(() => {
+    const all = settings.all()
+    return rowSettings(all, rowTypesOf(all), '')
+  })
+  const mediaLook = createMemo(() => {
+    const base = homeLook(s())
+    const inset = left() + 60
+    return { ...base, left: navOnLeft(), inset, clipX: inset - base.pad, viewW: 1920 - (inset - base.pad), spacing: 16 }
+  })
   const middle = () => left() + (1920 - left()) / 2
   const fieldX = () => middle() - FIELD.w / 2
   const fieldLit = () => zone() === 'field' || zone() === 'voice' || kbOpen() || nativeOpen()
@@ -243,8 +155,8 @@ export default function Search(props) {
     groups().forEach((g) => list.push({ id: g.key, label: `${g.title}: ${g.items.length}` }))
     return list
   })
-  // The All and Seerr tabs are rows, every other tab a grid.
-  const inRows = () => activeTab() === 'all' || activeTab() === 'seerr'
+  // Every tab is rows but Games, which is a grid.
+  const inRows = () => activeTab() !== 'games'
   // The All tab: Smart Search first, then the type groups, then Seerr, then games.
   const allRows = () => {
     const raw = []
@@ -262,77 +174,75 @@ export default function Search(props) {
     const titles = { top: $L('Most relevant'), movie: $L('Movies'), tv: $L('TV Shows') }
     return seerrSections(seerrResults()).map((sec) => ({ id: `seerr-${sec.key}`, title: titles[sec.key], items: sec.items, kind: 'seerr' }))
   }
+  const groupRow = () => {
+    const g = groups().find((x) => x.key === activeTab())
+    return g ? [{ id: g.key, title: g.title, items: g.items, kind: 'jellyfin' }] : []
+  }
+  const gameRow = (r, i) => {
+    const cards = gameCards(r.items)
+    let x = 0
+    let cardH = 0
+    cards.forEach((c) => {
+      c.x = x + 12
+      x += stepOf(c)
+      cardH = Math.max(cardH, c.h + 24)
+    })
+    const h = 107 + cardH
+    return {
+      i,
+      h,
+      gap: ROW_GAP,
+      kind: 'game',
+      cards,
+      contentW: Math.max(0, x - CARD_GAP),
+      title: r.title,
+      titleFont: fontFor(r.title, 'bold'),
+      count: ` (${r.items.length})`,
+      countFont: uiFont(),
+      countX: left() + 60 + textWidth(r.title, 22, 'bold'),
+    }
+  }
+  // A row's cards are built again only when its titles or the look change, so a later answer
+  // (Seerr, games, Smart Search) leaves the focused card where it is.
+  let built = {}
+  const mediaRow = (key, r) => {
+    const look = mediaLook()
+    const set = s()
+    const uni = unified()
+    const ids = r.items.map((it) => it.Id || `${it.mediaType}-${it.id}`).join()
+    const was = built[key]
+    if (was && was.ids === ids && was.title === r.title && was.look === look && was.set === set && was.uni === uni) return was.row
+    const row = searchRow(r, look, set, uni)
+    built[key] = { ids, title: r.title, look, set, uni, row }
+    return row
+  }
   const rows = createMemo(() => {
-    const raw = activeTab() === 'seerr' ? seerrRows() : allRows()
-    const serverUrl = getServerUrl()
-    const watched = t().badgeWatched
-    const ctx = cardCtx()
-    const lft = left()
+    const raw = activeTab() === 'all' ? allRows() : activeTab() === 'seerr' ? seerrRows() : activeTab() === 'games' ? [] : groupRow()
+    const g = gen()
     return raw.map((r, i) => {
-      const cards = cardsFor(r.kind, r.items, serverUrl, watched, ctx)
-      let x = 0
-      let cardH = 0
-      // A row is as tall as the tallest card it has built, so hs[n - 1] is its height with n built.
-      const hs = []
-      cards.forEach((c) => {
-        c.x = x + (c.kind === 'game' ? 12 : 0)
-        x += stepOf(c)
-        cardH = Math.max(cardH, c.kind === 'game' ? c.h + 24 : c.h)
-        hs.push(107 + cardH)
-      })
-      const h = 107 + cardH
-      // An unmounted row holds its place with one hidden card of its first item's shape, whose
-      // title and subtitle are both a blank line.
-      const shape = r.kind === 'jellyfin' ? SHAPES[aspectClassForType(r.items[0] && r.items[0].Type)] : SHAPES.poster
-      return {
-        key: r.id,
-        i,
-        h,
-        hs,
-        ph: r.kind === 'game' ? h : 107 + shape.imgH + 76,
-        kind: r.kind,
-        cards,
-        contentW: Math.max(0, x - CARD_GAP),
-        title: r.title,
-        titleFont: fontFor(r.title, 'bold'),
-        count: ` (${r.items.length})`,
-        countFont: uiFont(),
-        countX: lft + 60 + textWidth(r.title, 22, 'bold'),
-      }
+      const key = `${g}:${r.id}`
+      if (r.kind === 'game') return { ...gameRow(r, i), key, listKey: key }
+      // The box carries the space under the row.
+      const shaped = mediaRow(key, r)
+      return { ...shaped, listKey: key, i, h: shaped.box.h, gap: 0 }
     })
   })
-  // Where each row starts, with the rows near focus at their own height and the rest at their
-  // placeholder's.
-  const activeRow = () => Math.min(rowIndex(), Math.max(0, rows().length - 1))
-  const rowHeights = createMemo(() => {
-    const g = grown()
-    return rows().map((r) => r.hs[(g[r.key] || initialCardCount(r.cards.length)) - 1] || 107)
-  })
+  const activeRow = () => Math.max(0, rows().findIndex((r) => r.listKey === rowKey()))
   const rowTops = createMemo(() => {
-    const active = activeRow()
-    const heights = rowHeights()
+    const g = grows()
     let y = CONTENT_Y
     return rows().map((r) => {
       const top = y
-      y += (Math.abs(r.i - active) <= 1 ? heights[r.i] : r.ph) + ROW_GAP
+      y += r.h + (g[r.listKey] || 0) + r.gap
       return top
     })
   })
+  const rowBottom = (r) => rowTops()[r.i] + r.h + (grows()[r.listKey] || 0)
   const grid = createMemo(() => {
-    let kind = 'jellyfin'
-    let items = null
-    if (inRows()) return null
-    if (activeTab() === 'games') {
-      kind = 'game'
-      items = gameResults()
-    } else {
-      const group = groups().find((g) => g.key === activeTab())
-      items = group ? group.items : null
-    }
-    if (!items) return null
-    const cards = cardsFor(kind, items, getServerUrl(), t().badgeWatched, cardCtx())
+    if (inRows() || !gameResults().length) return null
+    const cards = gameCards(gameResults())
     const lft = left()
-    const cellW = (cards[0] ? cards[0].w : 157) + CARD_GAP
+    const cellW = cards[0].w + CARD_GAP
     const columns = Math.max(1, Math.floor((1920 - lft - 120 + CARD_GAP) / cellW))
     // Each wrapped line is as tall as its tallest card, 30 apart.
     let y = GRID_Y
@@ -345,18 +255,18 @@ export default function Search(props) {
       })
       y += lineH + 30
     }
-    return { key: `${activeTab()}-${cards.length}`, kind, cards, columns, bottom: y - 30 }
+    return { key: `games-${cards.length}`, kind: 'game', cards, columns, bottom: y - 30 }
   })
   const gridShown = () => (hasResults() && !inRows() && grid() ? grid().key : '')
   const rowList = () => (hasResults() && inRows() ? rows() : [])
-  const rowsKeyed = keyed(rowList, (r) => r.key)
+  const rowsKeyed = keyed(rowList, (r) => r.listKey)
   const showRecent = () => !hasResults() && !loading() && query().trim().length < MIN_SEARCH_LENGTH && recent().length > 0
   const contentH = () => {
     if (gridShown()) return musicTop() + grid().bottom + 28 + 60
     const list = rowList()
     const last = list[list.length - 1]
     if (!last) return 1080
-    return musicTop() + rowTops()[last.i] + (Math.abs(last.i - activeRow()) <= 1 ? rowHeights()[last.i] : last.ph) + ROW_GAP + 60
+    return musicTop() + rowBottom(last) + last.gap + 60
   }
   const message = createMemo(() => {
     if (hasResults() || showRecent()) return null
@@ -408,8 +318,8 @@ export default function Search(props) {
     if (kbOpen()) return kb && kb.setFocus()
     if (zone() === 'tabs' && hasResults() && tabsRef) return tabsRef.setFocus()
     if (zone() === 'content' && hasResults()) {
-      const row = rows()[rowIndex()]
-      const el = inRows() ? row && rowRefs[row.key] : gridRef
+      const row = rows()[activeRow()]
+      const el = inRows() ? row && rowRefs[row.listKey] : gridRef
       if (el) return el.setFocus()
     }
     if (zone() === 'recent' && !showRecent()) setZoneSig('field')
@@ -463,17 +373,41 @@ export default function Search(props) {
     })
     return best ? best.id : 'all'
   }
+  // Coming into a row lands on its first card when Remember Card in Row is off.
+  const enterRow = (key) => {
+    setRowKey(key)
+    const el = rowRefs[key]
+    if (el && el.focusIndex && settings.get('rememberRowCard') === false) el.focusIndex(0)
+  }
   const focusContent = () => {
-    if (inRows()) {
-      keepLayout()
-      setRowIndex(0)
-    }
+    if (inRows()) enterRow(rows()[0] ? rows()[0].listKey : '')
     setZoneSig('content')
     focusZone()
   }
   const revealY = (contentTop, contentBottom) => {
     setScroll(focusScroll(scroll(), contentTop + musicTop(), contentBottom + musicTop(), contentH()))
   }
+  // The focused row keeps clear of the top and the bottom, also as it grows or rows arrive above it.
+  createEffect(() => {
+    if (zone() !== 'content' || !inRows()) return
+    const row = rows()[activeRow()]
+    if (!row) return
+    const top = rowTops()[row.i] + musicTop()
+    const bottom = rowBottom(row) + musicTop()
+    const height = contentH()
+    setScroll(rowScroll(untrack(scroll), top, bottom, height))
+  })
+  // A row that leaves with focus on it, as Smart Search clearing, hands focus to the first.
+  createEffect(
+    on(rows, (list) => {
+      if (zone() !== 'content' || !inRows() || !list.length || list.some((r) => r.listKey === rowKey())) return
+      setRowKey(list[0].listKey)
+      later(focusZone, 0)
+    }, { defer: true }),
+  )
+  // A backdrop from the last search shouldn't sit behind no results, the empty page or another tab.
+  createEffect(on([query, activeTab], () => setBackItem(null), { defer: true }))
+  const backdrop = () => (hasResults() && s().showHomeBackdrop !== false ? backdropFor(backItem()) : '')
 
   let debounce = null
   let smartDebounce = null
@@ -497,7 +431,7 @@ export default function Search(props) {
       setSeerrResults([])
       setGameResults([])
       setGrown({})
-      setRowIndex(0)
+      setRowKey('')
       setScroll(0)
     })
   }
@@ -548,8 +482,12 @@ export default function Search(props) {
       batch(() => {
         setUnified(uni)
         showResults(people || [])
+        setGen(gen() + 1)
+        my.curs = {}
+        built = {}
+        setGrows({})
         setGrown({})
-        setRowIndex(0)
+        setRowKey('')
         setScroll(0)
         setLoading(false)
         // A new query always starts on All.
@@ -720,41 +658,27 @@ export default function Search(props) {
     if (id === activeTab()) return
     batch(() => {
       setActiveTab(id)
-      setRowIndex(0)
+      setRowKey('')
       setScroll(Math.max(0, Math.min(scroll(), Math.max(0, contentH() - 1080))))
     })
   }
-  // A move between rows scrolls against the old layout, and the rows settle into the new window
-  // after.
-  let oldLayout = null
-  const keepLayout = () => {
-    oldLayout = { tops: rowTops(), contentH: contentH() }
+  const stepRow = (by) => {
+    const next = rows()[activeRow() + by]
+    if (!next) return false
+    enterRow(next.listKey)
+    focusZone()
+    return true
   }
-  const onRowFocus = (index, cardIndex) => {
-    const old = oldLayout
-    oldLayout = null
-    setRowIndex(index)
-    const row = rows()[index]
-    const card = row && row.cards[cardIndex]
-    heldCard = card || null
-    if (!card) return
-    const top = (old ? old.tops : rowTops())[index] + 77
-    setScroll(focusScroll(scroll(), top + musicTop(), top + card.h + musicTop(), old ? old.contentH : contentH()))
+  const openGame = (card) => {
+    const game = card.raw
+    router.to(gamePath(resolveGameLibraryId(game._library), game.id), { game })
   }
-  const openCard = (card) => {
-    if (card.kind === 'seerr') return openSeerrItem(router, card.raw)
-    if (card.kind === 'game') {
-      const game = card.raw
-      return router.to(gamePath(resolveGameLibraryId(game._library), game.id), { game })
-    }
+  // A Seerr card opens by what Seerr sent, a library one as itself.
+  const openResult = (kind, card) => {
+    if (kind === 'seerr') return openSeerrItem(router, card.raw._source)
     const [path, data] = routeForItem(card.raw)
     router.to(path, data)
   }
-  // Holding OK on a library result opens its menu. A Seerr or game result has none.
-  const hold = menuHold(
-    () => (heldCard && heldCard.kind === 'jellyfin' ? heldCard.raw : null),
-    () => heldCard && openCard(heldCard),
-  )
   const navLeft = () => navOnLeft() && focusNav()
   const firstLine = () => recentChips().filter((c) => c.y === CHIPS_Y)
 
@@ -787,12 +711,7 @@ export default function Search(props) {
 
   const onUp = () => {
     if (zone() === 'content') {
-      if (inRows() && rowIndex() > 0) {
-        keepLayout()
-        setRowIndex(rowIndex() - 1)
-        focusZone()
-        return true
-      }
+      if (inRows() && stepRow(-1)) return true
       focusAllTab()
       return true
     }
@@ -818,12 +737,7 @@ export default function Search(props) {
     if (zone() === 'voice' && hasResults()) return focusTab(tabUnder(606)) || true
     if (zone() === 'field' || zone() === 'voice') return focusBelowInput() || true
     if (zone() === 'tabs') return focusContent() || true
-    if (zone() === 'content' && inRows() && rowIndex() < rows().length - 1) {
-      keepLayout()
-      setRowIndex(rowIndex() + 1)
-      focusZone()
-      return true
-    }
+    if (zone() === 'content' && inRows() && stepRow(1)) return true
     if (zone() === 'recent') {
       if (recentCur() === -1) {
         const first = firstLine()
@@ -881,6 +795,9 @@ export default function Search(props) {
       onRight={onRight}
       onEnter={onEnter}
     >
+      <view>
+        <BackdropLayer url={backdrop()} blur={s().backdropBlurHome} settleMs={FOCUS_SETTLE_MS} fadeWhileMovingMs={FOCUS_MOVING_FADE_MS} />
+      </view>
       {/* Sized to the content, so the renderer keeps drawing it however far it scrolls. */}
       <view y={musicTop() - scroll()} width={1920} height={Math.max(1080, contentH())}>
         <PillTabs
@@ -894,32 +811,52 @@ export default function Search(props) {
           alpha={hasResults() ? 1 : 0}
           onTabSelect={onTabSelect}
         />
-        <view onCaptureEnter={hold.down} onCaptureEnterRelease={hold.up} onMenu={hold.menu}>
+        <view>
           <For each={rowsKeyed.keys()}>
             {(k) => {
               const row = rowsKeyed.item(k)
-              return (
+              const kind = row().kind
+              let mine
+              const keep = (n) => (mine = rowRefs[k] = n)
+              onCleanup(() => rowRefs[k] === mine && delete rowRefs[k])
+              const near = () => Math.abs(row().i - activeRow()) <= 2
+              return kind === 'game' ? (
                 <SearchRow
-                  ref={(n) => (rowRefs[k] = n)}
+                  ref={keep}
                   y={rowTops()[row().i]}
                   row={row()}
                   rowIndex={row().i}
-                  mounted={Math.abs(row().i - activeRow()) <= 1}
+                  mounted={near()}
                   left={left()}
                   grownCount={grown()[k] || 0}
-                  onRowFocus={onRowFocus}
+                  onRowFocus={() => setRowKey(k)}
                   onRowGrow={(key, count) => setGrown({ ...untrack(grown), [key]: count })}
                   onRowSelect={(ri, ci) => {
-                    const r = rows()[ri]
-                    const card = r && r.cards[ci]
-                    if (card) openCard(card)
+                    const card = rows()[ri] && rows()[ri].cards[ci]
+                    if (card) openGame(card)
                   }}
                 />
+              ) : (
+                <Show when={near()}>
+                  <MediaRow
+                    ref={keep}
+                    startIndex={my.curs[k] || 0}
+                    y={rowTops()[row().i] || 0}
+                    row={row()}
+                    box={row().box}
+                    look={mediaLook()}
+                    leftNav={navOnLeft()}
+                    onRowFocus={(card) => k === (rows()[activeRow()] || {}).listKey && setBackItem(card.raw)}
+                    onRowCur={(key, index) => (my.curs[k] = index)}
+                    onRowSelect={(card) => openResult(kind, card)}
+                    onRowGrow={(key, h) => (untrack(grows)[k] || 0) !== h && setGrows({ ...untrack(grows), [k]: h })}
+                  />
+                </Show>
               )
             }}
           </For>
         </view>
-        <view onCaptureEnter={hold.down} onCaptureEnterRelease={hold.up} onMenu={hold.menu}>
+        <view>
           <Show when={gridShown()} keyed>
             {() => (
               <Kept gone={() => (gridRef = null)}>
@@ -928,12 +865,11 @@ export default function Search(props) {
                   grid={grid()}
                   onGridFocus={(index) => {
                     const card = grid() && grid().cards[index]
-                    heldCard = card || null
                     if (card) revealY(card.y, card.y + card.h)
                   }}
                   onGridSelect={(index) => {
                     const card = grid() && grid().cards[index]
-                    if (card) openCard(card)
+                    if (card) openGame(card)
                   }}
                 />
               </Kept>
