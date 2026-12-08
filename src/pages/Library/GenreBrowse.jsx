@@ -15,11 +15,17 @@ import { reactive } from '../../state/reactive.js'
 import { router } from '../../app/router.js'
 import { focusNav } from '../../app/focus.js'
 import { api, getServerUrl } from '../../services/jellyfinApi.js'
+import { getStore } from '../../state/store.js'
+import { getFromStorage } from '../../services/storage.js'
+import { pickStyleLibrary } from '../../utils/styleLibrary.js'
+import { libraryPosterSize } from '../../utils/gridChrome.js'
+import { savedSortOrder, sortField, sortLabel } from '../../utils/librarySorts.js'
+import { gridMetrics, tileArt } from './libraryModel.js'
 import * as connectionPool from '../../services/connectionPool.js'
 import { getActiveParentalFilter } from '../../services/parentalControls.js'
 import { withoutBlocked } from '../../utils/parentalFilter.js'
 import { BATCH, createSparse, isRangeLoaded, missingBatches, placePage, unloadDistant } from './sparsePages.js'
-import { getBackdropId, getImageUrl, getPrimaryImageId } from '../../utils/helpers.js'
+import { getBackdropId, getImageUrl } from '../../utils/helpers.js'
 import { routeForItem } from '../../state/libraryRoutes.js'
 import { menuHold } from '../../ui/components/modals/menuHold.js'
 import * as settings from '../../state/settings.js'
@@ -28,6 +34,7 @@ import { LETTERS } from '../../utils/gridChrome.js'
 // One genre's movies and shows across the libraries (/genrebrowse/:id with genreName, which a genre
 // card on Home opens, or with genre, a multi server genre from Genres). The grid holds every title at
 // its server position and reads the pages it shows, so it can jump anywhere and let go of what it left.
+// Its cards and starting sort are the movies library's, or the shows one's when the genre holds no movie.
 const SORT_OPTIONS = [
   { key: 'SortName,Ascending', label: 'Name (A-Z)' },
   { key: 'SortName,Descending', label: 'Name (Z-A)' },
@@ -36,14 +43,10 @@ const SORT_OPTIONS = [
   { key: 'PremiereDate,Descending', label: 'Release Date' },
   { key: 'Random,Ascending', label: 'Random' },
 ]
-const FILTER_OPTIONS = [
-  { key: 'all', label: 'All' },
-  { key: 'Movie', label: 'Movies' },
-  { key: 'Series', label: 'TV Shows' },
-]
 const VIEW_H = 787
-const COLS = 9
-const TILE_H = 380
+// The grid's place, the Library's own.
+const GRID_X = 87
+const GRID_W = 1746
 const UNLOAD_EVERY = 500
 const COVER = { resizeMode: { type: 'cover' } }
 
@@ -53,6 +56,9 @@ export default function GenreBrowse(props) {
     texts: [],
     cards: [],
     opts: {},
+    cols: 1,
+    tileW: 0,
+    tileH: 0,
     loading: true,
     backdrop: '',
     emptyText: '',
@@ -60,7 +66,7 @@ export default function GenreBrowse(props) {
     panelTitle: '',
     panelRows: [],
   })
-  const my = { sort: SORT_OPTIONS[0].key, filter: 'all', letter: null, items: [], zone: 'chrome', gen: 0 }
+  const my = { sort: SORT_OPTIONS[0].key, letter: null, items: [], zone: 'chrome', gen: 0, imageType: 'poster', showText: true, metrics: null }
   let chromeRef = null
   let grid = null
   let panelRef = null
@@ -92,15 +98,14 @@ export default function GenreBrowse(props) {
   }
   const params = (start) => {
     const group = !!settings.get('groupItemsIntoCollections')
-    const [field, order] = my.sort.split(',')
+    const [key, order] = my.sort.split(',')
     const p = {
-      StartIndex: start, Limit: BATCH, SortBy: field, SortOrder: order, Recursive: true, Genres: my.genre,
+      StartIndex: start, Limit: BATCH, SortBy: sortField(key), SortOrder: order, Recursive: true, Genres: my.genre,
       EnableTotalRecordCount: true, CollapseBoxSetItems: group, ExcludeItemTypes: 'Playlist,Episode,Season,Folder',
       Fields: 'ProductionYear,ImageTags,BackdropImageTags,ParentBackdropImageTags,ParentBackdropItemId,SeriesId,SeriesPrimaryImageTag,UserData,OfficialRating',
     }
     if (props.libraryId) p.ParentId = props.libraryId
-    if (my.filter !== 'all') p.IncludeItemTypes = group && (my.filter === 'Movie' || my.filter === 'Series') ? `${my.filter},BoxSet` : my.filter
-    else p.IncludeItemTypes = group ? 'Movie,Series,BoxSet' : 'Movie,Series'
+    p.IncludeItemTypes = group ? 'Movie,Series,BoxSet' : 'Movie,Series'
     if (my.letter === '#') p.NameLessThan = 'A'
     else if (my.letter) p.NameStartsWith = my.letter
     return p
@@ -170,8 +175,8 @@ export default function GenreBrowse(props) {
   const ensureLoaded = () => {
     if (!grid || st.loading) return
     const first = grid.first()
-    const from = Math.max(0, first - 1) * COLS
-    const to = (first + Math.ceil(VIEW_H / TILE_H) + 1) * COLS
+    const from = Math.max(0, first - 1) * my.metrics.cols
+    const to = (first + Math.ceil(VIEW_H / my.metrics.tileH) + 1) * my.metrics.cols
     if (my.compact) {
       if (my.rawFetched < my.total && my.items.length < to) loadItems(my.rawFetched, false)
       return
@@ -185,24 +190,50 @@ export default function GenreBrowse(props) {
       if (unloadDistant(s, mark)) show()
     }
   }
+  // How the style library shows its titles: the art, its size and whether names sit under it, and its sort.
+  const followLibrary = async () => {
+    let id = props.libraryId
+    if (!id) {
+      const movies = await fetchItems({ Genres: my.genre, Recursive: true, IncludeItemTypes: 'Movie', Limit: 1, EnableTotalRecordCount: true })
+        .then((r) => !!(r && (r.TotalRecordCount || (r.Items && r.Items.length))), () => true)
+      const lib = pickStyleLibrary(getStore().libraries, movies ? 'movies' : 'tvshows')
+      id = lib && lib.Id
+    }
+    const [imageType, size, cardText, sortKey, sortOrder] = id
+      ? await Promise.all(['imageType', 'imageSize', 'cardText', 'sortKey', 'sortOrder'].map((k) => getFromStorage(`library_${k}_${id}`))).catch(() => [])
+      : []
+    my.imageType = imageType || 'poster'
+    my.showText = cardText ? cardText !== 'off' : settings.get('libraryCardTitles') !== false
+    // My Rating is a list the plugin serves, which this grid doesn't read.
+    const key = sortKey && sortKey !== 'MyRating' && sortKey !== 'FoldersFirst' ? sortKey : 'SortName'
+    my.sort = `${key},${savedSortOrder(sortKey === key ? sortOrder : '', key)}`
+    my.metrics = gridMetrics({
+      imageType: my.imageType, size: size || libraryPosterSize(settings.all(), false), gridWidth: GRID_W, viewH: VIEW_H,
+      showText: my.showText, hasSubtitles: true, horizontal: false,
+    })
+  }
   const cardFor = (it, i) => {
-    const id = getPrimaryImageId(it)
-    const title = fitText(it.Name || '', 16, 'medium', 171)
+    const cardW = my.metrics.cardW
+    const title = fitText(it.Name || '', 19, 'bold', cardW)
     const year = it.ProductionYear ? String(it.ProductionYear) : ''
     return {
-      key: it.Id + '-' + i, idx: i, image: id ? getImageUrl(it._serverUrl || getServerUrl(), id, 'Primary', { maxHeight: 300, quality: 80 }) : '',
-      icon: 'lib_movie', title, titleFont: fontFor(title, 'medium'), subtitle: year, subtitleFont: uiFont(),
+      key: it.Id + '-' + i, idx: i, image: tileArt(it, my.imageType, it._serverUrl || getServerUrl(), my.metrics.bannerWidth),
+      icon: 'lib_movie', title, titleFont: fontFor(title, 'bold'), subtitle: year, subtitleFont: uiFont(),
       fav: false, played: !!(it.UserData && it.UserData.Played), clip: null, raw: it,
     }
   }
   const show = () => {
     const t = theme()
     batch(() => {
+      const m = my.metrics
+      st.cols = m.cols
+      st.tileW = m.tileW
+      st.tileH = m.tileH
       st.opts = {
-        cellW: 211, cellH: 380, padX: 10, padY: 10, cardW: 177, cardH: 276 + 70, posterH: 276, showText: true, ms: focusMs(200),
-        slide: slideMs(200), artBg: t.os(0.05), mutedIcon: t.os(0.3), favY: 8, boldFont: uiFont('bold'),
-        watchedBg: t.badgeWatched, onBadge: t.onBadge, tSize: 16, tY: 13.9, tLh: 33, sSize: 14, sY: 50.9, sLh: 33,
-        loadingBg: t.os(0.07), titleColor: t.onSurface, subColor: t.os(0.6),
+        cellW: m.tileW, cellH: m.tileH, padX: m.padX, padY: m.padY, cardW: m.cardW, cardH: m.cardH, posterH: m.posterH,
+        showText: my.showText, ms: focusMs(200), slide: slideMs(200), artBg: t.os(0.05), mutedIcon: t.os(0.3), favY: 8,
+        boldFont: uiFont('bold'), watchedBg: t.badgeWatched, onBadge: t.onBadge, loadingBg: t.os(0.07),
+        titleColor: t.onSurface, subColor: t.os(0.6),
       }
       // Cards are made once per title and kept, since a page landing rebuilds the whole list.
       const cache = my.cache
@@ -221,8 +252,9 @@ export default function GenreBrowse(props) {
   }
   const chrome = () => {
     const sort = SORT_OPTIONS.find((o) => o.key === my.sort)
-    const filter = FILTER_OPTIONS.find((o) => o.key === my.filter)
-    let sub = `${sort ? $L(sort.label) : ''} • ${filter ? $L(filter.label) : ''}`
+    // The library's sort can be one this list doesn't offer, which then goes by its own name.
+    const sortName = sort ? $L(sort.label) : sortLabel(my.sort.split(',')[0])
+    let sub = sortName
     if (my.letter) sub += ` • ${$L('Starting with "{letter}"').replace('{letter}', my.letter)}`
     const count = `${Math.max(0, (my.total || 0) - (my.blocked || 0))} ${$L('items')}`
     const t = theme()
@@ -242,11 +274,8 @@ export default function GenreBrowse(props) {
         next: { down: 'out' },
       }
     }
-    const controls = [
-      button('sort', 'lib_sort', sort ? $L(sort.label) : '', 48),
-      button('filter', 'lib_show', filter ? $L(filter.label) : '', 48 + 143 + 16),
-    ]
-    let x = 369.7
+    const controls = [button('sort', 'lib_sort', sortName, 48)]
+    let x = 48 + controls[0].w + 16
     LETTERS.forEach((l) => {
       const active = my.letter === l
       controls.push({
@@ -269,15 +298,13 @@ export default function GenreBrowse(props) {
   // A pick applies right away and the dialog stays up until Back, like the library's sort panel.
   const openPanel = (which) => {
     const keep = st.panel === which
-    const list = which === 'sort' ? SORT_OPTIONS : FILTER_OPTIONS
-    const cur = which === 'sort' ? my.sort : my.filter
     batch(() => {
       st.panel = which
-      st.panelTitle = which === 'sort' ? $L('Sort By') : $L('Filter')
-      st.panelRows = list.map((o) => ({ kind: 'radio', id: which + '-' + o.key, value: o.key, label: $L(o.label), selected: o.key === cur }))
+      st.panelTitle = $L('Sort By')
+      st.panelRows = SORT_OPTIONS.map((o) => ({ kind: 'radio', id: 'sort-' + o.key, value: o.key, label: $L(o.label), selected: o.key === my.sort }))
     })
     if (!keep && panelRef) {
-      panelRef.select(which + '-' + cur)
+      panelRef.select('sort-' + (SORT_OPTIONS.some((o) => o.key === my.sort) ? my.sort : SORT_OPTIONS[0].key))
       focusZone()
     }
   }
@@ -315,6 +342,7 @@ export default function GenreBrowse(props) {
         my.genre = ''
       }
     }
+    await followLibrary()
     reload()
     focusZone()
   })
@@ -388,17 +416,16 @@ export default function GenreBrowse(props) {
           }}
         </For>
       </view>
-      <view x={20} y={283} width={1880} height={VIEW_H} clipping onCaptureEnter={hold.down} onCaptureEnterRelease={hold.up} onMenu={hold.menu}>
+      <view x={GRID_X} y={283} width={GRID_W} height={VIEW_H} clipping onCaptureEnter={hold.down} onCaptureEnterRelease={hold.up} onMenu={hold.menu}>
         <Show when={st.cards.length}>
           <Kept gone={() => (grid = null)}>
             <Grid
               ref={(n) => (grid = n)}
               items={st.cards}
               tile={LibraryTile}
-              cols={COLS}
-              tileW={211}
-              tileH={TILE_H}
-              gap={20}
+              cols={st.cols}
+              tileW={st.tileW}
+              tileH={st.tileH}
               viewH={VIEW_H}
               opts={st.opts}
               slideMs={st.opts.slide}
@@ -432,7 +459,7 @@ export default function GenreBrowse(props) {
           return true
         }}
         onChromeSelect={(id, c) => {
-          if (id === 'sort' || id === 'filter') return openPanel(id)
+          if (id === 'sort') return openPanel(id)
           if (c.kind === 'letter') {
             my.letter = c.letter === my.letter ? null : c.letter
             reload()
@@ -448,8 +475,7 @@ export default function GenreBrowse(props) {
               rows={st.panelRows}
               narrow
               onPanelSelect={(r) => {
-                if (st.panel === 'sort') my.sort = r.value
-                else my.filter = r.value
+                my.sort = r.value
                 reload()
                 openPanel(st.panel)
               }}

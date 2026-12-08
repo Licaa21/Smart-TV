@@ -34,7 +34,7 @@ import { readSharedTitles, readsEveryTitle } from '../../services/mergedTitleRea
 import { getFromStorage, saveToStorage } from '../../services/storage.js'
 import { withoutBlockedItems } from '../../services/parentalControls.js'
 import * as userDataSync from '../../services/userDataSync.js'
-import { getImageUrl, getPrimaryImageId } from '../../utils/helpers.js'
+import { getImageUrl } from '../../utils/helpers.js'
 import { showsVideoBadge, videoBadgeDuration } from '../../utils/videoCardBadge.js'
 import { foldForSearch } from '../../utils/accentFolding.js'
 import { formatInlineTitle } from '../../utils/originalTitle.js'
@@ -52,7 +52,7 @@ import { playQueue } from '../Music/music.js'
 import { menuHold } from '../../ui/components/modals/menuHold.js'
 import {
   DIRECTORY_TYPES, FACET_PAGE, FILTER_FIELDS, FOLDER_DETAIL_TYPES, IMAGE_TYPE_OPTIONS, MUSIC_CONTENT_TYPES, SERIES_STATUS_BY_KEY,
-  cardSubtitle, displayPanelRows, excludeTypesFor, gridMetrics, groupPanelRows, itemTypesFor, playedLabel,
+  cardSubtitle, displayPanelRows, excludeTypesFor, gridMetrics, groupPanelRows, itemTypesFor, playedLabel, tileArt,
   libraryPaging, sortPanelRows, statusFiltersFor,
 } from './libraryModel.js'
 
@@ -810,26 +810,12 @@ export default function Library(props) {
     const subtitle = f.showText ? fitText((cardSubtitle(it, folder, f.detailed) || '').replace(/\s+/g, ' '), 17, 'regular', cardW) : ''
     const title = fitText(formatInlineTitle(it.Name || '', it.OriginalTitle, f.originalTitleMode), 19, 'bold', cardW)
     const server = it._serverUrl || my.server
-    let id = getPrimaryImageId(it)
-    let type = 'Primary'
-    if (f.imageType === 'thumbnail' && it.ImageTags && it.ImageTags.Thumb) {
-      id = it.Id
-      type = 'Thumb'
-    } else if (f.imageType === 'banner') {
-      // Cropping a portrait poster down to a banner loses the most, so it comes last.
-      const wide = ['Banner', 'Backdrop', 'Thumb'].find((t) => (t === 'Backdrop' ? it.BackdropImageTags && it.BackdropImageTags.length : it.ImageTags && it.ImageTags[t]))
-      if (wide) {
-        id = it.Id
-        type = wide
-      }
-    }
-    const opts = f.imageType === 'banner' ? { maxWidth: my.metrics.bannerWidth, quality: 70 } : { maxHeight: 300, quality: 70 }
     const ud = it.UserData || {}
     const clip = showsVideoBadge(it) ? videoBadgeDuration(it) : null
     return {
       key: it.Id + '-' + i,
       idx: i,
-      image: id ? getImageUrl(server, id, type, opts) : '',
+      image: tileArt(it, f.imageType, server, my.metrics.bannerWidth),
       icon: folder ? 'lib_folder' : 'lib_movie',
       title,
       titleFont: fontFor(title, 'bold'),

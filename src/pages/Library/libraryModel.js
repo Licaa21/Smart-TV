@@ -2,7 +2,7 @@
 // for, the line under a card, how big its cards are, and the rows of the Sort & Filter, Display and
 // Group By dialogs.
 import $L from '../../services/i18n.js'
-import { formatDuration, videoResolutionLabel } from '../../utils/helpers.js'
+import { formatDuration, getImageUrl, getPrimaryImageId, videoResolutionLabel } from '../../utils/helpers.js'
 import { FOCUS_SCALE, POSTER_HEIGHTS, POSTER_SIZE_OPTIONS, focusOverhang, horizontalCellPad } from '../../utils/gridChrome.js'
 import { facetRows } from '../../utils/libraryFilters.js'
 import { LIBRARY_GROUP_OPTIONS, groupByLabel } from '../../utils/libraryGroupBy.js'
@@ -212,6 +212,24 @@ export const gridMetrics = ({ imageType, size, gridWidth, viewH, showText, hasSu
     cols: layout.columns, tileW: layout.tileWidth, tileH: layout.rowHeight, cardW: layout.tileWidth - padX * 2,
     posterH, cardH, padX, padY, bannerWidth, banner, wide, minW, minH,
   }
+}
+
+// The picture a grid card shows for the Image Type in use, asked for at the size it draws.
+export const tileArt = (it, imageType, server, bannerWidth) => {
+  let id = getPrimaryImageId(it)
+  let type = 'Primary'
+  if (imageType === 'thumbnail' && it.ImageTags && it.ImageTags.Thumb) {
+    id = it.Id
+    type = 'Thumb'
+  } else if (imageType === 'banner') {
+    // Cropping a portrait poster down to a banner loses the most, so it comes last.
+    const wide = ['Banner', 'Backdrop', 'Thumb'].find((t) => (t === 'Backdrop' ? it.BackdropImageTags && it.BackdropImageTags.length : it.ImageTags && it.ImageTags[t]))
+    if (wide) {
+      id = it.Id
+      type = wide
+    }
+  }
+  return id ? getImageUrl(server, id, type, imageType === 'banner' ? { maxWidth: bannerWidth, quality: 70 } : { maxHeight: 300, quality: 70 }) : ''
 }
 
 // What a closed section says it is holding. One choice reads by name, several read as a count,
