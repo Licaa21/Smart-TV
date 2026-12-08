@@ -39,6 +39,7 @@ import { getApiForItem } from '../../services/connectionPool.js'
 import * as playback from '../../services/playback.js'
 import { audioStartNeedsServer } from '../../utils/audioStartPlan.js'
 import { audioMatches } from './audioCheck.js'
+import { describeHlsManifest } from '../../utils/hlsManifestProbe.js'
 import * as serverSocket from '../../services/serverSocket.js'
 import serverLogger from '../../services/serverLogger.js'
 import {
@@ -930,7 +931,7 @@ export default function Player(props) {
       ...(tracks || {}),
     })
     if (!gone) engine.setZoom(s.zoomMode, my.aspect)
-    if (!gone && tizen) checkAudioLater()
+    if (!gone && engine.usesAvplay()) checkAudioLater()
   }
   function checkAudioLater(lenient) {
     clearTimeout(my.audioCheckTimer)
@@ -3000,6 +3001,10 @@ export default function Player(props) {
     }
     console.error('[player] playback error', err)
     serverLogger.playbackError('Playback: failed to load media', { code: err.code, type: err.type, message: err.message, playMethod: info.playMethod, step: step.step })
+    // A refused stream gives a bare error code, so the playlist the TV was offered goes in the report too.
+    if (tizen && info.playMethod === PM.Transcode && !engine.hasMoved() && /\.m3u8/i.test(info.url || '')) {
+      describeHlsManifest(info.url).then((seen) => serverLogger.playbackError('Playback: the playlist the TV refused', seen)).catch(() => {})
+    }
     // An Xbox WebView that won't open an HEVC file says so, and the profile remembers it.
     if (!tizen) notePlaybackError(err, source, info.playMethod)
     try {
