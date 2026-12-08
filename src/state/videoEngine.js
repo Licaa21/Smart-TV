@@ -526,6 +526,7 @@ const applyPendingTracks = () => {
         const now = (tz.avplayGetCurrentTracks().find((t) => t.type === 'AUDIO') || {}).index
         if (now !== at) tz.avplaySelectTrack('AUDIO', at)
         p.audioApplied = true
+        emit('audioNote', { message: 'Audio: initial track set', data: { jellyfinIndex: p.audioIndex, tizenIndex: at, playingIndex: now, switched: now !== at } })
       } else if (expired && p.audioMustApply) {
         // Silo sent the original file for a pick it trusted the player with, so the server sends the track rather
         // than AVPlay guessing at its own numbering.
@@ -542,9 +543,11 @@ const applyPendingTracks = () => {
           }
         }
         p.audioApplied = true
+        emit('audioNote', { fault: true, message: 'Audio: no matching AVPlay track', data: { jellyfinIndex: p.audioIndex, avplayAudioTracks: (info || []).filter((t) => t.type === 'AUDIO') } })
       }
     } catch (e) {
       if (expired && !p.audioApplied) {
+        emit('audioNote', { fault: true, message: 'Audio: initial track switch failed', data: { jellyfinIndex: p.audioIndex, error: (e && e.message) || String(e) } })
         p.audioApplied = true
         if (p.audioMustApply) emit('audioMismatch', p.audioIndex)
       }
@@ -713,7 +716,7 @@ const openAvplay = async (o) => {
     }, SETTLE_MS + 500)
     if (pendingTracks) pendingTracks.deadline = Date.now() + 5000
     if (deferredMs != null) later(runDeferred, 1500)
-    if (postPlayMs > 0 && !o.hold) tz.avplaySeek(avStreamMs(postPlayMs)).catch(() => {})
+    if (postPlayMs > 0 && !o.hold) tz.avplaySeek(avStreamMs(postPlayMs)).catch((e) => emit('resumeRefused', { resumeMs: postPlayMs, error: (e && e.message) || String(e) }))
     applyPendingTracks()
     // One more pass, since some firmware drops selections made this early.
     later(() => {
@@ -1024,6 +1027,19 @@ export const setZoom = (mode0, aspect) => {
   zoom = { mode: mode0 || 'fit', aspect: aspect || null }
   if (mode === 'avplay') applyAvDisplay()
   else applyVideoGeometry()
+}
+
+// Tizen: where AVPlay lists a stream index and which audio track it plays. Null when it can't be asked.
+export const audioNow = (index, streams) => {
+  if (mode !== 'avplay' || !avReady) return null
+  const state = tz.avplayGetState()
+  if (state !== 'PLAYING' && state !== 'PAUSED') return null
+  try {
+    const playing = tz.avplayGetCurrentTracks().find((t) => t.type === 'AUDIO')
+    return { wanted: tzTracks.mapJellyfinTrackToTizen(tz.avplayGetTracks(), streams, 'AUDIO', index), playing: playing ? playing.index : null }
+  } catch (e) {
+    return { wanted: null, playing: null }
+  }
 }
 
 // Switches the audio to a stream index in the player itself, without the server. True when it took.

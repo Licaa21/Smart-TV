@@ -1063,6 +1063,11 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	const audioOnlyRemux = playMethod === PlayMethod.Transcode && isAudioOnlyRemuxTranscode(mediaSource);
 	const reportedPlayMethod = audioOnlyRemux ? PlayMethod.DirectStream : playMethod;
 
+	// A track the player puts right by itself is not worth a re-encode of the picture.
+	if (options.refuseVideoReencode && playMethod === PlayMethod.Transcode && !audioOnlyRemux) {
+		throw Object.assign(new Error('The server would re-encode the picture'), {code: 'REENCODE_REFUSED'});
+	}
+
 	replaceSession({
 		itemId,
 		playSessionId: playbackInfo.PlaySessionId,
@@ -1507,18 +1512,24 @@ export const getNextEpisode = async (item, step = 1) => {
 };
 
 // notNative: the TV can't play the track from the original file itself.
-export const changeAudioStream = async (streamIndex, currentPositionTicks, notNative = false) => {
+export const changeAudioStream = async (streamIndex, currentPositionTicks, notNative = false, {refuseVideoReencode = false} = {}) => {
 	if (!currentSession) return null;
 
 	// Direct play serves the file as it is, which always plays the default audio track whatever
-	// AudioStreamIndex says. A server remux has the same quality and honors the track choice.
+	// AudioStreamIndex says. A server remux has the same quality and honors the track choice. Where the
+	// player is known to open a direct play on the file's first track, going back to that one needs no remux.
+	const fileAudio = (currentSession.mediaSource?.MediaStreams || []).filter((s) => s.Type === 'Audio');
+	const decodable = new Set(currentSession.decodableAudioIndexes || []);
+	const opening = openingAudioStream(fileAudio, (s) => decodable.has(s.Index));
+	const backToFirst = !notNative && currentSession.directPlayOpensFirstAudio && opening?.Index === streamIndex;
 	const newInfo = await getPlaybackInfo(currentSession.itemId, {
 		...currentSession,
 		item: currentSessionItem(),
 		audioStreamIndex: streamIndex,
 		startPositionTicks: currentPositionTicks ?? currentSession.startPositionTicks,
-		enableDirectPlay: false,
-		audioNotNative: notNative === true
+		enableDirectPlay: backToFirst && currentSession.allowDirectPlay ? undefined : false,
+		audioNotNative: notNative === true,
+		refuseVideoReencode
 	});
 
 	return newInfo;

@@ -38,6 +38,7 @@ import { api, getServerType, getServerUrl } from '../../services/jellyfinApi.js'
 import { getApiForItem } from '../../services/connectionPool.js'
 import * as playback from '../../services/playback.js'
 import { audioStartNeedsServer } from '../../utils/audioStartPlan.js'
+import { audioMatches } from './audioCheck.js'
 import * as serverSocket from '../../services/serverSocket.js'
 import serverLogger from '../../services/serverLogger.js'
 import {
@@ -462,6 +463,9 @@ export default function Player(props) {
     if (my.standby) my.standby.forget()
     my.standbyPaused = false
     my.audioAsk = null
+    clearTimeout(my.audioCheckTimer)
+    my.audioAsked = false
+    my.audioReloadedAt = 0
     my.pinVersion = !!picks.pinVersion
     s.error = ''
     s.buffering = true
@@ -593,10 +597,12 @@ export default function Player(props) {
             canDecode: (x) => !/^(truehd|mlp)$/i.test(x.codec || '') && playback.canPlayAudioStreamNatively(asServerAudioStream(x)) })) {
         try {
           const asked = { ...opts, audioStreamIndex: autoAudio.index, mediaSourceId: opts.mediaSourceId || info.mediaSourceId }
-          info = await playback.getPlaybackInfo(itemId, asked)
+          info = await playback.getPlaybackInfo(itemId, { ...asked, refuseVideoReencode: true })
           opts = asked
+          serverLogger.playback('Audio: starting track negotiated', { index: autoAudio.index, playMethod: info.playMethod, selectedAudioStreamIndex: info.selectedAudioStreamIndex })
         } catch (e) {
           if (playback.isEndedOnServer(e)) throw e
+          serverLogger.playbackError('Audio: starting track negotiation failed', { index: autoAudio.index, refused: e && e.code === 'REENCODE_REFUSED', error: (e && e.message) || String(e) })
         }
         if (mine !== my.startGen || gone) return
       }
@@ -686,6 +692,18 @@ export default function Player(props) {
       // couldn't come from the server either, so it keeps the TV's own handling.
       my.startMustApply = !s.isLive && my.startAudio != null && siloOriginal(info) && my.startAudio === info.selectedAudioStreamIndex &&
         !(startsOn && startsOn.index === my.startAudio)
+      if (tizen) {
+        serverLogger.playback('Audio: start decision', {
+          pickedIndex: picks.audioStreamIndex ?? null,
+          shownIndex: my.audioIndex ?? null,
+          firstIndex: answered[0] ? answered[0].index : null,
+          putOnInPlayer: my.startAudio,
+          builtByServer: !!info.audioBuilt,
+          playMethod: info.playMethod,
+          forceDirectPlay: Boolean(opts.forceDirectPlay),
+          isLiveTV: s.isLive,
+        })
+      }
       my.subIndex = -1
       my.quickSubIndex = -1
       s.subOn = false
@@ -912,6 +930,36 @@ export default function Player(props) {
       ...(tracks || {}),
     })
     if (!gone) engine.setZoom(s.zoomMode, my.aspect)
+    if (!gone && tizen) checkAudioLater()
+  }
+  function checkAudioLater(lenient) {
+    clearTimeout(my.audioCheckTimer)
+    my.audioCheckTimer = setTimeout(() => checkAudio(1, lenient), 3000)
+  }
+  // Three seconds after a stream opens or the viewer switches in the player, the track AVPlay plays is compared with
+  // the one the screen names. A second miss three seconds later has the server build the shown track, once per item.
+  // Only a file played whole has every track to compare with, and a group, live TV and Force Direct Play are left alone.
+  function checkAudio(pass, lenient) {
+    if (gone || my.stopped || !my.info || my.info.playMethod !== playback.PlayMethod.DirectPlay) return
+    if (s.isLive || settings.get('forceDirectPlay') || party.isInGroup()) return
+    if (my.audioAsked || my.audioAsk || Date.now() - (my.audioReloadedAt || 0) < 30000) return
+    const streams = my.info.audioStreams || []
+    const wanted = my.audioIndex
+    if (wanted == null || !streams.length) return
+    const now = engine.audioNow(wanted, streams)
+    if (!now) return
+    const session = playback.getCurrentSession()
+    const matches = audioMatches({ wanted, now, streams, decodable: session && session.decodableAudioIndexes, lenient })
+    const seen = { pass, shownIndex: wanted, wantedTizenIndex: now.wanted, playingTizenIndex: now.playing }
+    serverLogger.playback('Audio: check after play', { ...seen, matches })
+    if (matches) return
+    if (pass < 2) {
+      my.audioCheckTimer = setTimeout(() => checkAudio(2, lenient), 3000)
+      return
+    }
+    serverLogger.playbackError('Audio: playing track is not the one shown, asking the server for it', seen)
+    my.audioAsked = true
+    reloadWithAudio(wanted, !!(my.info.mediaSource && my.info.mediaSource.SiloDelivery), true)
   }
   function startReporting() {
     playback.startProgressReporting(
@@ -2488,6 +2536,9 @@ export default function Player(props) {
         // A track Silo is still being asked for moves its plan, so it's told about this one too.
         if (playable && !my.audioAsk && engine.switchAudio(index, streams)) {
           playback.updateCurrentSession({ audioStreamIndex: index })
+          // A switch inside the stream can fail or be dropped without a word, so it is checked.
+          my.audioAsked = false
+          if (engine.usesAvplay()) checkAudioLater(true)
           return
         }
       } catch (e) {
@@ -2496,7 +2547,10 @@ export default function Player(props) {
     }
     await reloadWithAudio(index, notNative)
   }
-  async function reloadWithAudio(index, notNative) {
+  // `auto`: nobody asked, the player is putting the shown track right by itself.
+  async function reloadWithAudio(index, notNative, auto) {
+    clearTimeout(my.audioCheckTimer)
+    my.audioReloadedAt = Date.now()
     const mine = my.startGen
     const stale = () => gone || mine !== my.startGen || index !== my.audioIndex
     let at = my.pos
@@ -2506,7 +2560,7 @@ export default function Player(props) {
         if (stale()) return null
         at = my.pos
         s.buffering = true
-        return playback.changeAudioStream(index, Math.floor(at * TICKS), notNative)
+        return playback.changeAudioStream(index, Math.floor(at * TICKS), notNative, { refuseVideoReencode: !!auto })
       })
       const settled = ask.catch(() => {}).then(() => {
         if (my.audioAsk === settled) my.audioAsk = null
@@ -2524,7 +2578,13 @@ export default function Player(props) {
         audio: direct ? { streamIndex: index, audioStreams: info.audioStreams || (my.info && my.info.audioStreams) || [], afterReload: true } : null,
       })
     } catch (e) {
-      if (!playback.isEndedOnServer(e) && !stale()) toast($L('Could not switch audio track'))
+      // A failed ask doesn't hold the check back from asking again.
+      my.audioReloadedAt = 0
+      if (auto) {
+        my.audioAsked = false
+        serverLogger.playbackError('Audio: putting the track right from the server did not happen', { index, refused: e && e.code === 'REENCODE_REFUSED', error: (e && e.message) || String(e) })
+        s.buffering = false
+      } else if (!playback.isEndedOnServer(e) && !stale()) toast($L('Could not switch audio track'))
     }
   }
 
@@ -2785,6 +2845,7 @@ export default function Player(props) {
   async function stopSession(finished) {
     if (my.stopped) return
     my.stopped = true
+    clearTimeout(my.audioCheckTimer)
     my.reconnect.end()
     playback.stopProgressReporting()
     // The last position heard, since the element reads 0 before a resume lands and after it's let go.
@@ -3196,6 +3257,9 @@ export default function Player(props) {
     engine.on('audioMismatch', (index) => {
       if (index === my.audioIndex) reloadWithAudio(index, true)
     }),
+    // What the TV did with the picked audio and the resume position, for the diagnostic report.
+    engine.on('audioNote', (n) => (n.fault ? serverLogger.playbackError : serverLogger.playback)(n.message, n.data)),
+    engine.on('resumeRefused', (n) => serverLogger.playbackError('Playback: the resume position was refused by the stream', n)),
     // A stream opened held, for the group or after a paused Silo seek, is up and waiting on its first frame.
     engine.on('held', () => {
       s.loading = false
