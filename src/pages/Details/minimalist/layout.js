@@ -18,13 +18,19 @@ export const logoBox = (nw, nh) => {
   return { w: nw * k, h: nh * k }
 }
 
-// `d`: left, episodesH (0 without a rail), logo {w, h} or null, title, episodeName, incomplete (bool), still (bool).
+// `d`: left, episodesH (0 without a rail), logo {w, h} or null, title, episodeName, incomplete (bool), still (bool), anime (the pills' height, 0 without).
 export const layoutMinimalist = (d) => {
   const contentW = RIGHT - d.left
   const episodesY = BOTTOM - d.episodesH
   const upperBottom = d.episodesH ? episodesY - 34 : BOTTOM
   const actionsY = upperBottom - 75
   let top = actionsY - 26
+  // Minimalist has no facts line, so the anime markers take a line over the buttons.
+  let anime = null
+  if (d.anime) {
+    anime = { y: top - d.anime }
+    top = anime.y - 8
+  }
   // The incomplete line, 8px under what's above it.
   let incomplete = null
   if (d.incomplete) {
@@ -55,5 +61,5 @@ export const layoutMinimalist = (d) => {
     const h = w * 0.5625
     still = { x: d.left + Math.min(HEADLINE_W, contentW - 48 - w) + 48, y: upperBottom - h, w, h }
   }
-  return { headlineW: HEADLINE_W, actionsY, episodeName, originalSubtitle, incomplete, logo, title, still, episodesY, contentW }
+  return { headlineW: HEADLINE_W, actionsY, episodeName, originalSubtitle, incomplete, anime, logo, title, still, episodesY, contentW }
 }

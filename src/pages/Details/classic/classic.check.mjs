@@ -9,7 +9,7 @@ const STUBS = {
   text: stub("export const cssShift = (s) => Math.round(0.0918 * s * 2) / 2; export const fontFor = () => 'roboto'; export const uiFont = () => 'roboto'"),
   hero: stub('export const ratingsRow = () => 0'),
   meta: stub('export const SEERR_PILL = {}'),
-  detailMarks: stub('export const drawAnimePills = () => ({ w: 0, h: 0 })'),
+  detailMarks: stub('export const drawAnimePills = () => ({ w: 0, h: 0 }); export const withAnime = (p) => p'),
   animePills: stub('export const PILL_H = 28.5'),
 }
 registerHooks({

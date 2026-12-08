@@ -55,7 +55,7 @@ export default function FavoriteTile(props) {
           <Disc x={o().cardW - 36} y={8} fill={o().watchedBg} icon="icons/lib_check.webp" ink={o().onBadge} />
         </Show>
       </view>
-      <StillLabels w={bw()} h={bh()} item={c().raw} scale={0.85} top={c().server ? 40 : 8} topRight={c().played ? 40 : 8} />
+      <StillLabels anime w={bw()} h={bh()} item={c().raw} scale={0.85} top={c().server ? 40 : 8} topRight={c().played ? 40 : 8} />
       <view>
         <Show when={c().server}>
           <view x={8} y={8} width={c().serverW} height={29} borderRadius={4} color="#000000bf">

@@ -38,7 +38,7 @@ import { unifiedMode } from '../../ui/components/library/multiServer.js'
 import { hasMergedCopies, mergesLibraries, serverCountOf } from '../../utils/mergedCopies.js'
 import { foldForSearch } from '../../utils/accentFolding.js'
 import { audio } from '../../state/audioPlayer.js'
-import { labelsIdOf } from '../../ui/components/home/cards.js'
+import { animeOf, labelsIdOf } from '../../ui/components/home/cards.js'
 import { listenRemoteSearch, pendingRemoteSearch } from './remoteSearch.js'
 import { menuHold } from '../../ui/components/modals/menuHold.js'
 import { initialCardCount } from '../../utils/rowWindow.js'
@@ -139,6 +139,7 @@ const jellyfinCard = (item, idx, serverUrl, watchedColor, ctx) => {
     serversW: servers > 1 ? 9 + 18 + 4 + Math.ceil(textWidth(String(servers), 18, 'bold')) + 9 : 0,
     // Poster labels keep clear of the watched check or the server badge.
     labelsId: labelsIdOf(item, ctx.settings, item._serverUrl || serverUrl),
+    anime: animeOf(item, ctx.settings, item._serverUrl || serverUrl),
     labelsTop: 8,
     labelsTopRight: watched || badge.serverName ? 40 : 8,
     labelsBottom: 8,

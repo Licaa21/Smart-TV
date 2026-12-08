@@ -9,7 +9,7 @@ const STUBS = {
   text: stub("export const cssShift = (s) => Math.round(0.0918 * s * 2) / 2; export const fontFor = () => 'roboto'; export const uiFont = () => 'roboto'"),
   hero: stub('export const ratingsRow = () => 40'),
   meta: stub('export const SEERR_PILL = {}'),
-  detailMarks: stub('export const drawAnimePills = () => ({ w: 0, h: 0 })'),
+  detailMarks: stub('export const drawAnimePills = () => ({ w: 0, h: 0 }); export const withAnime = (p) => p'),
   animePills: stub('export const PILL_H = 28.5'),
   helpers: stub("export const getImageUrl = (s, id, t) => s + '/' + id + '/' + t; export const formatDuration = () => '1h'"),
   personCredits: stub('export const personDateLines = (a, b) => [a, b].filter(Boolean)'),

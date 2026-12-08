@@ -9,7 +9,7 @@ const STUBS = {
   text: stub("export const cssShift = (s) => Math.round(0.0918 * s * 2) / 2; export const fontFor = () => 'roboto'; export const uiFont = () => 'roboto'"),
   measure: stub('export const textWidth = (s, size) => String(s).length * size * 0.5; export const wrapLines = (s) => [String(s)]'),
   i18n: stub("export default (s) => s; export const currentLocale = () => 'en'"),
-  detailMarks: stub('export const drawAnimePills = () => ({ w: 0, h: 0 })'),
+  detailMarks: stub('export const drawAnimePills = () => ({ w: 0, h: 0 }); export const withAnime = (p) => p; export const animePiece = () => null'),
   meta: stub('export const SEERR_PILL = {}'),
 }
 registerHooks({

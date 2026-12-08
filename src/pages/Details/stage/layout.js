@@ -4,6 +4,7 @@ import { cssShift, fontFor, themeSpacing } from '../../../ui/text.js'
 import { textWidth } from '../../../ui/components/details/measure.js'
 import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
 import { metaPieces, ratingValues } from '../modern/meta.js'
+import { drawAnimePills, withAnime } from '../detailMarks.js'
 import { ratingEntries, ratingsRow } from '../modern/hero.js'
 
 // A Seerr title's TMDB art has no server blur, so a small size of it stands in for one.
@@ -65,7 +66,7 @@ export const stagePieces = (v) => {
     return p
   })
   if (v.techSize) out.push({ kind: 'text', text: v.techSize })
-  return out
+  return withAnime(out, v.anime)
 }
 
 // The facts line's text shadow, which the status and upcoming badges turn off.
@@ -81,6 +82,9 @@ export const stageMetaLine = (out, pieces, x0, y0, maxW, t, { center = false, k 
     if (p.kind === 'seerr') {
       w = 10 + p.pills.reduce((sum, pill, j) => sum + (j ? 12 : 0) + 32 + tw(pill.text, 19, 'bold'), 0)
       h = 44
+    } else if (p.kind === 'anime') {
+      w = p.w
+      h = p.h
     } else if (p.rating || p.kind === 'status') w = 20 + tw(p.text, 18, p.rating ? 'medium' : 'bold')
     else if (p.kind === 'upcoming') w = 20 + 24 + tw(p.text, 18, 'bold')
     else w = tw(p.text, 20, 'bold')
@@ -97,7 +101,9 @@ export const stageMetaLine = (out, pieces, x0, y0, maxW, t, { center = false, k 
         x += it.lead
       }
       const p = it.p
-      if (p.kind === 'seerr') {
+      if (p.kind === 'anime') {
+        drawAnimePills(out, 'anime', p.anime.marker, p.anime.audio, x, iy, p.size)
+      } else if (p.kind === 'seerr') {
         let px = x + 10
         p.pills.forEach((pill, j) => {
           const pw = 32 + tw(pill.text, 19, 'bold')

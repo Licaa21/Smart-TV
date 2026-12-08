@@ -319,7 +319,7 @@ export default function NouveauRail(props) {
                         {c().nextUpLabel}
                       </text>
                     </view>
-                    <StillLabels x={1} y={1} w={c().artW} h={c().artH} item={c().item} top={c().nextUp ? 36 : 8} />
+                    <StillLabels anime x={1} y={1} w={c().artW} h={c().artH} item={c().item} top={c().nextUp ? 52 : 8} />
                     <view
                       alpha={isFocus(c().idx) && half() === 'art' ? 1 : 0}
                       width={c().w + 2}

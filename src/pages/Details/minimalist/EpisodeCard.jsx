@@ -59,6 +59,7 @@ export default function EpisodeCard(props) {
         />
       </view>
       <StillLabels
+        anime
         w={props.w}
         h={props.ih}
         item={c().item}

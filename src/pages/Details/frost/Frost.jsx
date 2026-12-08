@@ -808,7 +808,7 @@ export default function Frost(props) {
                         const sl = () => stillRows.at(k)
                         return (
                           <view transition={tx({ scale: { duration: fx() } })} x={sl().x} y={sl().y} width={288} height={162} pivot={0.5} scale={isOn(sl().fk) ? 1.05 : 1}>
-                            <StillLabels x={0} y={0} w={288} h={162} item={sl().item} server={v && v.server} inset={14} top={14} topRight={14} bottom={14} />
+                            <StillLabels anime x={0} y={0} w={288} h={162} item={sl().item} server={v && v.server} inset={14} top={14} topRight={14} bottom={14} />
                           </view>
                         )
                       }}

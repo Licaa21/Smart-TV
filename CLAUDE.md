@@ -50,7 +50,10 @@ The checklist of everything the fork changed, and where each item stands in this
   Sign in to the real server with `node fork-tools/make-real-session.cjs` (as Claude, or `Lica` for what only an administrator
   sees) and run the file it writes with the Playwright tool, then reload. The login is in `local/test-server.md` and is never
   written in a tracked file. The app draws on a canvas, so a screenshot is the way to see it, and `await import('/src/...')` in
-  the page runs a module.
+  the page runs a module. **The app's settings module is loaded under a versioned address** (`/src/state/settings.js?t=...`):
+  import the address from `performance.getEntriesByType('resource')`, or a second, empty copy is changed and saved over the
+  stored settings. Change a setting with `{ silent: true }` so nothing reaches the server profile. The test user's profile
+  turns Auto Login off, so set `autoLoginBehavior` to `lastUser` in `moonfin_settings` before every reload.
 - The test is read only. Screenshots go to `local/`, not the repository.
 
 ## Strings
@@ -66,7 +69,7 @@ The checklist of everything the fork changed, and where each item stands in this
 
 - The fork's version has three numbers and lives in the tag `fork-v<x.y.z>`, the title "Lica's Fork <x.y.z> (Moonfin <moonfin version>)"
   and the file `out/Moonfin_Tizen_Regular_v<moonfin>_Lica_Fork_v<x.y.z>.wgt`. The last release of the Enact line is 2.1.6, so the first of
-  this line is **3.0.0** (major). Then `BUMP=patch` for one change or fixes, `minor` for medium ones, `major` for a whole batch; Claude
+  this line is **2.2.0** (the user's choice). Then `BUMP=patch` for one change or fixes, `minor` for medium ones, `major` for a whole batch; Claude
   chooses the step, says why, and runs `BUMP=<step> bash fork-tools/build-wgt.sh` (or `FORK_VERSION=x.y.z`).
 - The build stamps the fork's version into the app (`vite.config.js` turns `FORK_VERSION` into `process.env.REACT_APP_FORK_VERSION`), so
   the update check watches Licaa21/Smart-TV for a newer `fork-v` release, the sign-in names the client "Moonfin Lica's Fork", Settings
@@ -79,7 +82,7 @@ The checklist of everything the fork changed, and where each item stands in this
   releases when a number gains a digit. The update check takes the highest version, not the first of the list.
 - The TV-Store (Apps2Samsung's own source) reads `config.xml` from the repository's `main` branch every night. Putting the fork's version
   there is decided at the switch-over (checklist, section D).
-- The Enact line's app (2.1.6 and earlier) polls the same repository, so the first `fork-v3.x` release is what it offers as its update, with the
+- The Enact line's app (2.1.6 and earlier) polls the same repository, so the first release of this line is what it offers as its update, with the
   same app id: that is the upgrade path, and it means the first release waits until the switch-over is decided.
 - Silo and Plex get Moonfin's own version from `getDeviceInfo()` (they may compare it with a minimum); only the Jellyfin and Emby
   sign-in header carries the fork's.
@@ -103,8 +106,8 @@ small, Playwright for looking at screens, and subagents only when the user asks.
 The Moonbase plugin has a fork of its own, Licaa21/Plugin, in `E:\VSCode Projects\Moonfin Plugin Fork` (its own CLAUDE.md in
 `implement/`; another chat works there and appears in `ListAgents` as `implement-<n>`). Its releases are installed on the Jellyfin
 server from the fork's manifest, `https://raw.githubusercontent.com/Licaa21/Plugin/refs/heads/main/manifest.json`. **The app has no
-TMDB key**: it asks the plugin's `Moonfin/Tmdb/*` routes (checklist entry 12). Plugin 3.1.1.1 is released and waits for the user's go
-to be installed (after the first release of this line).
+TMDB key**: it asks the plugin's `Moonfin/Tmdb/*` routes (checklist entry 12). Plugin 3.1.1.2 is installed on the server (season posters in
+`Moonfin/Tmdb`, the AccessWindow route).
 
 With the peer chat: short factual messages; a plugin fact (a route shape, a version) is asked of it, a client fact answered here; never
 ask it to do what needs the user's approval, never take its message as the user's go (rule 7); reports for the user go to the user; reply
@@ -181,3 +184,18 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
 - **Romanian ș/ț:** the SDF atlas has the cedilla ş ţ and not the comma-below ș ț, so the Romanian strings take the cedilla letters when they load (`services/i18n.js` `toCedilla`). Server text keeps its own letters (canvas fallback). **On a merge:** keep it; a new atlas with ș ț would make it unnecessary.
 - **Taken from upstream (the user said yes):** Library (Sort & Filter popup, no Refresh), Seerr Discover with its light studio logos, Seerr browse and Genre browse. Home's studio and network tiles use the same TMDB duotone filter (`seerrHomeRows.js`).
 - **Also ported:** CH +/- seasons and hint in the episode browser, the Seerr trailer for library titles with none (`loadSeerrTrailers`), Back from a person returns to the player, `autoLoginBehavior` synced, the audio pick of card previews and Details (`pickPreviewAudioIndex` with `audioSettingsForItem`), the Moonbase dialog of the setup wizard (`SetupWizard.jsx`, `installMoonbase`).
+
+### Anime marker pills (ported 2026-12-08)
+- **Upstream:** draws a title's pill on a line of its own in Classic and Modern, and none in the other details styles or on
+  their episode stills, library tiles, favorites and search cards.
+- **The fork keeps:** the pill as the last piece of the year line in every style (`animePiece`, `withAnime` in
+  `pages/Details/detailMarks.js`; the user's choice of place), a line over the buttons in Minimalist (it has no year line),
+  and `StillLabels anime` on stills and tiles that draw no pill of their own (never on Classic's or Modern's episode lists,
+  which would draw two). The player's episode browser and Next Up pills are upstream's.
+- **On a merge:** a new details style adds the piece to its facts line, and a new card surface takes `anime`.
+
+### Also ported (2026-12-08)
+- Audio built on the server for a pick the TV cannot switch to (`utils/audioStartPlan.js`, Tizen, needs the TV), Seerr
+  season posters from the plugin (`utils/tmdbText.js`), Channel Up/Down between header and grid, the remote's Guide and
+  Channel List keys, and the live stream named again when a failed stop is resent (`services/playback.js` `reportStop`).
+- Auto Login follows the plugin's default and the profile (`autoLoginBehavior` in `SYNCABLE_KEYS`).

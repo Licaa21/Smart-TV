@@ -404,6 +404,7 @@ export default function Nouveau(props) {
         }),
         tech: d.techChips.concat(d.techSize ? [d.techSize] : []),
         incomplete: d.incomplete,
+        anime: d.anime,
         ratings: isPerson ? [] : d.ratings,
         ratingStyle: { labels: s.showRatingLabels !== false, badges: s.showRatingBadges !== false },
         overview: box ? { box, expanded: m.expanded, focused: focusedOv } : null,

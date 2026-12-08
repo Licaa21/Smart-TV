@@ -1,4 +1,7 @@
 import { createSignal } from 'solid-js'
+import Draw from '../stage/Draw.jsx'
+import { emptyList, finishList } from '../stage/Draw.js'
+import { animePiece, drawAnimePills } from '../detailMarks.js'
 import { activeElement } from '@solidtv/solid'
 import ActionButtons from '../../../ui/components/details/ActionButtons.jsx'
 import { cssShift, fontFor, themeSpacing } from '../../../ui/text.js'
@@ -39,6 +42,7 @@ export default function Minimalist(props) {
   const [originalSubtitle, setOriginalSubtitle] = createSignal(NONE)
   const [incomplete, setIncomplete] = createSignal(NONE)
   const [still, setStill] = createSignal(NONE)
+  const [marks, setMarks] = createSignal(emptyList())
   const [act, setAct] = createSignal({ buttons: [], x: 0, y: 0, held: true })
   const [ep, setEp] = createSignal({ show: false, x: 0, y: 0 })
   const [tokens, setTokens] = createSignal(null)
@@ -107,7 +111,9 @@ export default function Minimalist(props) {
     const origTitle = eligibleOriginalTitle(it)
     const displayTitle = formatInlineTitle(brand.title, origTitle, s.detailOriginalTitleMode)
     const origSubText = detailOriginalTitleSubtitle(brand.title, origTitle, s.detailOriginalTitleMode, Boolean(logoLive && lg && lg.w))
+    const anime = animePiece(v.anime, 'large')
     const laid = layoutMinimalist({
+      anime: anime ? anime.h : 0,
       left, episodesH, logo: logoSize, title: logoLive ? '' : displayTitle, episodeName: brand.episodeName, originalSubtitle: Boolean(origSubText), incomplete: Boolean(v.incomplete), still: Boolean(stillUrl),
     })
     setLogo(laid.logo && laid.logo.w ? { ...NONE, ...laid.logo, show: true, src: v.logoUrl } : NONE)
@@ -119,6 +125,9 @@ export default function Minimalist(props) {
       laid.originalSubtitle && origSubText ? { ...NONE, x: left, y: laid.originalSubtitle.y + cssShift(22), text: origSubText, font: fontFor(origSubText, 'medium'), show: true } : NONE,
     )
     setIncomplete(laid.incomplete ? { ...NONE, x: left, y: laid.incomplete.y + cssShift(20), text: v.incomplete, font: fontFor(v.incomplete, 'bold'), show: true } : NONE)
+    const pills = emptyList()
+    if (laid.anime) drawAnimePills(pills, 'anime', anime.anime.marker, anime.anime.audio, left, laid.anime.y, 'large')
+    setMarks(finishList(pills))
     setStill(laid.still ? { ...NONE, ...laid.still, src: stillUrl, show: true } : NONE)
     setAct({ buttons: row.buttons, x: left, y: laid.actionsY, held: !v.settled })
     setEp({ show: episodesH > 0, x: left, y: laid.episodesY })
@@ -303,6 +312,7 @@ export default function Minimalist(props) {
         >
           {incomplete().text}
         </text>
+        <Draw list={marks()} />
         <view
           alpha={still().show ? 1 : 0}
           x={still().x}

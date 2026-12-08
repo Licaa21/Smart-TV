@@ -10,6 +10,7 @@ import { castPhotoUrl, hidesMediaDescription } from '../detailsMedia.js'
 import { spotlightItemImageUrl } from '../spotlight/spotlightImages.js'
 import { ratingEntries } from '../modern/hero.js'
 import { ratingValues } from '../modern/meta.js'
+import { animePiece, drawAnimePills } from '../detailMarks.js'
 import { resumeLine } from '../stage/stageRules.js'
 import { emptyList } from '../stage/Draw.js'
 import { FROST_COLUMNS } from './frostRules.js'
@@ -40,6 +41,8 @@ export const frostColors = (th) => ({
 const metaLine = (out, v, x0, y0, maxW, c) => {
   const pieces = (v.meta || []).map((p) => (p.kind === 'text' && v.item.OfficialRating && p.text === v.item.OfficialRating ? { ...p, rating: true } : p))
   if (v.techSize) pieces.push({ kind: 'text', text: v.techSize })
+  const anime = animePiece(v.anime)
+  if (anime) pieces.push(anime)
   const items = []
   const pillW = (pill) => 32 + width(pill.text, 19, 'bold')
   pieces.forEach((p, i) => {
@@ -47,6 +50,10 @@ const metaLine = (out, v, x0, y0, maxW, c) => {
     if (p.kind === 'seerr') {
       // Seerr's pills, 47px tall, so the line grows to hold them and the rest centers on it.
       if (p.pills && p.pills.length) items.push({ p, lead, w: p.pills.reduce((sum, pill, j) => sum + (j ? 12 : 0) + pillW(pill), 0), row: true })
+      return
+    }
+    if (p.kind === 'anime') {
+      items.push({ p, lead, w: p.w, row: true })
       return
     }
     const chip = p.rating || p.kind === 'status' || p.kind === 'upcoming'
@@ -60,7 +67,9 @@ const metaLine = (out, v, x0, y0, maxW, c) => {
     if (it.lead) T(out, `md${i}`, x + 12, y, '·', 27, 'medium', c.ink(0.78), { lh: 33 })
     x += it.lead
     const p = it.p
-    if (p.kind === 'seerr') {
+    if (p.kind === 'anime') {
+      drawAnimePills(out, 'anime', p.anime.marker, p.anime.audio, x, y + (33 - p.h) / 2, p.size)
+    } else if (p.kind === 'seerr') {
       let px = x
       p.pills.forEach((pill, j) => {
         const pw = pillW(pill)

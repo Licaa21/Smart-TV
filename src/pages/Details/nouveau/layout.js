@@ -2,6 +2,7 @@
 // band per section, each 64px apart and the details footer 80px down, with 80px under the last.
 import $L from '../../../services/i18n.js'
 import { cssShift, fontFor } from '../../../ui/text.js'
+import { animePiece, drawAnimePills } from '../detailMarks.js'
 import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { ratingsRow } from '../modern/hero.js'
 import { SEERR_PILL } from '../modern/meta.js'
@@ -101,6 +102,8 @@ export const layoutHero = (d, t) => {
   // The series status, the next episode's date (in the focus color) and Seerr's pills, 9px apart
   // and Seerr's 12px apart in a group of their own. A row wider than the column squeezes the status
   // badges, whose words wrap, as flex-shrink does, while Seerr's pills keep their width.
+  // The anime markers end the facts line, which they alone are enough to open.
+  const anime = d.isPerson ? null : animePiece(d.anime)
   const badges = []
   const status = (text, fill) => {
     const longest = Math.max(...String(text).split(/\s+/).map((w) => textWidth(w, 13, 'bold')))
@@ -139,11 +142,13 @@ export const layoutHero = (d, t) => {
       bx += w + 9
     })
     // With the facts line under them the two read as one block, so it sits 14px closer.
-    y += rowH + (d.meta.length ? 14 : 0)
+    y += rowH + (d.meta.length || anime ? 14 : 0)
   }
 
   // The facts line, a dot between each, wrapping 6px across and 7px down.
-  if (d.meta.length) {
+  if (d.meta.length || anime) {
+    const overhang = anime ? (anime.h - 17.6) / 2 : 0
+    y += overhang
     const dotW = textWidth('·', 16, 'medium')
     let mx = 0
     let line = 0
@@ -159,7 +164,15 @@ export const layoutHero = (d, t) => {
       if (i) place(`metaDot${i}`, '·', dotW, ink(0.4, '#ffffff66'))
       place(`meta${i}`, piece, textWidth(piece, 16, 'medium'), ink(0.66, '#ffffffa8'))
     })
-    y += (line + 1) * 24.6 - 7
+    if (anime) {
+      if (d.meta.length) place('animeDot', '·', dotW, ink(0.4, '#ffffff66'))
+      if (mx && mx + anime.w > HERO_W) {
+        mx = 0
+        line++
+      }
+      drawAnimePills(o, 'anime', anime.anime.marker, anime.anime.audio, x0 + mx, y + line * 24.6 - overhang)
+    }
+    y += (line + 1) * 24.6 - 7 + overhang
   }
 
   // The incomplete line, 8px under the facts.

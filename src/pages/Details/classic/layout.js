@@ -7,8 +7,7 @@ import { arrange } from '../../../utils/buttonLayout.js'
 import { DETAIL_METADATA } from '../../../utils/detailMetadataLayout.js'
 import { ratingsRow } from '../modern/hero.js'
 import { SEERR_PILL } from '../modern/meta.js'
-import { drawAnimePills } from '../detailMarks.js'
-import { PILL_H } from '../../../ui/components/player/animePills.js'
+import { drawAnimePills, withAnime } from '../detailMarks.js'
 import { scrimFor } from '../../../utils/scrimImage.js'
 import { rgbTriplet } from '../../../ui/themeColor.js'
 import { theme } from '../../../ui/theme.js'
@@ -115,7 +114,10 @@ const placeInfoItems = (items, maxW) => {
     let w
     let h = 33
     if (p.kind === 'text') w = textWidth(p.text, 17, 'bold')
-    else if (p.kind === 'badge') {
+    else if (p.kind === 'anime') {
+      w = p.w
+      h = 39
+    } else if (p.kind === 'badge') {
       w = 18 + textWidth(p.text, 16, p.fill === 'rating' ? 'medium' : 'bold') + (p.icon ? 22 : 0)
       h = 39
     } else {
@@ -163,6 +165,7 @@ const drawInfoItems = (out, placed, x0, y0, t) => {
     }
     const p = it.p
     if (p.kind === 'text') text(out, k, x, y, p.text, 17, 'bold', t.os(0.9))
+    else if (p.kind === 'anime') drawAnimePills(out, 'anime', p.anime.marker, p.anime.audio, x, y + (it.h - p.h) / 2, p.size)
     else if (p.kind === 'badge') {
       const fill = p.fill === 'rating' ? t.os(0.15) : BADGE_FILL[p.fill]
       rect(out, { k: `${k}r`, x, y, w: it.w, h: 39, r: t.isPixel ? 0 : 6, color: fill })
@@ -249,7 +252,7 @@ const infoColumn = (out, d, x0, top, w, t) => {
   }
 
   // The facts and the stream chips beside them, or under them when they don't fit.
-  const items = placeInfoItems(metaItems(d), w)
+  const items = placeInfoItems(withAnime(metaItems(d), d.anime), w)
   const chips = placeChips(d.techChips, w)
   if (items.placed.length || chips.placed.length) {
     const textBox = items.placed.length ? items.h : 0
@@ -268,14 +271,10 @@ const infoColumn = (out, d, x0, top, w, t) => {
     }
   }
 
-  // The incomplete line and the anime markers go under the facts.
+  // The incomplete line goes under the facts.
   if (d.incomplete) {
     const at = place(8, 33, 0)
     text(out, 'incomplete', x0, at, d.incomplete, 20, 'bold', '#e0a33cff')
-  }
-  if (d.anime && (d.anime.marker || d.anime.audio)) {
-    const at = place(9, PILL_H, 0)
-    drawAnimePills(out, 'anime', d.anime.marker, d.anime.audio, x0, at)
   }
 
   // The ratings, with the -6px the wrapped row hangs below its last line.

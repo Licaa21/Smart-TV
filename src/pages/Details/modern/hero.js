@@ -4,7 +4,7 @@ import $L from '../../../services/i18n.js'
 import { cssShift, fontFor } from '../../../ui/text.js'
 import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { LOGO_WIDTHS } from '../../../ui/components/details/ratingLogos.js'
-import { drawAnimePills } from '../detailMarks.js'
+import { drawAnimePills, withAnime } from '../detailMarks.js'
 
 export const PAD_TOP = 135
 export const PAD_RIGHT = 58
@@ -55,6 +55,9 @@ const metaRow = (out, pieces, x0, y0, maxW, t) => {
     } else if (p.kind === 'seerr') {
       w = p.pills.reduce((sum, pill, j) => sum + (j ? 12 : 0) + 32 + textWidth(pill.text, 19, 'bold'), 0) + (i > 0 ? 12 : 0)
       h = 47
+    } else if (p.kind === 'anime') {
+      w = p.w
+      h = p.h
     } else w = textWidth(p.text, 20)
     return { p, lead, w, h }
   })
@@ -86,7 +89,9 @@ const metaRow = (out, pieces, x0, y0, maxW, t) => {
         ix += it.lead
       }
       const p = it.p
-      if (p.kind === 'runtime') {
+      if (p.kind === 'anime') {
+        drawAnimePills(out, 'anime', p.anime.marker, p.anime.audio, ix, iy, p.size)
+      } else if (p.kind === 'runtime') {
         out.imgs.push({ k: `${k}i`, x: ix, y: iy + 6.5, w: 20, h: 20, src: 'icons/d/schedule.webp', color })
         text(out, k, ix + 26, iy, p.text, 20, 'regular', color, { lh: 33 })
       } else if (p.kind === 'status' || p.kind === 'upcoming') {
@@ -275,20 +280,16 @@ const titleBlock = (out, d, x0, y0, maxW, t) => {
     text(out, 'born', x0, by, d.born, 20, 'regular', t.os(0.7), { lh: 33 })
     y = by + 33
   }
-  if (d.meta.length) {
+  const meta = withAnime(d.meta, d.anime, 'large')
+  if (meta.length) {
     const my = at()
-    y = my + metaRow(out, d.meta, x0, my, maxW, t)
+    y = my + metaRow(out, meta, x0, my, maxW, t)
   }
   // The Incomplete line sits 8px down in place of the column's gap.
   if (d.incomplete) {
     const iy = y + 8
     text(out, 'incomplete', x0, iy, d.incomplete, 20, 'bold', '#e0a33cff', { lh: 33 })
     y = iy + 33
-  }
-  if (d.anime && (d.anime.marker || d.anime.audio)) {
-    const ay = at()
-    const row = drawAnimePills(out, 'anime', d.anime.marker, d.anime.audio, x0, ay, 'large')
-    if (row.h) y = ay + row.h
   }
   if (d.techSize || d.techChips.length) {
     const ty = at()

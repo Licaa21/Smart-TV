@@ -30,9 +30,9 @@ export default function SearchCard(props) {
   const followMarks = () => {
     const had = watcher && watcher.read()
     if (watcher) watcher.stop()
-    watcher = c() && c().labelsId ? watchMarks(c(), bump) : null
+    watcher = c() && (c().labelsId || c().anime) ? watchMarks(c(), bump) : null
     const now = watcher && watcher.read()
-    if ((had && (had.badges.length || had.incomplete)) || (now && (now.badges.length || now.incomplete))) bump()
+    if ((had && (had.badges.length || had.incomplete || had.anime)) || (now && (now.badges.length || now.incomplete))) bump()
   }
   // A rebuilt row hands over a fresh copy of the same title, which keeps what it already heard.
   createEffect(
@@ -45,7 +45,7 @@ export default function SearchCard(props) {
   const labels = createMemo(() => {
     marks()
     const seen = watcher ? watcher.read() : null
-    return seen ? labelSets(seen.badges, c(), c().w - 6, c().imgH - 6, false, bump) : []
+    return seen ? labelSets(seen.badges, c(), c().w - 6, c().imgH - 6, false, bump, { anime: seen.anime }) : []
   })
   return (
     <view

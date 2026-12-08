@@ -6,6 +6,7 @@ import { cssShift, fontFor } from '../../../ui/text.js'
 import { textWidth } from '../../../ui/components/details/measure.js'
 import { overviewBox, overviewHeight, ratingsRow } from '../modern/hero.js'
 import { SEERR_PILL } from '../modern/meta.js'
+import { drawAnimePills, withAnime } from '../detailMarks.js'
 
 const GAP = 10
 const DOT = '·'
@@ -38,6 +39,9 @@ const metaRow = (out, pieces, seerrPills, x0, y0, maxW, t) => {
     } else if (p.kind === 'seerr') {
       w = seerrPills.reduce((sum, pill, j) => sum + (j ? 12 : 0) + 32 + textWidth(pill.text, 19, 'bold'), 0)
       h = 47
+    } else if (p.kind === 'anime') {
+      w = p.w
+      h = p.h
     } else w = textWidth(p.text, 21)
     return { p, lead, w, h }
   }).filter((it) => it.w > 0)
@@ -68,7 +72,9 @@ const metaRow = (out, pieces, seerrPills, x0, y0, maxW, t) => {
         ix += it.lead
       }
       const p = it.p
-      if (p.kind === 'runtime') {
+      if (p.kind === 'anime') {
+        drawAnimePills(out, 'anime', p.anime.marker, p.anime.audio, ix, iy, p.size)
+      } else if (p.kind === 'runtime') {
         // The runtime draws as the clock alone, without its text.
         out.imgs.push({ k: `${k}i`, x: ix, y: iy + 7.5, w: 18, h: 18, src: 'icons/d/schedule.webp', color })
       } else if (p.kind === 'status' || p.kind === 'upcoming') {
@@ -213,9 +219,10 @@ export const layoutSpotlightHero = (d, t) => {
     }
   }
 
-  if (d.meta.length) {
+  const meta = d.person ? d.meta : withAnime(d.meta, d.anime, 'large')
+  if (meta.length) {
     const top = at()
-    y = top + metaRow(out, d.meta, d.seerrPills, x0, top, W, t)
+    y = top + metaRow(out, meta, d.seerrPills, x0, top, W, t)
   }
   // The incomplete line takes an 8px gap in place of the column's 10px.
   if (!d.person && d.incomplete) {

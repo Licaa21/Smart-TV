@@ -70,3 +70,15 @@ export const drawAnimePills = (out, k, marker, audio, x, y, size = 'normal') => 
   })
   return { w: pills.length ? px - 8 - x : 0, h: pills.length ? h : 0 }
 }
+
+// The pills as the last piece of a facts line, so they sit on it as the status pill does: its size,
+// or null with nothing to show. `drawAnimePills` draws it at the place the line gives it.
+export const animePiece = (anime, size = 'normal') => {
+  if (!anime) return null
+  const { w, h } = drawAnimePills({ rects: [], texts: [] }, 'a', anime.marker, anime.audio, 0, 0, size)
+  return w ? { kind: 'anime', anime, size, w, h } : null
+}
+export const withAnime = (pieces, anime, size) => {
+  const piece = animePiece(anime, size)
+  return piece ? [...pieces, piece] : pieces
+}
