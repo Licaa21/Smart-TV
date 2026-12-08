@@ -39,6 +39,7 @@ import { showsVideoBadge, videoBadgeDuration } from '../../utils/videoCardBadge.
 import { foldForSearch } from '../../utils/accentFolding.js'
 import { formatInlineTitle } from '../../utils/originalTitle.js'
 import { libraryPosterSize, matchesStartLetter } from '../../utils/gridChrome.js'
+import { pickStyleLibrary } from '../../utils/styleLibrary.js'
 import { NO_FILTERS, buildFilterParams, hasActiveFilters } from '../../utils/libraryFilters.js'
 import { LIBRARY_GROUP_OPTIONS, groupByLabel, groupLibraryItems } from '../../utils/libraryGroupBy.js'
 import {
@@ -191,16 +192,32 @@ export default function Library(props) {
     my.filterMode = !!(my.genre || my.studio)
     my.key = lib && lib.Id ? lib.Id : my.genre ? `genre-${my.genre}` : my.studio ? `studio-${my.studio}` : 'default'
     my.parentId = lib ? lib.Id : null
-    const key = my.key
-    const [imageType, direction, groupBy, folderView, sortKey, sortOrder, filters] = await Promise.all([
+    // A genre or studio with no library of its own is laid out by the movies library, or the shows one when it lists
+    // no movie, so its cards, grid, letters, sort and group are as set there and a change made here is made there.
+    my.styleLib = null
+    if (my.filterMode && !(lib && lib.Id)) {
+      const scope = my.genre ? { Genres: my.genre } : { Studios: my.studio }
+      const movies = await my.api.getItems({ ...scope, Recursive: true, IncludeItemTypes: 'Movie', Limit: 1, EnableTotalRecordCount: true })
+        .then((r) => !!(r && (r.TotalRecordCount || (r.Items && r.Items.length))), () => true)
+      my.styleLib = pickStyleLibrary(store.libraries, movies ? 'movies' : 'tvshows')
+    }
+    my.layoutKey = my.styleLib ? my.styleLib.Id : my.key
+    const key = my.layoutKey
+    const [imageType, direction, groupBy, folderView, sortKey, sortOrder, filters, imageSize, cardText, letterNav] = await Promise.all([
       getFromStorage(`library_imageType_${key}`),
       getFromStorage(`library_gridDirection_${key}`),
       getFromStorage(`library_groupBy_${key}`),
-      getFromStorage(`library_folderView_${key}`),
+      getFromStorage(`library_folderView_${my.key}`),
       getFromStorage(`library_sortKey_${key}`),
       getFromStorage(`library_sortOrder_${key}`),
-      getFromStorage(filtersKey()),
+      keepsFilters() ? getFromStorage(filtersKey()) : null,
+      getFromStorage(`library_imageSize_${key}`),
+      getFromStorage(`library_cardText_${key}`),
+      getFromStorage(`library_letterNav_${key}`),
     ]).catch(() => [])
+    my.imageSizeStored = imageSize || null
+    my.cardText = cardText || null
+    my.letterNav = letterNav || 'on'
     my.imageType = imageType || 'poster'
     my.direction = direction || 'vertical'
     my.groupByStored = groupBy || 'none'
@@ -209,11 +226,15 @@ export default function Library(props) {
     my.sortOrder = sortOrder || ''
     my.filters = { ...NO_FILTERS, ...(filters || {}) }
     await fontsReady()
-    loadFacets()
+    // The server-wide lists can't be scoped to a genre or studio, so those screens offer none.
+    if (!my.filterMode) loadFacets()
     if (my.genre) loadGenreLibraries()
     reload(true)
   }
   const filtersKey = () => `library_filters_${my.key}${my.musicView ? '_' + my.musicView : ''}`
+  // Music views and genre or studio screens open with no filters: what they open sets them.
+  const keepsFilters = () => !my.filterMode && !my.musicView
+  const saveKeptFilters = () => keepsFilters() && saveToStorage(filtersKey(), my.filters)
   const filterParams = (filters) => buildFilterParams({ ...filters, genreFilters: my.genre ? [] : my.musicGenre ? [my.musicGenre] : filters.genreFilters })
 
   // What the library is and how it's shown, worked out again whenever a choice changes.
@@ -232,13 +253,14 @@ export default function Library(props) {
     const plex = my.serverType === 'plex'
     const music = !!my.musicView
     const songs = my.musicContent === 'songs'
+    const followed = ((my.styleLib && my.styleLib.CollectionType) || '').toLowerCase()
     const sortKeys = librarySortKeys({
-      songs, music, series: isSeries, books: false, folders: isFolderView,
-      movieOrSeries: isMovie || isSeries, myRating: !!s.useMoonfinPlugin && !plex && !my.merged, plex,
+      songs, music, series: isSeries || followed === 'tvshows', books: false, folders: isFolderView,
+      movieOrSeries: isMovie || isSeries || !!followed, myRating: !!s.useMoonfinPlugin && !plex && !my.merged, plex,
     })
     const sortKey = sortKeys.indexOf(my.sortKeyStored) >= 0 ? my.sortKeyStored : isFolderView ? 'FoldersFirst' : 'SortName'
     const ascending = savedSortOrder(my.sortOrder, sortKey) !== 'Descending'
-    const canGroup = (isMovie || isSeries) && !isFolderView
+    const canGroup = (isMovie || isSeries || !!followed) && !isFolderView
     const groupBy = LIBRARY_GROUP_OPTIONS.indexOf(my.groupByStored) >= 0 ? my.groupByStored : 'none'
     const groupingOn = s.playlistsGroupByType !== false
     const playlistGrouped = isPlaylist && groupingOn && !isFolderView
@@ -247,14 +269,14 @@ export default function Library(props) {
     my.f = {
       s, lib, ct, music, songs, isMovie, isSeries, isPlaylist, mixed, homeVideos, canFolderView, isFolderView, plex, sortKeys, sortKey,
       ascending, canGroup, groupBy, groupingOn, playlistGrouped, groupedActive, style,
-      showAlphabet: s.showAlphabeticalFilters === true,
-      showLetters: s.showAlphabeticalFilters === true && !groupedActive && alphabetApplies({ sortKey, music, songs }),
-      showText: s.libraryCardTitles !== false,
+      showAlphabet: my.letterNav !== 'off',
+      showLetters: my.letterNav !== 'off' && !groupedActive && alphabetApplies({ sortKey, music, songs }),
+      showText: my.cardText ? my.cardText !== 'off' : s.libraryCardTitles !== false,
       originalTitleMode: s.libraryOriginalTitleMode || 'off',
       detailed: s.useDetailedSubHeadings !== false,
       info: s.showMediaDetailsOnLibraryPage !== false,
       imageType: isPlaylist || music ? 'square' : my.imageType,
-      imageSize: libraryPosterSize(s, isPlaylist),
+      imageSize: my.imageSizeStored || libraryPosterSize(s, isPlaylist),
       horizontal: my.direction === 'horizontal',
     }
     return my.f
@@ -1169,7 +1191,7 @@ export default function Library(props) {
     if (which === 'display') {
       return displayPanelRows({
         direction: my.direction, imageType: my.imageType, imageSize: f.imageSize, playlist: f.isPlaylist,
-        banner: f.imageType === 'banner', groupingOn: f.groupingOn, playlistTypes: my.playlistTypes,
+        banner: f.imageType === 'banner', groupingOn: f.groupingOn, playlistTypes: my.playlistTypes, showText: f.showText,
       })
     }
     if (which === 'group') return groupPanelRows(f.groupBy)
@@ -1179,7 +1201,7 @@ export default function Library(props) {
     return sortPanelRows({
       showAlphabet: f.showAlphabet, canFolderView: f.canFolderView, isFolderView: f.isFolderView, sortKeys: f.sortKeys,
       sortKey: f.sortKey, ascending: f.ascending, filters: my.filters, books: false, series: f.isSeries, music: f.music, musicContent: my.musicContent,
-      video: !f.isPlaylist && !f.music, onPlex: serverTypes.indexOf('plex') >= 0, serverTypes, facets: my.facets,
+      video: !f.isPlaylist && !f.music && !my.filterMode, onPlex: serverTypes.indexOf('plex') >= 0, serverTypes, facets: my.facets,
       genreMode: !!my.genre, openedGenre: my.musicGenre || null, genreLibraries: libs, parentId: my.parentId,
       genreLibraryName: (libs.find((l) => l.Id === my.parentId) || {}).Name || null,
       open: my.open, facetLimit: my.facetLimit, facetQuery: my.facetQuery, hasFilters: hasActiveFilters(my.filters),
@@ -1203,7 +1225,7 @@ export default function Library(props) {
     const cur = my.filters
     if (Object.keys(change).every((k) => cur[k] === change[k])) return
     my.filters = { ...cur, ...change }
-    saveToStorage(filtersKey(), my.filters)
+    saveKeptFilters()
     reload(false)
     refreshPanel()
   }
@@ -1217,7 +1239,7 @@ export default function Library(props) {
     const f = my.f
     if (st.panel === 'group') {
       my.groupByStored = r.value
-      saveToStorage(`library_groupBy_${my.key}`, r.value)
+      saveToStorage(`library_groupBy_${my.layoutKey}`, r.value)
       my.group = null
       closePanel()
       reload(false)
@@ -1226,12 +1248,16 @@ export default function Library(props) {
     if (st.panel === 'display') {
       if (r.group === 'direction') {
         my.direction = r.value
-        saveToStorage(`library_gridDirection_${my.key}`, r.value)
+        saveToStorage(`library_gridDirection_${my.layoutKey}`, r.value)
       } else if (r.group === 'image') {
         my.imageType = r.value
-        saveToStorage(`library_imageType_${my.key}`, r.value)
+        saveToStorage(`library_imageType_${my.layoutKey}`, r.value)
       } else if (r.group === 'size') {
-        settings.set(f.isPlaylist ? 'playlistPosterSize' : 'libraryPosterSize', r.value)
+        my.imageSizeStored = r.value
+        saveToStorage(`library_imageSize_${my.layoutKey}`, r.value)
+      } else if (r.group === 'text') {
+        my.cardText = f.showText ? 'off' : 'on'
+        saveToStorage(`library_cardText_${my.layoutKey}`, my.cardText)
       } else if (r.group === 'grouping') {
         settings.set('playlistsGroupByType', !f.groupingOn)
       } else if (r.group === 'types') {
@@ -1245,7 +1271,8 @@ export default function Library(props) {
     }
     // Sort & Filter
     if (r.id === 'filter-show-alphabet') {
-      settings.set('showAlphabeticalFilters', !f.showAlphabet)
+      my.letterNav = f.showAlphabet ? 'off' : 'on'
+      saveToStorage(`library_letterNav_${my.layoutKey}`, my.letterNav)
       return restyle()
     }
     if (r.id === 'filter-folder-view') {
@@ -1272,7 +1299,7 @@ export default function Library(props) {
     if (r.kind === 'search') return openKeyboard('facet')
     if (r.id === 'filter-clear') {
       my.filters = { ...NO_FILTERS }
-      saveToStorage(filtersKey(), my.filters)
+      saveKeptFilters()
       closePanel()
       reload(false)
       return
@@ -1287,9 +1314,9 @@ export default function Library(props) {
       else {
         my.sortKeyStored = r.value
         my.sortOrder = f.ascending ? 'Ascending' : 'Descending'
-        saveToStorage(`library_sortKey_${my.key}`, r.value)
+        saveToStorage(`library_sortKey_${my.layoutKey}`, r.value)
       }
-      saveToStorage(`library_sortOrder_${my.key}`, my.sortOrder)
+      saveToStorage(`library_sortOrder_${my.layoutKey}`, my.sortOrder)
       reload(false)
       refreshPanel()
       return

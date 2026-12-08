@@ -303,8 +303,11 @@ export const sortPanelRows = (s) => {
 
 // The Display dialog: which way the grid scrolls, the art it shows and how big, and for a playlist
 // library its grouping and the playlist types it shows.
-export const displayPanelRows = ({ direction, imageType, imageSize, playlist, banner, groupingOn, playlistTypes }) => {
-  const rows = [{ kind: 'heading', id: 'h-scroll', label: $L('Scroll Direction') }]
+export const displayPanelRows = ({ direction, imageType, imageSize, playlist, banner, groupingOn, playlistTypes, showText }) => {
+  const rows = [
+    { kind: 'check', id: 'display-card-text', group: 'text', label: $L('Titles Under Posters'), checked: showText },
+    { kind: 'heading', id: 'h-scroll', label: $L('Scroll Direction') },
+  ]
   SCROLL_DIRECTIONS.forEach((o) => rows.push({ kind: 'radio', id: `display-scroll-${o.key}`, value: o.key, group: 'direction', label: o.label(), selected: direction === o.key }))
   if (!playlist) {
     rows.push({ kind: 'heading', id: 'h-image', label: $L('Image Type') })
