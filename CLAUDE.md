@@ -201,3 +201,5 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
   season posters from the plugin (`utils/tmdbText.js`), Channel Up/Down between header and grid, the remote's Guide and
   Channel List keys, and the live stream named again when a failed stop is resent (`services/playback.js` `reportStop`).
 - Auto Login follows the plugin's default and the profile (`autoLoginBehavior` in `SYNCABLE_KEYS`).
+- Search: the Seerr tab is rows (Most relevant, Movies, TV Shows; `seerrSections` in `utils/titleRank.js`, `inRows` in
+  `Search.jsx`), where upstream draws a flat grid. A search set to open on Seerr leaves a viewer already in the results.

@@ -27,3 +27,18 @@ export const rankSeerrByTitle = (items, query) => {
 		.sort((a, b) => (a.rank - b.rank) || (a.order - b.order))
 		.map(({item}) => item);
 };
+
+// How many titles the Most relevant row holds, which is about one row of cards.
+const MOST_RELEVANT_COUNT = 6;
+
+// A Seerr search mixes films and series, so its tab opens on the titles that best match across both
+// and then holds a row for each. `ranked` is what rankSeerrByTitle gave.
+export const seerrSections = (ranked) => {
+	const byType = [
+		{key: 'movie', items: ranked.filter((item) => item.mediaType === 'movie')},
+		{key: 'tv', items: ranked.filter((item) => item.mediaType !== 'movie')}
+	].filter((section) => section.items.length > 0);
+	// One type with a row's worth of titles would only be said twice.
+	const repeatsItself = byType.length === 1 && ranked.length <= MOST_RELEVANT_COUNT;
+	return byType.length && !repeatsItself ? [{key: 'top', items: ranked.slice(0, MOST_RELEVANT_COUNT)}, ...byType] : byType;
+};

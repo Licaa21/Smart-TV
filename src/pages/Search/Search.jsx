@@ -16,7 +16,7 @@ import { withoutBlockedItems } from '../../services/parentalControls.js'
 import {
   groupSearchResults, aspectClassForType, isCircleType, filterByName, fetchAllGames, filterGames, searchLibrary,
 } from '../../utils/searchGroups.js'
-import { rankSeerrByTitle } from '../../utils/titleRank.js'
+import { rankSeerrByTitle, seerrSections } from '../../utils/titleRank.js'
 import { focusScroll, searchArtworkOptions, searchArtworkSource } from './searchWindow.js'
 import { getImageUrl } from '../../utils/helpers.js'
 import { showsWatchedCheck } from '../../utils/playedState.js'
@@ -243,8 +243,10 @@ export default function Search(props) {
     groups().forEach((g) => list.push({ id: g.key, label: `${g.title}: ${g.items.length}` }))
     return list
   })
+  // The All and Seerr tabs are rows, every other tab a grid.
+  const inRows = () => activeTab() === 'all' || activeTab() === 'seerr'
   // The All tab: Smart Search first, then the type groups, then Seerr, then games.
-  const rows = createMemo(() => {
+  const allRows = () => {
     const raw = []
     if (smartItems().length) raw.push({ id: 'smart', title: $L('Smart Search'), items: smartItems(), kind: 'jellyfin' })
     if (smartSeerr().length) {
@@ -253,6 +255,15 @@ export default function Search(props) {
     groups().forEach((g) => raw.push({ id: g.key, title: g.title, items: g.items, kind: 'jellyfin' }))
     if (seerrResults().length) raw.push({ id: 'seerr', title: seerrLabel(), items: seerrResults(), kind: 'seerr' })
     if (gameResults().length) raw.push({ id: 'games', title: $L('Games'), items: gameResults(), kind: 'game' })
+    return raw
+  }
+  // The Seerr tab: Most relevant, then Movies and TV Shows.
+  const seerrRows = () => {
+    const titles = { top: $L('Most relevant'), movie: $L('Movies'), tv: $L('TV Shows') }
+    return seerrSections(seerrResults()).map((sec) => ({ id: `seerr-${sec.key}`, title: titles[sec.key], items: sec.items, kind: 'seerr' }))
+  }
+  const rows = createMemo(() => {
+    const raw = activeTab() === 'seerr' ? seerrRows() : allRows()
     const serverUrl = getServerUrl()
     const watched = t().badgeWatched
     const ctx = cardCtx()
@@ -310,10 +321,8 @@ export default function Search(props) {
   const grid = createMemo(() => {
     let kind = 'jellyfin'
     let items = null
-    if (activeTab() === 'seerr') {
-      kind = 'seerr'
-      items = seerrResults()
-    } else if (activeTab() === 'games') {
+    if (inRows()) return null
+    if (activeTab() === 'games') {
       kind = 'game'
       items = gameResults()
     } else {
@@ -338,8 +347,8 @@ export default function Search(props) {
     }
     return { key: `${activeTab()}-${cards.length}`, kind, cards, columns, bottom: y - 30 }
   })
-  const gridShown = () => (hasResults() && activeTab() !== 'all' && grid() ? grid().key : '')
-  const rowList = () => (hasResults() && activeTab() === 'all' ? rows() : [])
+  const gridShown = () => (hasResults() && !inRows() && grid() ? grid().key : '')
+  const rowList = () => (hasResults() && inRows() ? rows() : [])
   const rowsKeyed = keyed(rowList, (r) => r.key)
   const showRecent = () => !hasResults() && !loading() && query().trim().length < MIN_SEARCH_LENGTH && recent().length > 0
   const contentH = () => {
@@ -400,7 +409,7 @@ export default function Search(props) {
     if (zone() === 'tabs' && hasResults() && tabsRef) return tabsRef.setFocus()
     if (zone() === 'content' && hasResults()) {
       const row = rows()[rowIndex()]
-      const el = activeTab() === 'all' ? row && rowRefs[row.key] : gridRef
+      const el = inRows() ? row && rowRefs[row.key] : gridRef
       if (el) return el.setFocus()
     }
     if (zone() === 'recent' && !showRecent()) setZoneSig('field')
@@ -455,7 +464,7 @@ export default function Search(props) {
     return best ? best.id : 'all'
   }
   const focusContent = () => {
-    if (activeTab() === 'all') {
+    if (inRows()) {
       keepLayout()
       setRowIndex(0)
     }
@@ -584,8 +593,9 @@ export default function Search(props) {
       setSeerrResults(found)
       if ((props.preferRequests || settings.get('searchDefaultTab') === 'seerr') && found.length) {
         // Requests arrive after the rest, so the search moves over to them unless another tab was picked.
-        my.onRequests = true
-        if (activeTab() === 'all') setActiveTab('seerr')
+        // A viewer already in the results is left where they are.
+        if (activeTab() === 'all' && zone() !== 'content') setActiveTab('seerr')
+        my.onRequests = activeTab() === 'seerr'
         if (zone() === 'tabs' && !remoteActive()) later(() => focusAllTab(), 0)
       }
     } catch (e) {
@@ -777,7 +787,7 @@ export default function Search(props) {
 
   const onUp = () => {
     if (zone() === 'content') {
-      if (activeTab() === 'all' && rowIndex() > 0) {
+      if (inRows() && rowIndex() > 0) {
         keepLayout()
         setRowIndex(rowIndex() - 1)
         focusZone()
@@ -808,7 +818,7 @@ export default function Search(props) {
     if (zone() === 'voice' && hasResults()) return focusTab(tabUnder(606)) || true
     if (zone() === 'field' || zone() === 'voice') return focusBelowInput() || true
     if (zone() === 'tabs') return focusContent() || true
-    if (zone() === 'content' && activeTab() === 'all' && rowIndex() < rows().length - 1) {
+    if (zone() === 'content' && inRows() && rowIndex() < rows().length - 1) {
       keepLayout()
       setRowIndex(rowIndex() + 1)
       focusZone()
