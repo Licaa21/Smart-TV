@@ -935,6 +935,7 @@
     "Open Playback Settings": "Open Playback Settings",
     "Opens on {first} audio, but you picked {picked}.": "Opens on {first} audio, but you picked {picked}.",
     "Order the codecs from best to worst. Your audio language is applied before this, so the ranking only decides between tracks in the same language.": "Order the codecs from best to worst. Your audio language is applied before this, so the ranking only decides between tracks in the same language.",
+    "Partial": "Partial",
     "PGS Background Color": "PGS Background Color",
     "PGS Background Opacity": "PGS Background Opacity",
     "PGS Brightness": "PGS Brightness",
