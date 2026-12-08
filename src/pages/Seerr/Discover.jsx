@@ -3,39 +3,37 @@ import { hex } from '../../ui/color.js'
 import { For, Show, batch, createEffect, createMemo, createSignal, on, onCleanup, onMount } from 'solid-js'
 import Spinner from '../../ui/components/Spinner.jsx'
 import SeerrPill, { pillWidth } from '../../ui/components/seerr/SeerrPill.jsx'
-import SeerrMediaRow, { CORE_GAP, seerrRowHeight } from '../../ui/components/seerr/SeerrMediaRow.jsx'
+import MediaRow from '../../ui/components/home/MediaRow.jsx'
 import DiscoverRow from './DiscoverRow.jsx'
-import { posterMarks, textWidth } from '../../ui/components/seerr/look.js'
-import { modernCard } from '../../ui/components/home/cards.js'
-import { modernCardMetrics, posterSizeScale, homeRowSpacing } from '../../ui/components/home/modernCardLayout.js'
+import { textWidth } from '../../ui/components/seerr/look.js'
+import { shapeRow } from '../../ui/components/home/cards.js'
+import { homeLook, rowBox } from '../../ui/components/home/look.js'
+import { posterSizeScale, homeRowSpacing } from '../../ui/components/home/modernCardLayout.js'
 import { cssStops } from '../../ui/components/account/gradient.js'
 import { keyed } from '../../ui/components/library/pageKit.js'
 import { fontFor, uiFont, cssShift } from '../../ui/text.js'
 import { theme, navOnLeft } from '../../ui/theme.js'
-import { tier, perfTier } from '../../ui/tier.js'
 import { focusNav } from '../../app/focus.js'
 import { router } from '../../app/router.js'
 import { getStore } from '../../state/store.js'
-import { getPlatform } from '../../platform.js'
-import { isMdblistEnabled } from '../../services/mdblistApi.js'
 import * as seerrApi from '../../services/seerrApi.js'
 import hydrateRequestMediaItems, { hydrateRecentlyAddedItems, hydrateWatchlistItems } from '../../utils/seerrHydration.js'
 import { seerrGenreBackdrop } from '../../utils/seerrGenreArt.js'
 import { shuffled } from '../../utils/shuffled.js'
 import {
-  STREAMING_NETWORKS, MOVIE_STUDIOS, pickShortcutBackdrops, normalizeMediaItem, seerrBrowseTitle, seerrShortcuts,
+  STREAMING_NETWORKS, MOVIE_STUDIOS, pickShortcutBackdrops, seerrBrowseTitle, seerrShortcuts,
 } from '../../utils/seerrHomeRows.js'
 import { isSupportedSlider, loadDiscoverSliders, loadSliderPage } from '../../utils/seerrSliders.js'
 import * as settings from '../../state/settings.js'
 import { onBrowseRefresh } from '../../state/browseCache.js'
 import { checkSeerr, seerrState } from '../../state/seerr.js'
-import { filterDiscoverItems, openSeerrItem, openSeerrShortcut, posterModel, seerrYear } from './seerrModels.js'
+import { discoverItem, discoverSettings, filterDiscoverItems, openSeerrItem, openSeerrShortcut, seerrYear } from './seerrModels.js'
 import { rowSettings, rowTypesOf } from '../../utils/homeRowTypes.js'
 
 // The discover rows under a scrim, with the Search and Requests pills at the top right. The tile
-// rows (shortcuts, genres, studios, networks) are DiscoverRow, and the title rows follow the Home
-// rows style: Modern rows, Carousel rows with the title's panel under them, or Classic posters with
-// the info panel above them. Admin sliders come after the screen's own rows.
+// rows (shortcuts, genres, studios, networks) are DiscoverRow, and the title rows are Home's own rows
+// and cards, in Home's style and sizes, with the info panel above them in Classic with the overlay on.
+// Admin sliders come after the screen's own rows.
 const LOCAL_ROW_LIMIT = 15
 
 const buildRowConfigs = () => [
@@ -59,19 +57,11 @@ const buildRowConfigs = () => [
 const TOP_NAV_LAYOUT = { pillsTop: 139, rowsTop: 212, inset: 134, infoLeft: 107 }
 const SIDEBAR_LAYOUT = { pillsTop: 47, rowsTop: 120, inset: 147, infoLeft: 160 }
 
-// Posters are Home's own size. Tiles are 180 by 90 points at Medium on an 1150 point canvas and
-// grow with the poster size. A Classic row leaves room for a focused poster's growth.
+// Tiles are 180 by 90 points at Medium on an 1150 point canvas and grow with the poster size.
 const DP = 1920 / 1150
-const discoverSizes = (posterSize, zoom) => {
-  const { imageHeight, cardWidth } = modernCardMetrics({ posterSize })
+const discoverSizes = (posterSize) => {
   const scale = posterSizeScale(posterSize)
-  const growth = zoom ? Math.round(imageHeight * 0.12) : 0
   return {
-    posterWidth: cardWidth,
-    posterHeight: imageHeight,
-    posterGap: zoom ? Math.round((12 + (cardWidth / DP) * 0.06) * DP) : Math.round(12 * DP),
-    rowTop: Math.round(5 * DP) + 2 + growth,
-    rowHeight: Math.round(imageHeight + 75 * DP + growth),
     tileWidth: 2 * Math.round(90 * DP * scale),
     tileHeight: Math.round(90 * DP * scale),
     logoInset: Math.round(16 * DP * scale),
@@ -97,6 +87,7 @@ const requestToItem = (request) => {
     voteAverage: media.voteAverage,
     mediaInfo: media,
     _requestId: request.id,
+    _requestStatus: request.status,
   }
 }
 
@@ -116,45 +107,6 @@ const fetchPage = (config, page) => {
 // The watchlist comes back bare and is filled in from each title's details.
 const pageItems = (config, results = []) =>
   config.fetchFn === 'watchlist' ? hydrateWatchlistItems(results) : Promise.resolve(filterDiscoverItems(results))
-
-const withHidden = (card, name, value) => Object.defineProperty(card, name, { value, enumerable: false, writable: true })
-
-// A Modern row's card, with Home's card model for the art and the overview. A Carousel card has no
-// captions, since the panel under the row shows its title.
-const coreCard = (item, i, s, sizes) => {
-  const carousel = s.homeRowsStyle === 'carousel'
-  const normalized = normalizeMediaItem(item)
-  if (item._requestId != null) normalized.Id = `seerr-request-${item._requestId}`
-  const m = modernCard(normalized, i, { s, rowKey: 'discover', carousel })
-  // Silo's titles carry an age rating, which only the panel shows.
-  if (item.contentRating) normalized.OfficialRating = item.contentRating
-  const title = carousel ? '' : normalized.Name || ''
-  const sub = (!carousel && m.focusLines && m.focusLines[0]) || ''
-  const card = {
-    key: item._requestId != null ? `request-${item._requestId}` : `${normalized._seerrMediaType}-${item.id}`,
-    idx: i,
-    x: i * (sizes.posterWidth + CORE_GAP),
-    title,
-    titleFont: fontFor(title, 'bold'),
-    subtitle: sub,
-    subtitleFont: fontFor(sub),
-    initial: (normalized.Name || '').charAt(0),
-    image: m.rest,
-    wide: m.wide,
-    overview: m.overview,
-    overviewFont: m.overviewFont,
-    marks: posterMarks(normalized._seerrMediaType, item.mediaInfo && item.mediaInfo.status, sizes.posterWidth, s),
-  }
-  withHidden(card, 'raw', normalized)
-  return withHidden(card, 'item', item)
-}
-
-const classicCard = (item, i, sizes) => {
-  const card = posterModel(item, i, { subtitle: seerrYear(item), artW: sizes.posterWidth })
-  if (item._requestId != null) card.key = `request-${item._requestId}`
-  card.x = i * (sizes.posterWidth + sizes.posterGap)
-  return withHidden(card, 'item', item)
-}
 
 const tileCards = (config, items, sizes) => {
   const step = sizes.tileWidth + 20
@@ -256,7 +208,7 @@ export default function Discover(props) {
   const sidebar = () => navOnLeft()
   const layout = () => (sidebar() ? SIDEBAR_LAYOUT : TOP_NAV_LAYOUT)
   const modern = () => s().homeRowsStyle !== 'v1'
-  const sizes = createMemo(() => discoverSizes(s().homeRowsPosterSize, s().cardFocusZoom !== false))
+  const sizes = createMemo(() => discoverSizes(s().homeRowsPosterSize))
   // Rows are spaced the way Home spaces its own. Tile rows keep Classic padding in Modern, and
   // Expanded Rows keeps the margin Home gives a row.
   const spacing = createMemo(() => {
@@ -268,63 +220,46 @@ export default function Discover(props) {
       tile: expanded ? (modern() ? 26 : 30) : classic,
     }
   })
-  const coreLook = createMemo(() => {
-    const platform = getPlatform()
-    const st = s()
-    const m = modernCardMetrics({ posterSize: st.homeRowsPosterSize })
-    return {
-      inset: layout().inset,
-      titleSize: platform === 'webos' ? 29 : platform === 'tizen' ? 26 : 28,
-      itemsBottom: platform === 'tizen' ? 20 : 24,
-      // The lower tiers open the card at once.
-      openMs: tier.legacy ? 0 : { extraSlow: 450, slow: 300, medium: 180, fast: 90 }[st.modernCardTransitionSpeed] || 0,
-      focus: t().focus,
-      leftNav: sidebar(),
-      posterW: m.cardWidth,
-      posterH: m.imageHeight,
-      openW: m.expandedWidth,
-      mdb: isMdblistEnabled(st),
-      carousel: st.homeRowsStyle === 'carousel',
-      details: st.homeRowOverlay,
-      panelShadow: perfTier() === 'high',
-      hideOverview: st.hideHomeMediaDescription === true,
-    }
+  // Home's own look, its rows starting where this screen's tiles do.
+  const mediaLook = createMemo(() => {
+    const base = homeLook(s())
+    const inset = layout().inset
+    return { ...base, left: sidebar(), inset, clipX: inset - base.pad, viewW: 1920 - (inset - base.pad), spacing: spacing().media }
   })
   const tileLook = createMemo(() => ({ inset: layout().inset, sizes: sizes(), leftNav: sidebar(), focus: t().focus, zoom: s().cardFocusZoom !== false }))
   const rowConfigs = createMemo(() => buildRowConfigs().concat(sliderConfigs()))
-  // Each config's cards, built again only when its items or the look change, never on a focus move.
+  // Each config's row, built again only when its items or the look change, never on a focus move.
   const built = {}
-  const cardsFor = (config, items, kind) => {
-    const sig = `${kind}|${JSON.stringify(sizes())}|${s().homeRowsStyle}`
+  const builtFor = (config, items, kind) => {
+    const sig = `${kind}|${JSON.stringify(sizes())}|${JSON.stringify(spacing())}|${JSON.stringify(mediaLook())}|${!!my.more[config.id]}`
     const was = built[config.id]
-    if (was && was.items === items && was.sig === sig) return was.cards
-    const st = s()
-    const cards = kind === 'modern' ? items.map((it, n) => coreCard(it, n, st, sizes()))
-      : kind === 'poster' ? items.map((it, n) => classicCard(it, n, sizes()))
-      : tileCards(config, items, sizes())
-    built[config.id] = { items, sig, cards }
-    return cards
+    if (was && was.items === items && was.sig === sig) return was.row
+    let row
+    if (kind === 'tile') {
+      row = { cards: tileCards(config, items, sizes()), h: 49 + sizes().tileHeight + 17, gap: spacing().tile }
+    } else {
+      const look = mediaLook()
+      const set = discoverSettings(s())
+      const shaped = shapeRow(
+        { id: config.id, key: config.id, title: config.title, type: 'portrait', items: items.map(discoverItem), isSeerrRow: true, hasMore: !!my.more[config.id] },
+        look,
+        set,
+      )
+      const box = rowBox(shaped, look, set)
+      // The box carries the space under the row.
+      row = { ...shaped, box, h: box.h, gap: 0 }
+    }
+    built[config.id] = { items, sig, row }
+    return row
   }
   const rows = createMemo(() => {
     const out = []
     const d = data()
-    const sz = sizes()
     rowConfigs().forEach((config) => {
       const items = d[config.id]
       if (!items || !items.length) return
-      const kind = config.type !== 'media' ? 'tile' : modern() ? 'modern' : 'poster'
-      const row = { key: config.id, i: out.length, kind, title: config.title, configId: config.id, cards: cardsFor(config, items, kind) }
-      if (kind === 'modern') {
-        row.h = seerrRowHeight(coreLook())
-        row.gap = spacing().media
-      } else if (kind === 'poster') {
-        row.h = 49 + sz.rowHeight
-        row.gap = spacing().media
-      } else {
-        row.h = 49 + sz.tileHeight + 17
-        row.gap = spacing().tile
-      }
-      out.push(row)
+      const kind = config.type !== 'media' ? 'tile' : 'media'
+      out.push({ ...builtFor(config, items, kind), key: config.id, i: out.length, kind, title: config.title, configId: config.id })
     })
     return out
   })
@@ -338,9 +273,11 @@ export default function Discover(props) {
       return at
     })
   })
-  // The Classic info panel holds a fixed 200px until a poster is focused.
+  // Home puts the focused title's details over the rows only in Classic with the overlay on.
+  const overlay = () => !modern() && s().homeRowOverlay !== false
+  // The info panel holds a fixed 200px until a poster is focused.
   const listTop = () => {
-    if (modern()) return layout().rowsTop
+    if (!overlay()) return layout().rowsTop
     return focusedItem() ? layout().pillsTop + 53 + 3 + 33 + 7 + 98 + 3 : 200
   }
   const listH = () => {
@@ -389,7 +326,7 @@ export default function Discover(props) {
   // The Classic info panel for the focused title, in 24, 14 and 12 point type.
   const info = createMemo(() => {
     const item = focusedItem()
-    if (modern() || !item || !(item.title || item.name)) return null
+    if (!overlay() || !item || !(item.title || item.name)) return null
     const title = item.title || item.name
     const rating = item.vote_average != null ? item.vote_average : item.voteAverage
     const type = item.media_type || item.mediaType
@@ -500,6 +437,12 @@ export default function Discover(props) {
       const shortcuts = seerrShortcuts().filter((sc) => sc.key !== 'discover')
       const backdrops = pickShortcutBackdrops(shortcuts, shuffled(trending))
       if (!my.alive) return
+      // Said before the rows are built, since a row with more to read asks for it near its end.
+      const paged = { yourWatchlist: watchlistData, trending: trendingData, popularMovies: moviesData, popularTv: tvData, upcomingMovies: upMovies, upcomingTv: upTv }
+      Object.keys(paged).forEach((id) => {
+        my.pages[id] = 1
+        my.more[id] = (paged[id].totalPages || 1) > 1
+      })
       setData({
         shortcuts: shortcuts.map((sc) => ({ key: sc.key, name: sc.name(), backdrop: backdrops[sc.key] })),
         recentRequests: requests.map(requestToItem),
@@ -514,11 +457,6 @@ export default function Discover(props) {
         genreTv: genreTv || [],
         upcomingTv: filterDiscoverItems(upTv.results),
         networks: STREAMING_NETWORKS,
-      })
-      const paged = { yourWatchlist: watchlistData, trending: trendingData, popularMovies: moviesData, popularTv: tvData, upcomingMovies: upMovies, upcomingTv: upTv }
-      Object.keys(paged).forEach((id) => {
-        my.pages[id] = 1
-        my.more[id] = (paged[id].totalPages || 1) > 1
       })
     } catch (e) {
       console.error('[seerr] discover failed', e)
@@ -547,9 +485,9 @@ export default function Discover(props) {
         current.forEach((it) => {
           have[`${it.mediaType}-${it.id}`] = true
         })
-        setData({ ...data(), [config.id]: current.concat(fresh.filter((it) => !have[`${it.mediaType}-${it.id}`])) })
         my.pages[config.id] = nextPage
         my.more[config.id] = nextPage < (page.totalPages || 1)
+        setData({ ...data(), [config.id]: current.concat(fresh.filter((it) => !have[`${it.mediaType}-${it.id}`])) })
       }
     } catch (e) {
       console.error(`[seerr] more for ${config.id} failed`, e)
@@ -576,12 +514,20 @@ export default function Discover(props) {
   const onRowFocus = (i, card) => {
     setRowIndex(i)
     const row = rows()[i]
-    if (row) my.curs[row.key] = card.idx
-    if (!row || row.kind === 'tile') return
-    const item = card.item
-    // Only the Classic info panel shows the focused title.
-    if (!modern()) setFocusedItem(item)
+    if (!row) return
     clearTimeout(my.backdropTimer)
+    // A tile takes the last card's picture away.
+    if (row.kind === 'tile') {
+      my.curs[row.key] = card.idx
+      batch(() => {
+        setFocusedItem(null)
+        setBackdrop('')
+      })
+      return
+    }
+    const item = card.raw._source
+    // Only the info panel shows the focused title.
+    if (overlay()) setFocusedItem(item)
     my.backdropTimer = setTimeout(() => {
       const path = item && (item.backdrop_path || item.backdropPath)
       if (path) setBackdrop(seerrApi.getImageUrl(path, 'w1280'))
@@ -590,7 +536,7 @@ export default function Discover(props) {
   const onRowSelect = (i, card) => {
     const row = rows()[i]
     if (!row) return
-    if (row.kind !== 'tile') return openSeerrItem(router, card.item)
+    if (row.kind !== 'tile') return openSeerrItem(router, card.raw._source)
     const config = configOf(row)
     if (card.kind === 'shortcut') return openSeerrShortcut(router, card.shortcut)
     if (card.kind === 'genre') return router.to(`/seerr/browse/genre/${config.mediaType}/${card.genreId}`, { name: card.genreName })
@@ -740,18 +686,21 @@ export default function Discover(props) {
               let mine
               const keep = (n) => (mine = rowNodes[key] = n)
               onCleanup(() => rowNodes[key] === mine && delete rowNodes[key])
-              return r().kind === 'modern' ? (
-                <SeerrMediaRow
+              const rowAt = () => r().i
+              return r().kind === 'media' ? (
+                <MediaRow
                   ref={keep}
                   startIndex={my.curs[key] || 0}
                   y={ys()[r().i] || 0}
                   row={r()}
-                  rowIndex={r().i}
-                  look={coreLook()}
-                  onRowFocus={onRowFocus}
-                  onRowSelect={onRowSelect}
-                  onRowMore={onRowMore}
-                  onRowGrow={onRowGrow}
+                  box={r().box}
+                  look={mediaLook()}
+                  leftNav={sidebar()}
+                  onRowFocus={(card) => rowAt() === rowIndex() && onRowFocus(rowAt(), card)}
+                  onRowCur={(k, index) => (my.curs[key] = index)}
+                  onRowSelect={(card) => onRowSelect(rowAt(), card)}
+                  onRowLoadMore={() => onRowMore(rowAt())}
+                  onRowGrow={(k, h) => onRowGrow(rowAt(), h)}
                 />
               ) : (
                 <DiscoverRow

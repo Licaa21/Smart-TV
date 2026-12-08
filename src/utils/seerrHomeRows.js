@@ -213,6 +213,9 @@ export const pickShortcutBackdrops = (shortcuts, results) => {
 	return picked;
 };
 
+// A tile stands for a way of browsing and not a title, so none of them puts a backdrop behind the rows.
+export const isSeerrTile = (item) => ['shortcut', 'genre', 'studio', 'network'].indexOf(item?._seerrType) >= 0;
+
 const normalizeGenreItem = (genre, mediaType) => {
 	// The duotone art gives every genre its own color, and the Genre type puts
 	// the name across the card the way the library genre row draws it.

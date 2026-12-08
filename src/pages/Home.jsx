@@ -15,6 +15,7 @@ import { shapeRow } from '../ui/components/home/cards.js'
 import { shapeTileRow, tileRowBox } from '../ui/components/home/tileCards.js'
 import { rowPeekHeight } from '../ui/components/home/rowPeek.js'
 import { rowSettings, rowTypeId, rowTypesOf, showsBand } from '../utils/homeRowTypes.js'
+import { isSeerrTile } from '../utils/seerrHomeRows.js'
 import { onScreen } from '../ui/components/home/onScreen.js'
 import { createCardPreview } from '../ui/components/home/cardPreview.js'
 import { setNavFeatured } from '../ui/components/nav/navEntries.js'
@@ -88,7 +89,7 @@ const sameRow = (a, b) => {
 
 // The backdrop a focused title shows behind the rows.
 const backdropFor = (it) => {
-  if (!it) return ''
+  if (!it || isSeerrTile(it)) return ''
   if (it._externalBackdropUrl) return it._externalBackdropUrl
   if (it.isGame) return gamesApi.gameThumbUrl(it._library && it._library.Id, it.id, 'snap') || ''
   const target = it.Type === 'Genre' && it._representative ? it._representative : it

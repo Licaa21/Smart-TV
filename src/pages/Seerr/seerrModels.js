@@ -2,6 +2,7 @@
 import $L from '../../services/i18n.js'
 import { getImageUrl } from '../../services/seerrApi.js'
 import { libraryIdOf } from '../../utils/seerrTarget.js'
+import { normalizeMediaItem } from '../../utils/seerrHomeRows.js'
 import { fontFor } from '../../ui/text.js'
 import { posterMarks } from '../../ui/components/seerr/look.js'
 
@@ -31,6 +32,35 @@ export const posterModel = (item, index, { subtitle, artW = 240, mediaType } = {
     raw: item,
   }
 }
+
+// Where a request stands, as its card words it. Request status wins only for declined and failed.
+const requestStatusText = (requestStatus, mediaStatus) => {
+  if (requestStatus === 1) return $L('Pending')
+  if (requestStatus === 3) return $L('Declined')
+  if (requestStatus === 4) return $L('Failed')
+  if (requestStatus === 5 || mediaStatus === 5) return $L('Available')
+  if (mediaStatus === 4) return $L('Partial')
+  if (mediaStatus === 3) return $L('Requested')
+  if (requestStatus === 2) return $L('Approved')
+  return $L('Unknown')
+}
+
+// A Discover title as the server item Home's cards read, keeping what Seerr sent to open it by. A
+// request keeps its own id, since a title asked for twice keeps a card for each, and says where it stands.
+export const discoverItem = (item) => {
+  const out = normalizeMediaItem(item)
+  if (item._requestId != null) {
+    out.Id = `seerr-request-${item._requestId}`
+    out.Subtitle = requestStatusText(item._requestStatus, item.mediaInfo && item.mediaInfo.status)
+  }
+  // Silo's titles carry an age rating, which only the Carousel panel shows.
+  if (item.contentRating) out.OfficialRating = item.contentRating
+  out._source = item
+  return out
+}
+
+// Discover's cards are posters whatever Home Rows Image Type says.
+export const discoverSettings = (s) => ({ ...s, homeRowsImageType: 'poster', homeRowImageTypes: {} })
 
 // A title the library already holds opens as itself, since the Seerr screen has nothing to play.
 export const openSeerrItem = (router, item) => {
