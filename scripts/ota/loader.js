@@ -324,8 +324,9 @@
       })
   }
 
+  // A release's folder is its tag, which a fork may write with a prefix (fork-v2.2.0 for 2.2.0).
   function asset(version, ext) {
-    return C.url + '/' + version + '/moonfin-ota-' + C.platform + ext
+    return C.url + '/' + (C.tagPrefix || '') + version + '/moonfin-ota-' + C.platform + ext
   }
 
   function readyVersion() {

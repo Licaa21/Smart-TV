@@ -128,7 +128,7 @@ const TAGS = {
     '<script id="vite-legacy-polyfill" src="./assets/poly-legacy1.js"></script>' +
     '<script id="vite-legacy-entry" data-src="./assets/entry-legacy1.js">System.import(1)</script>',
 }
-const launch = ({ version = '1.0.0', modern = false, key } = {}) => {
+const launch = ({ version = '1.0.0', modern = false, key, tagPrefix } = {}) => {
   const page = { written: [], ran: [], held: 0, warnings: [], intervals: [] }
   const app = { firstChild: null }
   const body = {
@@ -153,7 +153,7 @@ const launch = ({ version = '1.0.0', modern = false, key } = {}) => {
     return el
   }
   const ctx = {
-    MOONFIN_OTA: { platform: 'webos', version, shell: SHELL, url: URL_BASE, key, boot: TAGS },
+    MOONFIN_OTA: { platform: 'webos', version, shell: SHELL, url: URL_BASE, key, boot: TAGS, tagPrefix },
     __moonfinModern: modern ? 1 : undefined,
     localStorage: {
       getItem: (k) => (local.has(k) ? local.get(k) : null),
@@ -555,5 +555,13 @@ publish('1.6.0', { tamper: true })
   parsing.listeners.DOMContentLoaded()
   await settle()
   assert.equal(done, true)
+}
+// A fork's releases are tagged fork-v<version>, and the release files are looked for in that folder.
+{
+  reset()
+  publish('2.2.0', { tag: 'fork-v2.2.0' })
+  const page = launch({ key: KEY, tagPrefix: 'fork-v', version: '2.1.0' })
+  assert.ok(await page.ota.check('2.2.0'), 'found under the prefixed tag')
+  assert.equal(await launch({ key: KEY, version: '2.1.0' }).ota.check('2.2.0'), null, 'and not under the bare version')
 }
 console.log('ota loader ok')

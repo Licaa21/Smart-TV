@@ -3,10 +3,11 @@
 //   MOONFIN_OTA_URL         where release files download from, the tag folder goes after it
 //                           (CI: https://github.com/<repo>/releases/download)
 //   MOONFIN_OTA_PUBLIC_KEY  the PEM the loader checks signatures with (scripts/ota/public.pem)
+// MOONFIN_OTA_TAG_PREFIX, when the release tags are not the bare version (the fork's are fork-v<version>).
 // Store builds leave them unset. With MOONFIN_OTA_SIGNING_KEY (the private PEM, kept out of the
 // repo) also set, packaging writes out/moonfin-ota-<platform>.json and .bin, to attach to the
 // GitHub release whose tag is the package version. Relative paths count from the repo root.
-import { createHash, sign } from 'node:crypto'
+import { createHash, createPublicKey, sign } from 'node:crypto'
 import { copyFileSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -66,7 +67,8 @@ export const shellHash = (roots, version) => {
   return sha256(lines.sort().join('\n'))
 }
 
-const pemBody = (file) => readFileSync(file, 'utf8').replace(/-----[^-]+-----|\s/g, '')
+const pemText = (text) => text.replace(/-----[^-]+-----|\s/g, '')
+const pemBody = (file) => pemText(readFileSync(file, 'utf8'))
 
 // The legacy tags get the SystemJS fetch hook right before the entry, so a stored release's chunks
 // load from storage.
@@ -97,6 +99,7 @@ export const applyOta = ({ dir, platform, version, tags, files, extraRoots = [],
   }
   const boot = { modern: engines.modern.tags, legacy: engines.legacy.tags }
   const config = { platform, version, shell, url: process.env.MOONFIN_OTA_URL.replace(/\/+$/, ''), key: pemBody(publicKey), boot }
+  if (process.env.MOONFIN_OTA_TAG_PREFIX) config.tagPrefix = process.env.MOONFIN_OTA_TAG_PREFIX
   const indexPath = join(dir, 'index.html')
   const html = readFileSync(indexPath, 'utf8')
   if (html.split(OTA_BOOT).length !== 2) throw new Error('OTA: index.html should hold the loader stand-in once')
@@ -107,6 +110,11 @@ export const applyOta = ({ dir, platform, version, tags, files, extraRoots = [],
   for (const ext of ['.json', '.bin']) rmSync(join(outDir, `moonfin-ota-${platform}${ext}`), { force: true })
   if (!process.env.MOONFIN_OTA_SIGNING_KEY) return { shell }
   const signingKey = resolve(REPO_ROOT, process.env.MOONFIN_OTA_SIGNING_KEY)
+  // A key that is not the package's pair would make every TV refuse the update, and nothing else would say so.
+  const signingPem = readFileSync(signingKey, 'utf8')
+  if (pemText(createPublicKey(signingPem).export({ type: 'spki', format: 'pem' })) !== pemBody(publicKey)) {
+    throw new Error('OTA: the signing key is not the pair of the public key in the package, so no TV would accept the update')
+  }
 
   // One .bin per release keeps the release page to two update files per platform. Both bundles, every
   // language and every asset go in it, and a TV keeps only the bundle its engine runs, its own language
@@ -125,7 +133,7 @@ export const applyOta = ({ dir, platform, version, tags, files, extraRoots = [],
     assets: assets.map((name) => [name, ownAssets[name]]),
     engines,
   })
-  const sig = sign('sha256', Buffer.from(payload), readFileSync(signingKey, 'utf8')).toString('base64')
+  const sig = sign('sha256', Buffer.from(payload), signingPem).toString('base64')
   writeFileSync(join(outDir, `moonfin-ota-${platform}.bin`), bin)
   writeFileSync(join(outDir, `moonfin-ota-${platform}.json`), JSON.stringify({ payload, sig }))
   log(`OTA release files written: moonfin-ota-${platform}.json and .bin (${names.length} files, ${(bin.length / 1048576).toFixed(1)} MB)`)

@@ -35,7 +35,7 @@ const makeDist = (dir, { version = '1.0.0', code = 'a', asset = 'x', page = '<b>
 }
 
 const env = (vars) => {
-  for (const k of ['MOONFIN_OTA_URL', 'MOONFIN_OTA_PUBLIC_KEY', 'MOONFIN_OTA_SIGNING_KEY']) delete process.env[k]
+  for (const k of ['MOONFIN_OTA_URL', 'MOONFIN_OTA_PUBLIC_KEY', 'MOONFIN_OTA_SIGNING_KEY', 'MOONFIN_OTA_TAG_PREFIX']) delete process.env[k]
   Object.assign(process.env, vars)
 }
 
@@ -104,6 +104,7 @@ try {
   const html = readFileSync(join(dist, 'index.html'), 'utf8')
   const config = JSON.parse(html.match(/<script>window\.MOONFIN_OTA=([^<]*)<\/script><script src="ota-loader\.js"><\/script>/)[1])
   assert.equal(config.url, 'http://example.test/ota')
+  assert.equal(config.tagPrefix, undefined, 'no prefix unless one is asked for')
   assert.equal(config.shell, shell)
   assert.equal(config.key, readFileSync(join(tmp, 'public.pem'), 'utf8').replace(/-----[^-]+-----|\s/g, ''))
   assert.equal(config.boot.modern, TAGS.modern)
@@ -134,6 +135,19 @@ try {
   assert.deepEqual(m.engines.modern, { tags: TAGS.modern, files: FILES.modern })
   assert.equal(m.engines.legacy.tags, config.boot.legacy)
   assert.deepEqual(m.engines.legacy.files, FILES.legacy)
+
+  // A signing key that is not the public key's pair stops the build, and the fork's prefix goes into the config.
+  const other = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  writeFileSync(join(tmp, 'other.pem'), other.privateKey.export({ type: 'pkcs8', format: 'pem' }))
+  const wrong = join(tmp, 'wrong')
+  makeDist(wrong)
+  env({ MOONFIN_OTA_URL: 'http://example.test/ota', MOONFIN_OTA_PUBLIC_KEY: join(tmp, 'public.pem'), MOONFIN_OTA_SIGNING_KEY: join(tmp, 'other.pem') })
+  assert.throws(() => applyOta({ dir: wrong, platform: 'webos', version: '1.0.0', tags: TAGS, files: FILES, outDir: out, log: () => {} }), /not the pair/)
+  const prefixed = join(tmp, 'prefixed')
+  makeDist(prefixed)
+  env({ MOONFIN_OTA_URL: 'http://example.test/ota', MOONFIN_OTA_PUBLIC_KEY: join(tmp, 'public.pem'), MOONFIN_OTA_TAG_PREFIX: 'fork-v' })
+  applyOta({ dir: prefixed, platform: 'webos', version: '1.0.0', tags: TAGS, files: FILES, outDir: out, log: () => {} })
+  assert.equal(JSON.parse(readFileSync(join(prefixed, 'index.html'), 'utf8').match(/MOONFIN_OTA=([^<]*)<\/script>/)[1]).tagPrefix, 'fork-v')
 
   // Without the signing key the loader still goes in, and no stale release files stay behind.
   env({ MOONFIN_OTA_URL: 'http://example.test/ota', MOONFIN_OTA_PUBLIC_KEY: join(tmp, 'public.pem') })

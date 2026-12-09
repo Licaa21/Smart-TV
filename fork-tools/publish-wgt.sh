@@ -99,7 +99,19 @@ for old in out/Moonfin_Tizen_Regular_*_Lica_Fork_v[0-9]*.wgt; do
 done
 [ "$built" = "$versioned" ] || mv -f "out/$built" "out/$versioned"
 
-gh release create "fork-v$n" "out/$versioned" --repo "$REPO" --target "$from" \
+# The in-app update's files (scripts/ota), made by the same build. A TV looks for them under fork-v<version> and ignores a
+# manifest of another version, so they go on only when theirs is this release's.
+extra=()
+for f in out/moonfin-ota-tizen.json out/moonfin-ota-tizen.bin; do if [ -f "$f" ]; then extra+=("$f"); fi; done
+if [ "${#extra[@]}" -eq 0 ]; then
+  echo "No in-app update files in out/, so TVs cannot update to this release in the app (they need the package)."
+elif [ "${#extra[@]}" -ne 2 ]; then
+  echo "Only one of the two in-app update files is in out/. Build again." >&2; exit 1
+else
+  otaversion="$(node -p "JSON.parse(JSON.parse(require('fs').readFileSync('out/moonfin-ota-tizen.json','utf8')).payload).version")"
+  [ "$otaversion" = "$n" ] || { echo "The in-app update files are for $otaversion, not $n, so no TV would take them. Build again." >&2; exit 1; }
+fi
+gh release create "fork-v$n" "out/$versioned" "${extra[@]}" --repo "$REPO" --target "$from" \
   --title "Lica's Fork $n (Moonfin $version)" --notes-file "$notes" --latest
 # The TV-Store reads config.xml (packaging/tizen/config.xml here) from the repository's main branch, so once this line of work
 # is the main one its version line has to carry the fork's version too. Not done here: see the port checklist, section D.

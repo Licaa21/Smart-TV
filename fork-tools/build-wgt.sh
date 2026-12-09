@@ -16,6 +16,16 @@ export REACT_APP_BUILD_ID="$(git rev-parse --short HEAD)"
 # for a newer one (vite.config.js turns FORK_VERSION into process.env.REACT_APP_FORK_VERSION), and so config.xml carries it.
 forkversion="$(bash fork-tools/publish-wgt.sh --version)"
 [ -z "$forkversion" ] || export FORK_VERSION="$forkversion"
+# In-app updates (scripts/ota): the package carries the update loader, and the release carries the signed update files
+# (out/moonfin-ota-tizen.json and .bin) that publish-wgt.sh attaches. The private key is outside the repository and is never
+# committed; the public half is scripts/ota/public.pem, which every package of the fork has built in.
+signkey="$(pwd)/../local/ota-signing.pem"
+[ -f "$signkey" ] || { echo "The update signing key is missing ($signkey). Without it no TV can update this package in the app."; exit 1; }
+if command -v cygpath >/dev/null 2>&1; then signkey="$(cygpath -m "$signkey")"; fi
+export MOONFIN_OTA_URL="https://github.com/Licaa21/Smart-TV/releases/download"
+export MOONFIN_OTA_TAG_PREFIX="fork-v"
+export MOONFIN_OTA_PUBLIC_KEY="scripts/ota/public.pem"
+export MOONFIN_OTA_SIGNING_KEY="$signkey"
 npm run build:tizen:legacy
 npm run build:tizen
 node scripts/package.mjs tizen --unsigned

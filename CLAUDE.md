@@ -86,8 +86,7 @@ The checklist of everything the fork changed, and where each item stands in this
   same app id: that is the upgrade path, and it means the first release waits until the switch-over is decided.
 - Silo and Plex get Moonfin's own version from `getDeviceInfo()` (they may compare it with a minimum); only the Jellyfin and Emby
   sign-in header carries the fork's.
-- Not used: upstream's signed in-app update (it needs the release signing key, so a fork package finds no update package and the update
-  panel only shows the release notes).
+- **In-app updates are used, with the fork's own key (2026-12-09, the user asked):** see the entry "In-app updates" below.
 
 ## Git
 
@@ -125,6 +124,26 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
   `versionChecker.js` pointed at it with no cooldown and `getDisplayVersion()` (Settings About, the sign-in screen), `jellyfinApi.js`
   using `clientIdentity`, and `vite.config.js` defining `REACT_APP_FORK_VERSION`. Check: `src/utils/forkIdentity.check.mjs`.
 - **On a merge:** keep the repository URL, the `versionOfTag` use in both `latestVersion` lines, the identity in `jellyfinApi.js` and the define.
+
+### In-app updates (2026-12-09; none of it tried on the TV)
+- **Upstream:** a sideloaded package carries an update loader (`scripts/ota/loader.js`, `index.mjs`, set up by `scripts/package.mjs` when
+  `MOONFIN_OTA_URL` and `MOONFIN_OTA_PUBLIC_KEY` are set). The update panel offers Download and Restart when the newest release carries
+  `moonfin-ota-tizen.json` (signed) and `.bin` for this exact shell. Only web code, translations and images are replaced; the shell
+  (`config.xml`, the boot page, the loader, the service) needs a new package. CI signs with a private key only upstream has.
+- **The fork keeps:** its own key pair. The public half is `scripts/ota/public.pem` (replacing upstream's, which is in
+  `local/upstream-ota-public.pem.bak`); the private half is `local/ota-signing.pem`, outside every git folder, **never committed and
+  never lost: back it up somewhere safe, since a package only trusts the key it was built with, so a lost key means every TV needs a new
+  package with a new key.** `fork-tools/build-wgt.sh` sets `MOONFIN_OTA_URL` (the fork's releases), `MOONFIN_OTA_TAG_PREFIX` (`fork-v`),
+  the public key and the signing key, and stops when the key file is missing. The update's version is the fork version
+  (`package.mjs` passes `FORK_VERSION` for Tizen), and the loader looks in `<url>/fork-v<version>/` (`tagPrefix` in the loader's config).
+  `applyOta` refuses a signing key that is not the pair of the packaged public key. `publish-wgt.sh` attaches the two files to the
+  release and refuses ones whose version is not the release's.
+- **On a merge:** keep `public.pem` as the fork's, the `tagPrefix` lines in `loader.js` and `index.mjs`, the key-pair check, the
+  `FORK_VERSION` in `package.mjs`, and the three build and publish changes. Upstream's own checks (`ota.check.mjs`, `loader.check.mjs`) carry the fork's added cases.
+- **The Apps2Samsung store listing** installs the package (its signing leaves the update untouched: the shell hash is fixed at build time and
+  the signature files are outside it). Installing a package from the store drops any stored update. The first package with the loader has
+  to come through the store; later releases can be taken in Settings, Check for Updates, Download, Restart.
+- **Not known until the TV:** whether the store's resigning leaves the loader working, and the relaunch after an update on the Q67A.
 
 ### The Moonbase row in the setup wizard (ported 2026-12-07)
 - **Upstream:** the last wizard step shows a Moonbase row when the ping fails for any reason, says `installed === false` or

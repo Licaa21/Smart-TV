@@ -70,10 +70,10 @@ const stage = (headFirst) => {
 const sizeOf = (file) => `${(statSync(file).size / 1048576).toFixed(1)} MB`
 const scripts = (d) => readdirSync(join(d, 'assets')).filter((n) => n.endsWith('.js')).map((n) => `assets/${n}`)
 // Once every file of the package is staged, since the update loader's shell hash covers them all.
-const addOta = (dir, extraRoots) => {
+const addOta = (dir, extraRoots, otaVersion = version) => {
   if (!ota) return
   const files = { modern: scripts(modern), legacy: scripts(legacy) }
-  applyOta({ dir, platform: target, version, tags: bootTags(pages[0], pages[1]), files, extraRoots, outDir: out })
+  applyOta({ dir, platform: target, version: otaVersion, tags: bootTags(pages[0], pages[1]), files, extraRoots, outDir: out })
 }
 mkdirSync(out, { recursive: true })
 
@@ -127,7 +127,8 @@ if (target === 'webos') {
     writeFileSync(service, swap(readFileSync(service, 'utf8'), "packageId + '.moonfin'", "packageId + '.Moonfin'"))
   }
   writeFileSync(join(dir, 'config.xml'), config)
-  addOta(dir, [])
+  // The update is the fork's version (the release tag fork-v<version>, and what config.xml carries), not Moonfin's.
+  addOta(dir, [], process.env.FORK_VERSION || version)
   const name = test ? 'Moonfin SolidTV' : 'Moonfin'
   rmSync(join(out, `${name}.wgt`), { force: true })
   if (args.includes('--unsigned')) {
