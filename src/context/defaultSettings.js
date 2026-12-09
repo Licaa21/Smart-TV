@@ -474,7 +474,7 @@ export const defaultSettings = {
 	calendarReminders: null,
 	performanceMode: 'auto',
 	// The canvas's draw height, '1080', '900' or '720' (utils/renderQuality.js). Read once at launch.
-	renderQuality: '720',
+	renderQuality: '1080',
 	// Kept on the TV, since the other clients have no such setting. Null follows the
 	// performance tier, see smoothScrollingFor.
 	smoothScrollingChoice: null,
