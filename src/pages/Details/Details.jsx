@@ -502,8 +502,10 @@ export default function Details(props) {
     if (paintTimer === null) paintTimer = setTimeout(paint, 0)
   }
   const paintNow = () => {
-    const it = m.item || m.card
+    let it = m.item || m.card
     if (!it) return
+    // A biography found elsewhere stands where the server's would be, for every style.
+    if (it.Type === 'Person' && !it.Overview && m.lists.personBio) it = { ...it, Overview: m.lists.personBio }
     const s = settings()
     const t = it.Type
     const L = m.lists

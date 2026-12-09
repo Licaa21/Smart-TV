@@ -238,6 +238,12 @@ export const knownForBackdropPath = (cast) => {
 	return credit ? (credit.backdropPath || credit.backdrop_path) : null;
 };
 
+// Spotlight's Known For row: the main parts, the most voted first.
+export const knownForTitles = (cast, limit) => leadingCredits(cast)
+	.sort((a, b) => b.votes - a.votes)
+	.slice(0, limit)
+	.map((entry) => entry.credit);
+
 // Actor Page Layout: an actor can be drawn in another style than the details screen's.
 export const personPageStyle = (settings, type) => (type === 'Person' && settings.personScreenStyle && settings.personScreenStyle !== 'same'
 	? settings.personScreenStyle

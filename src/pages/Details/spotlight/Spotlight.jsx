@@ -1,4 +1,4 @@
-import { For, createEffect, createSelector, createSignal, on, onCleanup, untrack } from 'solid-js'
+import { For, Show, createEffect, createSelector, createSignal, on, onCleanup, untrack } from 'solid-js'
 import ActionButtons from '../../../ui/components/details/ActionButtons.jsx'
 import Overview from '../../../ui/components/details/Overview.jsx'
 import SeerrStatusDownloads, { downloadsLayout } from '../../../ui/components/seerr/SeerrStatusDownloads.jsx'
@@ -15,7 +15,11 @@ import { getServerType } from '../../../services/jellyfinApi.js'
 import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
 import { getBackdropId } from '../../../utils/helpers.js'
 import { scrimFor, scrimSrc } from '../../../utils/scrimImage.js'
-import { checkSeerr } from '../../../state/seerr.js'
+import $L from '../../../services/i18n.js'
+import ClassicRow from '../classic/Row.jsx'
+import { mediaRowFor } from '../classic/sections.js'
+import { classicCardSize } from '../../../ui/components/home/rowPeek.js'
+import { knownItems, knownScale } from './known.js'
 import { buildMediaFacts } from '../../../utils/seerrMediaFacts.js'
 import { sortLabel } from '../nouveau/nouveauCollectionSort.js'
 import { loadMoreCollectionItems } from '../load.js'
@@ -26,13 +30,13 @@ import { layoutSpotlightHero, seerrPillsOf } from './hero.js'
 import { detailBackdropUrls, glassBackdropUrl } from '../detailsBackdropCycle.js'
 import { heroWidth, spotlightCardFor, spotlightCardsFor, spotlightMetaPieces, summaryCardHeight, summaryCardWidth } from './cards.js'
 import { spotlightCardFallbackUrl } from './spotlightImages.js'
-import { loadSeerrPersonCredits, seerrPersonCards } from '../seerrPersonCredits.js'
+import { seerrPersonCards } from '../seerrPersonCredits.js'
 import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle } from '../../../utils/originalTitle.js'
 
 // The Spotlight style: the backdrop under a baked scrim, the hero column at the top left, and a band
 // of summary cards along the bottom, each opening a panel with the sections it sums up. The page
 // scrolls only when the hero runs into the band, and the band slides sideways to keep the focused
-// card on screen.
+// card on screen. A person's band sits right under the hero, with their Known For posters below it.
 const SCRIM = scrimFor((page) => [
   { to: 'right', rgb: page, stops: [[0, 1], [0.35, 0.9], [0.6, 0.45], [0.85, 0]] },
   { to: 'top', rgb: page, stops: [[0, 1], [0.45, 0.8], [0.8, 0]] },
@@ -70,6 +74,7 @@ export default function Spotlight(props) {
   const [act, setAct] = createSignal({ buttons: [], x: 0, y: 0, w: HERO_W, held: true, glass: null })
   const [dl, setDl] = createSignal({ x: 0, y: 0, bars: downloadsLayout(null) })
   const [cardList, setCardList] = createSignal([])
+  const [known, setKnown] = createSignal(null)
   const [band, setBand] = createSignal({ x: 0, y: 0, viewW: 0 })
   const [fcur, setFcur] = createSignal(-1)
   const [bscroll, setBscroll] = createSignal(0)
@@ -82,11 +87,12 @@ export default function Spotlight(props) {
   const cardScrim = scrimSrc(CARD_SCRIM)
 
   // Plain state that nothing needs to react to.
-  const m = { bag: null, itemId: null, credits: NO_CREDITS, openId: null, logo: null, cardState: null, cards: [], zone: 'actions' }
+  const m = { bag: null, itemId: null, openId: null, logo: null, cardState: null, cards: [], zone: 'actions', card: 0 }
   let root
   let actions
   let overview
   let modal
+  let knownNode
 
   // The loading skeleton: the hero's bars and buttons, and three cards along the bottom.
   const skeletonBoxes = () => {
@@ -144,15 +150,14 @@ export default function Spotlight(props) {
     const isPerson = it.Type === 'Person'
     if (m.itemId !== it.Id) {
       m.itemId = it.Id
-      m.credits = NO_CREDITS
       m.openId = null
       m.zone = 'actions'
+      m.card = 0
       setOverviewExpanded(false)
       setFcur(-1)
       setBscroll(0)
       setPscroll(0)
       if (modal) modal.close()
-      if (isPerson) loadCredits(it)
     }
 
     // The backdrop and its scrim. The blur setting only sets how dark the shade under the scrim is.
@@ -218,13 +223,19 @@ export default function Spotlight(props) {
     setDl({ x: x0, y: laid.downloadsY, bars })
 
     // The band of summary cards, pinned to the bottom unless the hero pushes it further down. A person
-    // with no biography has it right under the buttons, where the bottom would leave a wide gap.
+    // has it right under the hero, to leave room for the Known For row.
     const state = cardState(bag, backdropUrl)
     m.cardState = state
     const built = spotlightCardsFor(state)
     m.cards = built
-    const bandY = isPerson && !laid.overview ? laid.bottom + 32 : Math.max(1080 - PAD - (CARD_H + 2), laid.bottom)
-    setContentH(Math.max(1080, bandY + CARD_H + 2 + PAD))
+    const bandY = isPerson ? laid.bottom + 32 : Math.max(1080 - PAD - (CARD_H + 2), laid.bottom)
+    const rowY = built.length ? bandY + CARD_H + 2 + 24 : bandY
+    const titles = isPerson && L.personRead ? knownItems({ cast: L.personCredits && L.personCredits.cast, film: bag.filmography, showsSection: bag.showsSection }) : []
+    const posters = titles.length
+      ? mediaRowFor('known', $L('Known For'), titles, s, 1920 - x0 + 20, 'portrait', { inset: 0, scale: knownScale(rowY, classicCardSize('portrait', s.homeRowsPosterSize).height) })
+      : null
+    setKnown(posters && { ...posters, x: x0, y: rowY })
+    setContentH(Math.max(1080, posters ? rowY + posters.h + PAD : bandY + CARD_H + 2 + PAD))
     setBand({ x: x0, y: bandY, viewW: 1920 - (x0 - PAD) })
     setCardList(
       built.map((c, i) => {
@@ -238,7 +249,7 @@ export default function Spotlight(props) {
       }),
     )
     if (untrack(fcur) >= built.length) setFcur(built.length - 1)
-    if (m.zone === 'band' && !built.length) focusZone('actions')
+    if ((m.zone === 'band' && !built.length) || (m.zone === 'known' && !posters)) focusZone('actions')
     // An open card follows the data as it fills in.
     if (m.openId) {
       const card = spotlightCardFor(m.openId, state)
@@ -253,7 +264,7 @@ export default function Spotlight(props) {
     const L = bag.lists
     const sr = bag.seerr
     const film = bag.filmography
-    const credits = m.credits || NO_CREDITS
+    const credits = L.personCredits || NO_CREDITS
     return {
       item: it, serverUrl: bag.server, settings: s, showsSection: bag.showsSection, seerrOnly: Boolean(bag.actionInput && bag.actionInput.seerrOnly), mediaSource: bag.mediaSource,
       tracks: bag.tracks, seasons: L.seasons, episodes: L.episodes, seriesEpisodes: L.seriesEpisodes, similar: bag.similar,
@@ -289,22 +300,13 @@ export default function Spotlight(props) {
     m.logo.failed = true
     repaint()
   }
-  const loadCredits = async (it) => {
-    const tmdbId = it.ProviderIds && it.ProviderIds.Tmdb
-    const seerr = await Promise.resolve(checkSeerr()).catch(() => null)
-    if (!tmdbId || !seerr || !seerr.available) return
-    const credits = await loadSeerrPersonCredits(tmdbId).catch(() => null)
-    if (!credits || m.itemId !== it.Id || !m.bag) return
-    m.credits = credits
-    repaint()
-  }
 
   // The page keeps the focused piece 24px clear of the screen's edges, and the band keeps the
   // focused card on screen.
   const focusZone = (zone) => {
     m.zone = zone
     if (zone !== 'band') setFcur(-1)
-    const ref = { actions, overview, modal }[zone]
+    const ref = { actions, overview, modal, known: knownNode }[zone]
     if (ref) ref.setFocus()
     else if (root) root.setFocus()
     keepInView()
@@ -319,6 +321,11 @@ export default function Spotlight(props) {
     } else if (zone === 'overview') {
       top = untrack(ov).y
       bottom = top + overviewHeight(untrack(ov).box, untrack(overviewExpanded))
+    } else if (zone === 'known') {
+      const r = untrack(known)
+      if (!r) return
+      top = r.y
+      bottom = r.y + r.h
     } else if (zone === 'band') {
       const b = untrack(band)
       const i = untrack(fcur)
@@ -339,6 +346,7 @@ export default function Spotlight(props) {
     setPscroll(Math.max(0, Math.min(untrack(contentH) - 1080, sy)))
   }
   const focusCard = (i) => {
+    m.card = i
     setFcur(i)
     focusZone('band')
   }
@@ -348,6 +356,14 @@ export default function Spotlight(props) {
     const primary = buttons.find((b) => b.id === 'resume') || buttons.find((b) => b.id === 'play')
     if (actions && primary) actions.select(primary.id)
     focusZone('actions')
+  }
+
+  // A title the library has opens there, whatever Seerr's card says.
+  const onKnownSelect = (_, cell) => {
+    const it = cell.item
+    if (it._seerrLibraryId) page.open({ Id: it._seerrLibraryId })
+    else if (it._seerr) page.onSeerrCardSelect(it)
+    else page.open(it)
   }
 
   const onOverviewToggle = () => {
@@ -400,7 +416,8 @@ export default function Spotlight(props) {
       width={1920}
       height={1080}
       onUp={() => {
-        if (m.zone === 'band') focusPrimary()
+        if (m.zone === 'known' && m.cards.length) focusCard(Math.min(m.card, m.cards.length - 1))
+        else if (m.zone === 'band' || m.zone === 'known') focusPrimary()
         else if (m.zone === 'actions' && ov().show && ov().box && ov().box.canToggle) focusZone('overview')
         else return page.upFromTop()
         return true
@@ -408,6 +425,7 @@ export default function Spotlight(props) {
       onDown={() => {
         if (m.zone === 'overview') focusZone('actions')
         else if (m.zone === 'actions' && m.cards.length) focusCard(0)
+        else if ((m.zone === 'band' || m.zone === 'actions') && known()) focusZone('known')
         return true
       }}
       onLeft={() => {
@@ -468,6 +486,18 @@ export default function Spotlight(props) {
         />
         <SeerrStatusDownloads x={dl().x} y={dl().y} bars={dl().bars} />
 
+        <Show when={known()}>
+          <ClassicRow
+            ref={(n) => (knownNode = n)}
+            x={known().x}
+            y={known().y}
+            row={known()}
+            tokens={tokens()}
+            onEdge={(dir) => dir === 'left' && page.onActionsEdge('left')}
+            onSelect={onKnownSelect}
+            onLong={(_, cell) => page.onCellLong(cell)}
+          />
+        </Show>
         <view x={band().x - 40} y={band().y - 16} width={band().viewW} height={234} clipping>
           <view x={40 - bscroll()} y={16} width={Math.max(1, cardList().length * STEP)} height={CARD_H + 2}>
             <For each={cards.keys()}>

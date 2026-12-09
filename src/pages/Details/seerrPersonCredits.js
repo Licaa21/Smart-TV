@@ -1,6 +1,6 @@
 import * as seerrApi from '../../services/seerrApi';
 import {normalizeMediaItem} from '../../utils/seerrHomeRows';
-import {knownForBackdropPath, knownForKey, libraryRanking, sortCredits} from '../../utils/personCredits';
+import {knownForBackdropPath, knownForKey, knownForTitles, libraryRanking, sortCredits} from '../../utils/personCredits';
 
 // Jobs that say nothing about what a person did on a title.
 const EXCLUDED_JOBS = new Set(['thanks', 'special thanks']);
@@ -71,6 +71,8 @@ export const loadSeerrPersonCredits = async (tmdbId) => {
 		ranking: libraryRanking(credits || {cast: [], crew: []})
 	};
 };
+
+export const knownForCards = (cast, limit) => knownForTitles(cast, limit).map(creditAsCard);
 
 // The credits as cards, grouped and ordered the way the person page display options ask.
 export const seerrPersonCards = (credits, isCrew, settings, pinKey = null) => {

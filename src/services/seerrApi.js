@@ -920,8 +920,8 @@ export const getTvSeason = async (tmdbId, seasonNumber, language) => {
 	return request(inLanguage(`/tv/${tmdbId}/season/${seasonNumber}`, language));
 };
 
-export const getPerson = async (tmdbId) => {
-	return request(`/person/${tmdbId}`);
+export const getPerson = async (tmdbId, language) => {
+	return request(inLanguage(`/person/${tmdbId}`, language));
 };
 
 // The person endpoint carries no credits of its own, so the work they appeared

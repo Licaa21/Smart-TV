@@ -1,6 +1,6 @@
 import '../../scripts/extensionless.mjs'
 import assert from 'node:assert/strict'
-const { bestRatedWithBackdrop, knownForBackdropPath, knownForKey, libraryRanking, personPageStyle, rankLibraryItems, sortCredits, splitFilmography } = await import('./personCredits.js')
+const { bestRatedWithBackdrop, knownForBackdropPath, knownForKey, knownForTitles, libraryRanking, personPageStyle, rankLibraryItems, sortCredits, splitFilmography } = await import('./personCredits.js')
 
 // The most popular come first, a title with no popularity goes last by name, the pinned title leads.
 const credit = (id, title, popularity, extra) => ({ id, title, mediaType: 'movie', posterPath: `/${id}.jpg`, popularity, ...extra })
@@ -49,4 +49,15 @@ assert.equal(personPageStyle(styles('v1'), 'Movie'), 'v9')
 assert.equal(personPageStyle(styles('same'), 'Person'), 'v9')
 assert.equal(personPageStyle(styles(undefined), 'Person'), 'v9')
 assert.equal(personPageStyle(styles('v1'), undefined), 'v9')
+// Spotlight's Known For row: the main parts, the most voted first, with no talk shows or appearances as themselves.
+const parts = [
+  { id: 1, backdropPath: '/1.jpg', voteCount: 10, order: 0 },
+  { id: 2, backdropPath: '/2.jpg', voteCount: 90, order: 1 },
+  { id: 3, backdropPath: '/3.jpg', voteCount: 500, genreIds: [10767] },
+  { id: 4, backdropPath: '/4.jpg', voteCount: 400, character: 'Self' },
+  { id: 5, backdropPath: '/5.jpg', voteCount: 50, order: 2 },
+]
+assert.deepEqual(knownForTitles(parts, 12).map((c) => c.id), [2, 5, 1])
+assert.deepEqual(knownForTitles(parts, 2).map((c) => c.id), [2, 5])
+assert.deepEqual(knownForTitles(undefined, 12), [])
 console.log('personCredits ok')

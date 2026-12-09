@@ -16,6 +16,8 @@ import { knownForBackdropPath, knownForKey, personDateLines, prepareCredits } fr
 import { normalizeMediaItem } from '../../utils/seerrHomeRows.js'
 import { openSeerrItem } from './seerrModels.js'
 import { classicLeft } from '../Details/classic/layout.js'
+import { personBio } from '../Details/personBio.js'
+import { currentMetadataLanguage } from '../../utils/metadataLanguage.js'
 
 // A TMDB-only person, laid out like a library person: the backdrop of the title they are best known for, the
 // round portrait, name, dates, birthplace and department, the biography (Enter opens it in full)
@@ -142,6 +144,12 @@ export default function Person(props) {
         setDetails(d)
         setCredits(c)
       })
+      if (d && !d.biography) {
+        currentMetadataLanguage()
+          .then((language) => personBio(props.id, language))
+          .then((biography) => biography && alive && setDetails({ ...d, biography }))
+          .catch(() => {})
+      }
       // The one backdrop on screen, so it can afford TMDB's original size.
       const path = knownForBackdropPath(rawCast()) || knownForBackdropPath(rawCrew())
       setBackdrop(path ? seerrApi.getImageUrl(path, 'original') : '')

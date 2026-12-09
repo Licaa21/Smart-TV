@@ -240,8 +240,12 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
 - **The actor page in each layout, the user's choices (2026-12-09):** Classic has the backdrop at 60%, small tabs, and a row of 0.8-size
   posters from the page's left edge (`mediaRowFor` takes `inset` and `scale`; the cell carries `scale` to the card), and Favorite follows
   Detail Buttons. Modern has the two Seerr tabs and Guest Appearances and Music Videos tabs, and no More Like This for a person.
-  Spotlight without a biography puts the cards right under the buttons. Nouveau has the round photo beside the name and one Display
-  button. Keep these on a merge, and tell the user when upstream changes person pages.
+  Spotlight puts an actor's cards right under the header, with a "Known For" row of posters below them (`spotlight/known.js`: Seerr's most
+  voted main parts, else the library's titles; a title the library has opens there). Nouveau has the round photo beside the name and one
+  Display button. Keep these on a merge, and tell the user when upstream changes person pages.
+- **Actor biographies (the user's choice):** the server's own, else the Wikipedia of the metadata language (Wikidata property P4985 names
+  the article from the TMDB id), else TMDB's English one through Seerr (`pages/Details/personBio.js`). The TV asks Wikipedia about the actor
+  opened; a Wikipedia text ends in "(Wikipedia)". A hidden Biography section asks nobody on library actors. Kept for the session only.
 - **Actor Page Layout (`personScreenStyle`, the user asked):** Same as Details Screen (default), Classic, Modern, Spotlight or Nouveau,
   in Settings under Details Screen Style and in the actor page's Display window (`personPageStyle` in `utils/personCredits.js`). It stays
   on the device: the plugin has no field for it. Actors only Seerr knows (`/seerr/person`) have their own page and ignore it.
