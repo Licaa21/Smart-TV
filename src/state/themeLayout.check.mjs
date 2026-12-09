@@ -37,7 +37,7 @@ const STUBS = {
 registerHooks({
   load(url, ctx, next) {
     if (url.startsWith('file:')) {
-      const rel = fileURLToPath(url).slice(src.length)
+      const rel = fileURLToPath(url).slice(src.length).replaceAll('\\', '/')
       if (STUBS[rel]) return { format: 'module', shortCircuit: true, source: STUBS[rel] }
     }
     return next(url, ctx)

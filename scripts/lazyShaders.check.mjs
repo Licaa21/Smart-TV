@@ -2,11 +2,11 @@
 // first draw, once, and one that fails draws nothing without trying again.
 //   node scripts/lazyShaders.check.mjs
 import assert from 'node:assert/strict'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 
 const root = process.env.PATCH_ROOT || join(dirname(fileURLToPath(import.meta.url)), '..')
-const { WebGlShaderProgram } = await import(join(root, 'node_modules/@solidtv/renderer/dist/src/core/renderers/webgl/WebGlShaderProgram.js'))
+const { WebGlShaderProgram } = await import(pathToFileURL(join(root, 'node_modules/@solidtv/renderer/dist/src/core/renderers/webgl/WebGlShaderProgram.js')))
 
 const fakeGl = (linkOk = true) => {
   const calls = { compile: 0, use: [], lost: 0 }

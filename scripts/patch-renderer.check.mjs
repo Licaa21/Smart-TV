@@ -3,7 +3,7 @@
 // as CSS does.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -11,7 +11,7 @@ const run = spawnSync(process.execPath, [join(here, 'patch-renderer.mjs')], { en
 assert.equal(run.status, 0, run.stderr)
 
 const root = process.env.PATCH_ROOT || join(here, '..')
-const { wrapText, truncateLineEnd } = await import(join(root, 'node_modules/@solidtv/renderer/dist/src/core/text-rendering/TextLayoutEngine.js'))
+const { wrapText, truncateLineEnd } = await import(pathToFileURL(join(root, 'node_modules/@solidtv/renderer/dist/src/core/text-rendering/TextLayoutEngine.js')))
 // Every character 10 wide, the ellipsis too, and the "r," pair kerned 3 narrower.
 const measure = (text) => text.length * 10 - 3 * (text.split('r,').length - 1)
 const lines = (text, maxWidth, maxLines) => wrapText(measure, text, 'f', maxWidth, 0, '…', 'break-word', maxLines)[0].map((l) => l[0])
@@ -27,7 +27,7 @@ assert.equal(truncateLineEnd(measure, 'f', 0, 'power,x', measure('power,x'), '',
 
 // A quad clear of the box around every waiting text is answered without checking each one, and the
 // answer is the one checking each would give. Coordinates on a 10px grid land on shared edges often.
-const { WebGlRenderer } = await import(join(root, 'node_modules/@solidtv/renderer/dist/src/core/renderers/webgl/WebGlRenderer.js'))
+const { WebGlRenderer } = await import(pathToFileURL(join(root, 'node_modules/@solidtv/renderer/dist/src/core/renderers/webgl/WebGlRenderer.js')))
 const { noteText, coversText } = WebGlRenderer.prototype
 let seed = 7
 const rand = (n) => {
@@ -55,7 +55,7 @@ for (let round = 0; round < 400; round++) {
 }
 
 // A view drawn without a size follows its parent when the parent grows, and a flex child doesn't.
-const { ElementNode } = await import(join(root, 'node_modules/@solidtv/solid/dist/src/core/elementNode.js'))
+const { ElementNode } = await import(pathToFileURL(join(root, 'node_modules/@solidtv/solid/dist/src/core/elementNode.js')))
 const box = new ElementNode('view')
 const filled = new ElementNode('view')
 const flexed = new ElementNode('view')
@@ -73,7 +73,7 @@ assert.equal(flexed.h, 50)
 
 // Shader props share one set of accessors per shader type, and each node still reads and writes its
 // own values, through a prop's resolve or set where it has one.
-const { CoreShaderNode } = await import(join(root, 'node_modules/@solidtv/renderer/dist/src/core/renderers/CoreShaderNode.js'))
+const { CoreShaderNode } = await import(pathToFileURL(join(root, 'node_modules/@solidtv/renderer/dist/src/core/renderers/CoreShaderNode.js')))
 let renders = 0
 const shaderType = { props: { radius: { default: 0, resolve: (v) => v * 2 }, color: 0, spread: { default: 1, set: (v, p) => { p.spread = v + 1 } } } }
 const stage = { requestRender: () => renders++ }
@@ -94,7 +94,7 @@ assert.equal(b.resolvedProps.extra, 8)
 assert.equal(flagged, 1)
 
 // Text in a font launch skipped asks for its atlas and takes SDF. A font with no atlas takes canvas.
-const { Stage } = await import(join(root, 'node_modules/@solidtv/renderer/dist/src/core/Stage.js'))
+const { Stage } = await import(pathToFileURL(join(root, 'node_modules/@solidtv/renderer/dist/src/core/Stage.js')))
 const registered = {}
 const asked = []
 const fakeStage = {

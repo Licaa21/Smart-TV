@@ -37,7 +37,7 @@ registerHooks({
   },
   load(url, ctx, next) {
     if (url === 'stub:hls') return { format: 'module', shortCircuit: true, source: 'export default { isSupported: () => false }' }
-    const rel = url.startsWith('file:') ? fileURLToPath(url).slice(src.length + 1) : ''
+    const rel = url.startsWith('file:') ? fileURLToPath(url).slice(src.length + 1).replaceAll('\\', '/') : ''
     if (STUBS[rel]) return { format: 'module', shortCircuit: true, source: STUBS[rel] }
     return next(url, ctx)
   },

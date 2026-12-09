@@ -4,11 +4,11 @@
 // go before the held ones.
 //   node scripts/textureHolders.check.mjs
 import assert from 'node:assert/strict'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 
 const root = process.env.PATCH_ROOT || join(dirname(fileURLToPath(import.meta.url)), '..')
-const core = join(root, 'node_modules/@solidtv/renderer/dist/src/core/')
+const core = pathToFileURL(join(root, 'node_modules/@solidtv/renderer/dist/src/core/')).href
 const { CoreTextureManager } = await import(core + 'CoreTextureManager.js')
 const { TextureMemoryManager } = await import(core + 'TextureMemoryManager.js')
 const { TextureType } = await import(core + 'textures/Texture.js')

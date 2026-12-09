@@ -64,7 +64,7 @@ registerHooks({
     return next(spec, ctx)
   },
   load(url, ctx, next) {
-    const rel = url.startsWith('file:') ? fileURLToPath(url).slice(src.length + 1) : ''
+    const rel = url.startsWith('file:') ? fileURLToPath(url).slice(src.length + 1).replaceAll('\\', '/') : ''
     if (STUBS[rel]) return { format: 'module', shortCircuit: true, source: STUBS[rel] }
     return next(url, ctx)
   },
