@@ -39,10 +39,10 @@ The checklist of everything the fork changed, and where each item stands in this
   check scripts, `fork-tools/` the fork's own tools.
 - Fork-only files are named in the checklist. The fork's helpers live in new files where possible (`src/utils/forkIdentity.js`,
   `src/utils/moonbaseInstall.js`) so a merge from upstream touches little of them.
-- Checks are `*.check.mjs` files run by `node scripts/checks.mjs [name]` (Node 24, Windows). **Ten checks already fail on this machine
-  before any change** (JSON imports without an attribute, Windows paths for `file:` URLs, `@moonfin/platform-*` not resolved):
-  `connectionPool`, `siloSession`, `auth`, `access`, `themeLayout`, `videoEngine`, `watchParty`, `lazyShaders`, `patch-renderer`,
-  `textureHolders`. A new failure is a regression. A check of an app module that imports without extensions starts with
+- Checks are `*.check.mjs` files run by `node scripts/checks.mjs [name]` (Node 24, Windows). **All of them pass** (239 on 2026-12-09), so
+  any failure is a regression. Ten of upstream's failed on Windows until then, and the fork keeps its two fixes on a merge: a check
+  that matches module paths puts forward slashes in them (`.replaceAll('\\', '/')`), and one that `import()`s a file by its path
+  goes through `pathToFileURL`. A check of an app module that imports without extensions starts with
   `import '../../scripts/extensionless.mjs'` (adjust the path) and then `await import(...)` the module.
 - There is no linter. `npm run build:tizen` (and `:legacy`) compiles everything and is the closest thing to a lint of a file that no
   check imports.
@@ -166,13 +166,16 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
   channel list button brings the prompt back (`popups.js` `reoffer`, `skipped`). Pause While Scrubbing drops a held scrub when the controls close.
 - **Report lines:** "Arrow held" and "Move timing" (`utils/arrowWatch.js`, registered in `index.jsx`); there is no list slide in the canvas app, so
   no `listMoves`.
-- **On a merge:** keep all of the above and run `node scripts/checks.mjs` (the same 10 checks fail as on untouched upstream).
+- **On a merge:** keep all of the above and run `node scripts/checks.mjs` (all pass).
 
 ### The look (ported 2026-12-07, Phase 3, first part; none of it tried on the TV)
 - **Accents (entry 23's rows):** ten surfaces (navigation, home, settings, settingsFocus, achievements, details, player, skip, liveTv, other) plus
   Apply to All Surfaces, under the old setting names so the plugin's defaults keep working: `theme/accentSurfaces.js`, `ui/theme.js`
-  (`theme(surface)`, the surface from the route; achievements screens call `theme('achievements')`), rows in `settingsSchema.js` (Accent colours).
-  **On a merge:** keep `theme(surface)` and the surface a new page belongs to; a new page upstream adds gets a surface in `surfaceOfPattern`.
+  (`theme(surface)`; without one, the surface of the page the caller is drawn in, which `app/PageStack.jsx` provides as `PageSurface`,
+  else of the page on top; achievements screens call `theme('achievements')`), rows in `settingsSchema.js` (Accent colours).
+  **On a merge:** keep `theme(surface)`, the `PageSurface` provider (without it a page kept behind another takes that one's accent and
+  rebuilds its cards on every navigation; `ui/pageAccent.check.mjs`) and the surface a new page belongs to; a new page upstream adds gets a
+  surface in `surfaceOfPattern`.
 - **Skip prompt look and Next Up layout (entry 6):** `ui/components/player/skipLook.js` and `SkipPrompt.jsx` (capsule, rectangle, sweep, corner, size,
   colours; opacity alone lays on the theme's own panel), `NextUpCard.jsx` (card, banner, button). **On a merge:** keep them whole.
 - **Person page (entry 16):** upstream's page with the Popularity sort and the two defaults (`utils/personCredits.js`, `seerrPersonCredits.js`,
