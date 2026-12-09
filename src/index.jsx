@@ -131,6 +131,10 @@ const boot = async () => {
     // ui/text.js (cssShift, normalShift) assumes. The renderer's default centers the glyphs instead.
     textBaselineMode: 'linebox',
     boundsMargin: 300,
+    // How long a frame may spend putting new pictures on the GPU (10 ms by default). A TV that shows a row's posters one by
+    // one while its server has answered long ago is held up by this, so newer engines get 20 ms; the fork's experiment from
+    // the first TV test of 2.2.0, to be kept only if the Frame timing report shows no worse scrolling.
+    textureProcessingTimeLimit: legacy ? 10 : 20,
     // Chrome 38 has no createImageBitmap, so images decode on the main thread there.
     numImageWorkers: legacy ? 0 : 1,
     // On webOS 3, textures piling up to 120 MB had webOS reload the app. Past 59 MiB the textures no
