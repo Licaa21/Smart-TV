@@ -44,11 +44,10 @@ const metaLine = (out, v, x0, y0, maxW, c) => {
   const anime = animePiece(v.anime)
   if (anime) pieces.push(anime)
   const items = []
-  const pillW = (pill) => 32 + width(pill.text, 19, 'bold')
+  const pillW = (pill) => 18 + width(pill.text, 18, 'bold')
   pieces.forEach((p, i) => {
     const lead = i ? 12 + width('·', 27, 'medium') + 12 : 0
     if (p.kind === 'seerr') {
-      // Seerr's pills, 47px tall, so the line grows to hold them and the rest centers on it.
       if (p.pills && p.pills.length) items.push({ p, lead, w: p.pills.reduce((sum, pill, j) => sum + (j ? 12 : 0) + pillW(pill), 0), row: true })
       return
     }
@@ -60,9 +59,8 @@ const metaLine = (out, v, x0, y0, maxW, c) => {
     const w = chip ? (p.rating ? 1.5 * 2 + 18 + width(p.text, 18, 'bold', 0.9) : 18 + (p.kind === 'upcoming' ? 24 : 0) + width(p.text, 18, 'bold')) : width(p.text, 27, 'medium')
     items.push({ p, lead, w, row: true })
   })
-  const firstH = items.some((it) => it.p.kind === 'seerr') ? 47 : 33
   let x = x0
-  let y = y0 + (firstH - 33) / 2
+  let y = y0
   items.forEach((it, i) => {
     if (it.lead) T(out, `md${i}`, x + 12, y, '·', 27, 'medium', c.ink(0.78), { lh: 33 })
     x += it.lead
@@ -73,8 +71,8 @@ const metaLine = (out, v, x0, y0, maxW, c) => {
       let px = x
       p.pills.forEach((pill, j) => {
         const pw = pillW(pill)
-        out.rects.push({ k: `mp${i}-${j}`, x: px, y: y0, w: pw, h: 47, r: 9, color: pill.fill, bw: 1, bc: pill.border })
-        T(out, `mpt${i}-${j}`, px + 16, y0 + 7, pill.text, 19, 'bold', pill.ink, { lh: 33 })
+        out.rects.push({ k: `mp${i}-${j}`, x: px, y: y + 1.5, w: pw, h: 30, r: 7.5, color: pill.fill, bw: 1, bc: pill.border })
+        T(out, `mpt${i}-${j}`, px + 9, y + 1.5, pill.text, 18, 'bold', pill.ink, { lh: 30 })
         px += pw + 12
       })
     } else if (p.rating) {
@@ -98,14 +96,14 @@ const metaLine = (out, v, x0, y0, maxW, c) => {
     const gap = i === 0 ? (items.length ? 21 : 0) : 9
     if (x + gap + w > x0 + maxW && x > x0) {
       x = x0
-      y += lines === 1 ? 33 + (firstH - 33) / 2 : 33
+      y += 33
       lines++
     } else x += gap
     out.rects.push({ k: `tc${i}`, x, y, w, h: 33, r: 7.5, color: '#00000001', bw: 1.5, bc: c.ink(0.55) })
     T(out, `tt${i}`, x + 10.5, y, label, 18, 'bold', c.ink(0.85), { lh: 33, ls: 0.9 })
     x += w
   })
-  return firstH + (lines - 1) * 33
+  return lines * 33
 }
 
 // The ratings strip: up to seven sources, a column each, the name over the score.

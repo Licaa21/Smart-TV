@@ -121,8 +121,8 @@ const placeInfoItems = (items, maxW) => {
       w = 18 + textWidth(p.text, 16, p.fill === 'rating' ? 'medium' : 'bold') + (p.icon ? 22 : 0)
       h = 39
     } else {
-      w = p.pills.reduce((sum, pill, j) => sum + (j ? 12 : 0) + 32 + textWidth(pill.text, 19, 'bold'), 0)
-      h = 47
+      w = p.pills.reduce((sum, pill, j) => sum + (j ? 12 : 0) + 18 + textWidth(pill.text, 16, 'bold'), 0)
+      h = 39
     }
     return { p, lead, w, h }
   })
@@ -178,9 +178,9 @@ const drawInfoItems = (out, placed, x0, y0, t) => {
     } else {
       let px = x
       p.pills.forEach((pill, j) => {
-        const pw = 32 + textWidth(pill.text, 19, 'bold')
-        rect(out, { k: `${k}p${j}`, x: px, y, w: pw, h: 47, r: 9, color: pill.fill, bw: 1, bc: pill.border })
-        text(out, `${k}t${j}`, px + 16, y + 7, pill.text, 19, 'bold', pill.ink)
+        const pw = 18 + textWidth(pill.text, 16, 'bold')
+        rect(out, { k: `${k}p${j}`, x: px, y, w: pw, h: 39, r: t.isPixel ? 0 : 6, color: pill.fill, bw: 1, bc: pill.border })
+        text(out, `${k}t${j}`, px + 9, y + 3, pill.text, 16, 'bold', pill.ink)
         px += pw + 12
       })
     }

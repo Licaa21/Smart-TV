@@ -111,7 +111,7 @@ export const layoutHero = (d, t) => {
   }
   if (d.status) status(d.status === 'Ended' ? $L('Ended') : $L('Continuing'), d.status === 'Ended' ? '#b71c1cff' : '#2e7d32ff')
   if (d.upcoming) status(d.upcoming, t.focus)
-  const pills = (d.seerrPills || []).map((p) => ({ text: p.text, w: 32 + textWidth(p.text, 19, 'bold'), ...(SEERR_PILL[p.color] || SEERR_PILL.gray) }))
+  const pills = (d.seerrPills || []).map((p) => ({ text: p.text, w: 22 + textWidth(p.text, 13, 'bold'), ...(SEERR_PILL[p.color] || SEERR_PILL.gray) }))
   if (pills.length) {
     const w = pills.reduce((sum, p) => sum + p.w, 0) + 12 * (pills.length - 1)
     // shortcut: a squeezed Seerr pill group doesn't wrap onto a second line and the row doesn't clip
@@ -120,21 +120,21 @@ export const layoutHero = (d, t) => {
   }
   if (badges.length) {
     y += 28
-    const rowH = Math.max(...badges.map((b) => (b.kind === 'seerr' ? 47 : 38)))
+    const rowH = 38
     const widths = shrinkRow(badges, HERO_W, 9)
     let bx = x0
     badges.forEach((b, i) => {
       const w = widths[i]
       if (b.kind === 'seerr') {
-        const by = y + (rowH - 47) / 2
+        const by = y
         let px = bx
         b.pills.forEach((p, j) => {
-          o.rects.push({ k: `badge${i}-${j}`, x: px, y: by, w: p.w, h: 47, r: 9, color: p.fill, bw: 1, bc: p.border })
-          text(o, `badgeT${i}-${j}`, px + 16, by + 7, p.text, 19, 'bold', p.ink, { lh: 33 })
+          o.rects.push({ k: `badge${i}-${j}`, x: px, y: by, w: p.w, h: 38, r: 6, color: p.fill, bw: 1, bc: p.border })
+          text(o, `badgeT${i}-${j}`, px + 11, by + 12.5, p.text, 13, 'bold', p.ink, { lh: 13 })
           px += p.w + 12
         })
       } else {
-        const by = y + (rowH - 38) / 2
+        const by = y
         const lines = w < b.base ? wrapLines(b.text, 13, 'bold', w - 22) : [b.text]
         o.rects.push({ k: `badge${i}`, x: bx, y: by, w, h: 38, r: 6, color: b.fill })
         lines.forEach((ln, j) => text(o, `badgeT${i}-${j}`, bx + 11, by + 4 + (30 - lines.length * 13) / 2 + j * 13, ln, 13, 'bold', '#ffffffff', { lh: 13 }))

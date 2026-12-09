@@ -38,7 +38,7 @@ import { all } from '../../state/settings.js'
 import { getActivePage } from '../../state/pages.js'
 import { getStore, toast } from '../../state/store.js'
 import * as party from '../../state/watchParty.js'
-import { shellApp } from '../../state/shell/shellState.js'
+import { shell, shellApp } from '../../state/shell/shellState.js'
 import { browseRefresh, onBrowseRefresh } from '../../state/browseCache.js'
 import { playThemeMusic, releaseThemeMusic } from '../../state/themeMusic.js'
 import { sideNavRoom, navOnLeft, theme } from '../../ui/theme.js'
@@ -1499,6 +1499,18 @@ export default function Details(props) {
   createEffect(on(() => store.watchPartyActive, () => m.item && paintSoon(), { defer: true }))
   // The nav comes back each time this page is on top again, hidden only over a playlist.
   if (page) {
+    // The theme song fades out when the screensaver comes up and comes back when it goes.
+    createEffect(
+      on(
+        () => shell.saver,
+        (saver) => {
+          if (!page.active() || !m.item || props.quickLook) return
+          if (saver) releaseThemeMusic(themeOwner)
+          else playThemeMusic(themeOwner, m.item, props.server)
+        },
+        { defer: true },
+      ),
+    )
     createEffect(
       on(page.active, (on) => {
         if (!on) return releaseThemeMusic(themeOwner)

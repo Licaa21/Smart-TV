@@ -37,8 +37,8 @@ const metaRow = (out, pieces, seerrPills, x0, y0, maxW, t) => {
       w = 8 + 16 + 6 + textWidth(p.text, 17, 'bold') + 8
       h = 37
     } else if (p.kind === 'seerr') {
-      w = seerrPills.reduce((sum, pill, j) => sum + (j ? 12 : 0) + 32 + textWidth(pill.text, 19, 'bold'), 0)
-      h = 47
+      w = seerrPills.reduce((sum, pill, j) => sum + (j ? 12 : 0) + 16 + textWidth(pill.text, 17, 'bold'), 0)
+      h = 37
     } else if (p.kind === 'anime') {
       w = p.w
       h = p.h
@@ -89,9 +89,9 @@ const metaRow = (out, pieces, seerrPills, x0, y0, maxW, t) => {
       } else if (p.kind === 'seerr') {
         let px = ix
         seerrPills.forEach((pill, j) => {
-          const pw = 32 + textWidth(pill.text, 19, 'bold')
-          out.rects.push({ k: `${k}p${j}`, x: px, y: iy, w: pw, h: 47, r: 9, color: pill.fill, bw: 1, bc: pill.border })
-          text(out, `${k}t${j}`, px + 16, iy + 7, pill.text, 19, 'bold', pill.ink, { lh: 33 })
+          const pw = 16 + textWidth(pill.text, 17, 'bold')
+          out.rects.push({ k: `${k}p${j}`, x: px, y: iy, w: pw, h: 37, r: 4, color: pill.fill, bw: 1, bc: pill.border })
+          text(out, `${k}t${j}`, px + 8, iy + 2, pill.text, 17, 'bold', pill.ink, { lh: 33 })
           px += pw + 12
         })
       } else {
