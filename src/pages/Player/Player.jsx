@@ -561,6 +561,9 @@ export default function Player(props) {
         directPlayOpensFirstAudio: tizen,
         switchInPlayer: tizen,
       }
+      // The anime check of Anime Audio Language is read while the server works out the stream, so the pick below finds it kept
+      // and does not wait on a slow server (it returns at once when no anime language is set).
+      playback.audioSettingsForItem(st, item).catch(() => {})
       let info = await playback.getPlaybackInfo(itemId, opts)
       if (mine !== my.startGen || gone) return
       // Silo can start another version than the one asked for (a lower quality picked in the player), whose stream
