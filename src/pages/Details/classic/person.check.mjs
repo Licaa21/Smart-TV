@@ -36,7 +36,7 @@ const d = {
   settings: {}, left: 100, contentW: 1700, server: 'srv', birthPlace: 'Town', ratings: [{ k: 1 }], ratingStyle: {},
   showsSection: () => true, filmography: film,
 }
-const comp = (tab) => ({ tokens, _person: { expanded: false, tab, credits: { appearances: [{ Id: 'a' }], crew: [] }, bg: 'kept' }, personOv: null, randomBg: '' })
+const comp = (tab) => ({ tokens, _person: { expanded: false, tab, credits: { appearances: [{ Id: 'a' }], crew: [] } }, personOv: null })
 
 // Tab 9 runs past the tabs there are, so both go back to the first.
 for (const tab of [0, 1, 2, 3, 9]) {

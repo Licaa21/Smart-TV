@@ -481,6 +481,8 @@ export default function Details(props) {
     const still = props.quickLook || styleOf(it) === 'v9'
     let back = backdropCycler.sync(still ? urls.slice(0, 1) : urls, s.detailsBackdropShuffle !== false, backdropIntervalMs(s.detailsBackdropIntervalMs))
     if (it._externalBackdropUrl && s.detailsBackdropEnabled !== false) back = it._externalBackdropUrl
+    // A person has no art of their own: the title they are known for stands behind them (load.js).
+    if (isPerson && s.detailsBackdropEnabled !== false) back = m.lists.personBackdrop || back
     const t = theme()
     const shade = t.scrimA(opacity * (isPerson ? 0.4 : 0.8))
     const scrimUrl = scrimSrc(isPerson ? PERSON_SCRIM(t.pageRgb) : SCRIM(`${t.scrimRgb}|${t.pageRgb}`), scale)

@@ -1,6 +1,6 @@
 import * as seerrApi from '../../services/seerrApi';
 import {normalizeMediaItem} from '../../utils/seerrHomeRows';
-import {knownForKey, libraryRanking, sortCredits} from '../../utils/personCredits';
+import {knownForBackdropPath, knownForKey, libraryRanking, sortCredits} from '../../utils/personCredits';
 
 // Jobs that say nothing about what a person did on a title.
 const EXCLUDED_JOBS = new Set(['thanks', 'special thanks']);
@@ -67,6 +67,7 @@ export const loadSeerrPersonCredits = async (tmdbId) => {
 		cast: filterSeerrCredits(credits?.cast || [], false),
 		crew: filterSeerrCredits(credits?.crew || [], true),
 		pinKey: knownForKey(credits?.cast, credits?.crew),
+		backdropPath: knownForBackdropPath(credits?.cast) || knownForBackdropPath(credits?.crew),
 		ranking: libraryRanking(credits || {cast: [], crew: []})
 	};
 };

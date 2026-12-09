@@ -160,7 +160,9 @@ export default function Spotlight(props) {
     const opacity = Math.min(1, blur / 25)
     // Cards with no art of their own take the first backdrop, which holds still while the page's backdrops change.
     const backdropUrl = it._externalBackdropUrl || detailBackdropUrls(server, it)[0] || null
-    const back = s.detailsBackdropEnabled !== false && backdropUrl ? bag.backdropUrl || backdropUrl : ''
+    // The page's pick first, which is all a person has.
+    const shown = bag.backdropUrl || backdropUrl
+    const back = s.detailsBackdropEnabled !== false && shown ? shown : ''
     const shadeColor = theme().scrimA(opacity * (isPerson ? 0.4 : 0.8))
     const scrimUrl = scrimSrc(SCRIM(theme().pageRgb), 0.3 + 0.7 * opacity)
     setBackdrop(back)

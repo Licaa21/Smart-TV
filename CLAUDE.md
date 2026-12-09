@@ -234,5 +234,7 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
   Achievements rank header takes the picked accent; Incomplete badge on library cards.
 - **Not ported, the user's choice (2026-12-09):** Settings Size (upstream's UI Scaling stands in) and the six performance levels (the app
   keeps upstream's three).
-- **Not ported, waiting for the user:** a backdrop on library person pages (upstream's page was kept).
+- A library person page stands over the backdrop of the title they are known for, else the best rated movie or series held that has
+  one (`load.js` `personBackdrop`, `bestRatedWithBackdrop`; every person layout takes it from `bag.backdropUrl`, Classic's random pick
+  is gone).
 - `node fork-tools/check-names.cjs` lists names used and never declared (there is no linter); it must print "0 unresolved".

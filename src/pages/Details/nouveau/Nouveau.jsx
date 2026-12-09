@@ -351,7 +351,8 @@ export default function Nouveau(props) {
     const factor = Math.min(1, Math.max(0, blur / 25))
     // Cards with no art of their own take the first backdrop, which holds still while the page's backdrops change.
     const backdropUrl = it._externalBackdropUrl || detailBackdropUrls(d.server, it)[0] || null
-    setBackdrop(s.detailsBackdropEnabled !== false && backdropUrl ? d.backdropUrl || backdropUrl : '')
+    // The page's pick first, which is all a person has.
+    setBackdrop(s.detailsBackdropEnabled !== false ? d.backdropUrl || backdropUrl || '' : '')
     const th = theme()
     setWash(th.scrimA(factor * (isPerson ? 0.4 : 0.8)))
     setScrim(scrimSrc(SCRIM(`${th.scrimRgb}|${th.pageRgb}`), 0.3 + 0.7 * factor))

@@ -1,6 +1,6 @@
 import '../../scripts/extensionless.mjs'
 import assert from 'node:assert/strict'
-const { knownForBackdropPath, knownForKey, libraryRanking, rankLibraryItems, sortCredits, splitFilmography } = await import('./personCredits.js')
+const { bestRatedWithBackdrop, knownForBackdropPath, knownForKey, libraryRanking, rankLibraryItems, sortCredits, splitFilmography } = await import('./personCredits.js')
 
 // The most popular come first, a title with no popularity goes last by name, the pinned title leads.
 const credit = (id, title, popularity, extra) => ({ id, title, mediaType: 'movie', posterPath: `/${id}.jpg`, popularity, ...extra })
@@ -36,4 +36,10 @@ assert.deepEqual(splitFilmography(ranked, undefined, 'popularity', ranking).movi
 assert.deepEqual(splitFilmography(ranked, undefined, 'popularity').movies.map((m) => m.Id), ['a', 'b', 'c'])
 const twins = [{ Id: 'x', Type: 'Movie', Name: 'Dune', ProductionYear: 1984, ProviderIds: { Tmdb: '1' } }, { Id: 'y', Type: 'Movie', Name: 'Dune', ProductionYear: 1984, ProviderIds: { Tmdb: '2' } }]
 assert.equal(splitFilmography(twins).movies.length, 2)
+// The person page's stand-in backdrop: the best rated movie or series held that has one, the first of a tie.
+const held = (Id, CommunityRating, Type = 'Movie', tags = ['t']) => ({ Id, Type, CommunityRating, BackdropImageTags: tags })
+assert.equal(bestRatedWithBackdrop([held('a', 6), held('ep', 9, 'Episode'), held('bare', 8, 'Movie', []), held('b', 7, 'Series'), held('c', 7)]).Id, 'b')
+assert.equal(bestRatedWithBackdrop([held('a', undefined)]).Id, 'a')
+assert.equal(bestRatedWithBackdrop([held('ep', 9, 'Episode')]), null)
+assert.equal(bestRatedWithBackdrop(null), null)
 console.log('personCredits ok')

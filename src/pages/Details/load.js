@@ -11,7 +11,8 @@ import { getItemAudioPref, getSeriesAudioPref, syncSeriesTrackChoices } from '..
 import { fromServerStream, matchSeriesTrackIndex } from '../../utils/seriesTrackPrefs.js'
 import { isStreamlessStaticSource, probedSources } from '../../utils/placeholderSource.js'
 import { mergeEpisodeCast, mergeEpisodePeople, resolveParentCast } from '../../utils/episodeCast.js'
-import { withPersonRoles } from '../../utils/personCredits.js'
+import { bestRatedWithBackdrop, withPersonRoles } from '../../utils/personCredits.js'
+import { getImageUrl } from '../../utils/helpers.js'
 import { loadSeerrPersonCredits } from './seerrPersonCredits.js'
 import { sectionVisibility } from '../../utils/detailSectionLayout.js'
 import { loadTmdbReviews, reviewsQuery } from '../../utils/tmdbReviews.js'
@@ -45,7 +46,7 @@ export const emptyLists = () => ({
   seasons: [], episodes: [], seriesEpisodes: [], similar: [], similarLoaded: false, playListsLoaded: false, extras: [], seasonExtras: [], cast: [],
   nextUp: [], nextEpisode: null, collectionItems: [], collectionMembers: [], missingCollectionItems: [], parentCollections: [],
   similarSource: 'jellyfin', albumTracks: [], artistAlbums: [], playlistItems: [], collectionSort: DEFAULT_SORT,
-  collectionPlaylistLoading: false, episodeRatings: {}, reviews: [], personRanking: null, seerrTrailers: [],
+  collectionPlaylistLoading: false, episodeRatings: {}, reviews: [], personRanking: null, personBackdrop: '', seerrTrailers: [],
 })
 
 // An item from another server is read, with everything under it, through that server.
@@ -337,20 +338,22 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
   if (t === 'Person') {
     const films = await api.getItemsByPerson(id, 50).catch(() => null)
     if (!alive()) return
-    if (films) {
-      const titles = withPersonRoles(keep(films), id)
-      set({ similar: titles })
-      // Popularity is what Seerr says of the same titles. The rows show at once and take that ranking when Seerr answers (the
-      // credits are read once and kept, so this is no request beyond the person's Seerr rows), and a later pick of the
-      // Popularity sort finds it ready.
-      const tmdbId = data.ProviderIds && data.ProviderIds.Tmdb
-      if (tmdbId) {
-        const seerr = await Promise.resolve(checkSeerr()).catch(() => null)
-        const credits = seerr && seerr.available ? await loadSeerrPersonCredits(tmdbId).catch(() => null) : null
-        if (!alive()) return
-        if (credits) set({ personRanking: credits.ranking })
-      }
-    }
+    const titles = films ? withPersonRoles(keep(films), id) : []
+    if (films) set({ similar: titles })
+    // Popularity is what Seerr says of the same titles. The rows show at once and take that ranking when Seerr answers (the
+    // credits are read once and kept, so this is no request beyond the person's Seerr rows), and a later pick of the
+    // Popularity sort finds it ready.
+    const tmdbId = data.ProviderIds && data.ProviderIds.Tmdb
+    const seerr = tmdbId ? await Promise.resolve(checkSeerr()).catch(() => null) : null
+    const credits = seerr && seerr.available ? await loadSeerrPersonCredits(tmdbId).catch(() => null) : null
+    if (!alive()) return
+    // Behind the page: the title this person is known for, else the library's own stand-in. Picked once Seerr has answered,
+    // so the picture never changes after it is up. TMDB's original size, since it covers the whole screen.
+    const own = credits && credits.backdropPath ? null : bestRatedWithBackdrop(titles)
+    const personBackdrop = own
+      ? getImageUrl(own._serverUrl || data._serverUrl || getServerUrl(), own.Id, 'Backdrop', { maxWidth: 1920, quality: 90 })
+      : credits && credits.backdropPath ? seerrApi.getImageUrl(credits.backdropPath, 'original') : ''
+    set(credits ? { personBackdrop, personRanking: credits.ranking } : { personBackdrop })
   }
 }
 

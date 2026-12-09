@@ -238,6 +238,11 @@ export const knownForBackdropPath = (cast) => {
 	return credit ? (credit.backdropPath || credit.backdrop_path) : null;
 };
 
+// The library's own stand-in when Seerr names no backdrop: the best rated movie or series held here that has one.
+export const bestRatedWithBackdrop = (items) => (Array.isArray(items) ? items : [])
+	.filter((item) => (item.Type === 'Movie' || item.Type === 'Series') && item.BackdropImageTags?.length > 0)
+	.sort((a, b) => (b.CommunityRating || 0) - (a.CommunityRating || 0))[0] || null;
+
 // A title is a film or a series, and the same number can be both, so the kind is part of what names it.
 const kindOf = (value) => (String(value || '').toLowerCase() === 'tv' ? 'tv' : 'movie');
 export const creditKey = (credit) => (credit ? `${kindOf(credit.mediaType || credit.media_type)}:${credit.id}` : null);

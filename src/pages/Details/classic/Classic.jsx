@@ -89,7 +89,7 @@ export default function Classic(props) {
   const [painted, setPainted] = createSignal(false)
   const [backdrop, setBackdrop] = createSignal('')
   const [person, setPerson] = createSignal(false)
-  const [randomBg, setRandomBg] = createSignal('')
+  const [personBg, setPersonBg] = createSignal('')
   const [scrim, setScrim] = createSignal('')
   const [drawn, setDrawn] = createSignal(list())
   const [shadowList, setShadowList] = createSignal([])
@@ -111,10 +111,10 @@ export default function Classic(props) {
   const hintFont = () => uiFont('regular')
 
   // What the style holds about its item outside the signals. `comp` is the state screens.js reads
-  // and writes: the tokens, the person's state, the biography box, the random backdrop and the action
+  // and writes: the tokens, the person's state, the biography box and the action
   // row's overflow, which the page's More opens.
   const m = { bag: null, itemId: null, logo: null, zones: null, z: 0, zoneKey: '', pending: false, refocus: false, personHead: null }
-  const comp = { tokens: null, _person: null, personOv: NO_OV, randomBg: '', $parent: { _behind: [] } }
+  const comp = { tokens: null, _person: null, personOv: NO_OV, $parent: { _behind: [] } }
   const refs = {}
   const rowRefs = {}
   let root = null
@@ -171,8 +171,7 @@ export default function Classic(props) {
       m.zoneKey = ''
       setScroll(0)
       setOverviewExpanded(false)
-      comp._person = { expanded: false, tab: 0, credits: null, bg: null }
-      comp.randomBg = ''
+      comp._person = { expanded: false, tab: 0, credits: null }
       if (refs.buttons) refs.buttons.selectFirst()
       ;['pillsA', 'pillsB'].forEach((r) => refs[r] && refs[r].select(0))
       if (it.Type === 'Person') loadCredits(it)
@@ -219,7 +218,7 @@ export default function Classic(props) {
     else laid = paintMain(d)
     page.setBehind(comp.$parent._behind)
     setPersonOv(comp.personOv)
-    setRandomBg(comp.randomBg)
+    setPersonBg(isPerson ? bag.backdropUrl || '' : '')
     // Hairlines go after the boxes they rule, and the shadows under everything.
     const hair = (r) => !r.r && !r.bw && (r.w <= 2 || r.h <= 2)
     const rects = laid.out.rects
@@ -579,7 +578,7 @@ export default function Classic(props) {
       />
       <view alpha={person() ? 1 : 0} width={1920} height={1080} color="#ffffffff" linearGradient={PERSON_WASH} />
       <view alpha={scrim() ? 1 : 0} width={1920} height={1080} src={scrim() || undefined} />
-      <view alpha={randomBg() ? 0.4 : 0} width={1920} height={1080} src={randomBg() || undefined} textureOptions={{ resizeMode: { type: 'cover' } }} />
+      <view alpha={personBg() ? 0.4 : 0} width={1920} height={1080} src={personBg() || undefined} textureOptions={{ resizeMode: { type: 'cover' } }} />
 
       <view transition={SCROLL} y={-scroll()} alpha={painted() && !props.held ? 1 : 0} width={1920} height={contentH()}>
         <view width={1920} height={contentH()}>

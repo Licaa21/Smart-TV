@@ -226,13 +226,7 @@ const personHead = (comp, d) => {
   y += 55
   const headerBottom = Math.max(PAD_TOP + 232, y)
 
-  // A backdrop from somewhere in the filmography, picked once.
   const film = d.filmography || { movies: [], series: [], guestAppearances: [], musicVideos: [] }
-  if (st.bg === null) {
-    const pool = film.movies.concat(film.series).filter((f) => f.ImageTags && f.ImageTags.Backdrop)
-    st.bg = pool.length ? getImageUrl(d.server, pool[Math.floor(Math.random() * pool.length)].Id, 'Backdrop', { maxWidth: 1920 }) : ''
-  }
-  comp.randomBg = st.bg
   return { d, out, pills, ovZone, headerBottom, film }
 }
 
