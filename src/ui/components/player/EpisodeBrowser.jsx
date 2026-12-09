@@ -8,13 +8,21 @@ import { getImageUrl } from '../../../utils/helpers.js'
 import { kidsModeSettings } from '../../../utils/kidsMode.js'
 import * as settings from '../../../state/settings.js'
 import { logoUrl } from '../../images.js'
-import { fontFor, uiFont } from '../../text.js'
+import { fontFor, textWidth, uiFont } from '../../text.js'
 import { theme, shadowColor } from '../../theme.js'
 import { hex } from '../../color.js'
 import { keyed } from '../library/pageKit.js'
 import { EB, episodeRows, keepInView, revealTab, seasonTabs } from './layouts.js'
 import { markerPills } from './animePills.js'
+import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
+import { ratingText, runtimeText } from '../../../utils/seerrEpisodeFacts.js'
 import { areAnimeMarkersEnabled, fetchSeriesMarkers, markerForEpisode } from '../../../services/animeMarkersApi.js'
+
+// A Seerr episode's date and runtime, and its rating, for the right end of its row.
+const seerrFacts = (ep) => ({
+  text: [ep.PremiereDate ? formatDetailReleaseDate({ PremiereDate: ep.PremiereDate }, { showFullDate: true, dateFormat: settings.get('dateFormat') }) : '', runtimeText(ep)].filter(Boolean).join(' · '),
+  rating: ratingText(ep),
+})
 
 // What the browser last showed for each series, so opening it again draws at once while it asks
 // the server again. The key keeps one viewer's watched marks away from another account.
@@ -56,6 +64,8 @@ export default function EpisodeBrowser(props) {
   const [active, setActive] = createSignal(false)
   const [message, setMessage] = createSignal('')
   const msgFont = uiFont()
+  const hint = $L('Press CH +/- to change season')
+  const hintW = textWidth(hint, 20, 'bold')
   const lineFont = uiFont('bold')
 
   let alive = true
@@ -157,6 +167,7 @@ export default function EpisodeBrowser(props) {
       thumb,
       hideOverview: hidesMediaDescription({ Type: 'Episode' }, kidsModeSettings(settings.all())),
       pillsFor: (ep) => (marks ? markerPills(markerForEpisode(marks, ep.Id), null, true) : []),
+      factsFor: source ? seerrFacts : null,
     })
     setRows(laid)
     // The first time episodes show, the list scrolls to the playing one and focus moves to it. That
@@ -438,6 +449,13 @@ export default function EpisodeBrowser(props) {
                       <text fontFamily={lineFont} fontSize={22} x={363} y={23} color={t().os(0.6)}>
                         {r.line}
                       </text>
+                      <text alpha={r.facts ? 1 : 0} fontFamily={lineFont} fontSize={22} x={r.factsRight} mountX={1} y={23} color={t().os(0.6)}>
+                        {r.facts || ' '}
+                      </text>
+                      <view alpha={r.rating ? 1 : 0} x={r.starX} y={22} width={22} height={22} src="icons/star.webp" color="#ffd54fff" />
+                      <text alpha={r.rating ? 1 : 0} fontFamily={lineFont} fontSize={22} x={r.ratingX} y={23} color="#ffd54fff">
+                        {r.rating || ' '}
+                      </text>
                       <text fontFamily={r.titleFont} fontSize={30} x={363} y={54.74} maxWidth={820.09} lineHeight={36} color={t().onSurface}>
                         {r.title || ' '}
                       </text>
@@ -476,17 +494,12 @@ export default function EpisodeBrowser(props) {
           </view>
         </view>
       </view>
-      <text
-        alpha={hasTabs() ? 1 : 0}
-        fontFamily={lineFont}
-        fontSize={20}
-        x={960}
-        mountX={0.5}
-        y={panelY() + panelH() + 18}
-        color={t().os(0.7)}
-      >
-        {$L('Press CH +/- to change season')}
-      </text>
+      {/* On a dark pill, since the page behind the dialog shows through under it. */}
+      <view alpha={hasTabs() ? 1 : 0} x={960} mountX={0.5} y={panelY() + panelH() + 10} width={hintW + 44} height={40} borderRadius={20} color="#000000d9">
+        <text fontFamily={lineFont} fontSize={20} x={22} y={(40 - 20 * 1.17) / 2} color={t().os(0.85)}>
+          {hint}
+        </text>
+      </view>
     </view>
   )
 }

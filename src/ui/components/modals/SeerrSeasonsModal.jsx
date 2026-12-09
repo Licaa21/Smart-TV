@@ -1,33 +1,25 @@
 import $L from '../../../services/i18n.js'
 import { Show, createSignal, onMount } from 'solid-js'
 import EpisodeBrowser from '../player/EpisodeBrowser.jsx'
-import CastModal from '../player/CastModal.jsx'
+import SeerrEpisodePopup from './SeerrEpisodePopup.jsx'
 import { loadSeerrSeason, seerrSeasonItems } from '../../../utils/seerrSeasons.js'
 import { currentMetadataLanguage } from '../../../utils/metadataLanguage.js'
 
 // A Seerr series' seasons as tabs with their episodes under them, drawn by the player's episode browser, and an
-// episode's guest stars in the cast dialog over it. OK on an episode with guest stars shows them, and OK on one of them
-// opens their page. Back closes the guest stars, then the seasons.
+// episode in full in the popup over it (still, facts, description, guest stars). OK on an episode opens it, and OK on
+// a guest star opens their page. Back closes the popup, then the seasons.
 export default function SeerrSeasonsModal(props) {
   let browser
   let cast
   const [castOpen, setCastOpen] = createSignal(false)
   const details = () => (props.seerr && props.seerr.details) || null
 
-  // The guest stars, then the people behind the episode, who have no page to open.
-  const peopleOf = (ep) => [
-    ...(ep._guestStars || []).map((g) => ({ Id: g.id, Name: g.name, Role: g.character, Type: 'GuestStar', _photoUrl: g.photo })),
-    ...(ep._directors || []).map((name) => ({ Name: name, Role: $L('Director') })),
-    ...(ep._writers || []).map((name) => ({ Name: name, Role: $L('Writer') })),
-  ]
-  const guestsOf = (ep) => ({ ...ep, People: peopleOf(ep) })
-  const showGuests = (ep) => {
-    if (!peopleOf(ep).length) return
+  const showEpisode = (ep) => {
     setCastOpen(true)
-    // The dialog mounts on the next tick of the render, and takes focus once it has opened on the episode.
+    // The popup mounts on the next tick of the render, and takes focus once it has opened on the episode.
     setTimeout(() => {
       if (!cast || !castOpen()) return
-      cast.open(guestsOf(ep))
+      cast.open(ep)
       cast.setFocus()
     }, 0)
   }
@@ -61,12 +53,9 @@ export default function SeerrSeasonsModal(props) {
         return true
       }}
     >
-      <EpisodeBrowser ref={(n) => ((browser = n), props.setRef && props.setRef(n))} onEpisode={showGuests} />
+      <EpisodeBrowser ref={(n) => ((browser = n), props.setRef && props.setRef(n))} onEpisode={showEpisode} />
       <Show when={castOpen()}>
-        <CastModal
-          ref={(n) => (cast = n)}
-          onCastMember={(person) => person.Id && props.onPerson && props.onPerson(person)}
-        />
+        <SeerrEpisodePopup ref={(n) => (cast = n)} onPerson={(person) => person.Id && props.onPerson && props.onPerson(person)} />
       </Show>
     </view>
   )

@@ -39,7 +39,7 @@ The checklist of everything the fork changed, and where each item stands in this
   check scripts, `fork-tools/` the fork's own tools.
 - Fork-only files are named in the checklist. The fork's helpers live in new files where possible (`src/utils/forkIdentity.js`,
   `src/utils/moonbaseInstall.js`) so a merge from upstream touches little of them.
-- Checks are `*.check.mjs` files run by `node scripts/checks.mjs [name]` (Node 24, Windows). **All of them pass** (239 on 2026-12-09), so
+- Checks are `*.check.mjs` files run by `node scripts/checks.mjs [name]` (Node 24, Windows). **All of them pass** (246 on 2026-12-09), so
   any failure is a regression. Ten of upstream's failed on Windows until then, and the fork keeps its two fixes on a merge: a check
   that matches module paths puts forward slashes in them (`.replaceAll('\\', '/')`), and one that `import()`s a file by its path
   goes through `pathToFileURL`. A check of an app module that imports without extensions starts with
@@ -62,8 +62,7 @@ The checklist of everything the fork changed, and where each item stands in this
   there. Romanian is translated by hand in `public/resources/ro/strings.json` (4-space indent). Other locales are left alone.
 - Run `node fork-tools/check-romanian.mjs` after adding any string and after every merge from upstream (it prints "Every string has
   a Romanian one"). Upstream adds strings to English only and Weblate fills the rest, so each merge can bring untranslated ones.
-- Conventions: Watched = Vizionat. Subtitle position labels: Bottom = Jos, Lower = Puțin mai sus, Middle = Mijloc, Higher = Sus ("Mai
-  mic" only for Settings Size). Informal "tu" form. Audio track = piesă audio.
+- Conventions: Watched = Vizionat. Subtitle position labels: Bottom = Jos, Lower = Puțin mai sus, Middle = Mijloc, Higher = Sus. Informal "tu" form. Audio track = piesă audio.
 
 ## Versions, packages, releases
 
@@ -276,3 +275,15 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
   `Details.jsx` must pass `personRoute()` wherever it asks a style for placeholders.
 - The user's wording: "Born {date}" = "Născut pe {date}", "Died {date}" = "Decedat pe {date}" (not "la"), Appearances = "Apariții".
 - `node fork-tools/check-names.cjs` lists names used and never declared (there is no linter); it must print "0 unresolved".
+
+### The Seerr episode popup and rows (2026-12-09; the user asked, as in the old app)
+- **Upstream:** OK on a Seerr episode shows only the cast dialog (guest stars, then director and writers without photos). The fork first
+  did the same, then the user asked for the old app's popup.
+- **The fork keeps:** `ui/components/modals/SeerrEpisodePopup.jsx` (geometry in `seerrEpisodeLayout.js`, facts in `utils/seerrEpisodeFacts.js`, both
+  with a check): the still large and soft behind a wash (`softBackdrop`), the S1E1 tag and series, the title, chips (date, runtime, rating), the
+  description (up and down read it, two lines a press), the Guest Stars row (left and right, OK opens the actor, Back from the actor returns
+  to the same star), director and writers, and the Back hint. `SeerrSeasonsModal.jsx` opens it for every episode. The seasons dialog's rows
+  show date, runtime and a star with the rating at the right of the first line (`factsFor` in `episodeRows`, Seerr source only; the player's
+  library episodes are unchanged), and the CH +/- hint under the dialog sits on a dark pill so it reads over the page behind.
+- **Not looked at:** a long description's scroll (the episodes checked had three lines), and none of it on the TV.
+- **On a merge:** keep the popup and the `factsFor` option; the cast dialog (`CastModal`) stays for the player.

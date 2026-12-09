@@ -81,6 +81,7 @@ export const EB = {
   THUMB_H: 180,
 }
 EB.INNER_W = EB.PANEL_W - 2 * EB.BORDER
+EB.ROW_W = 1200.09
 EB.LIST_W = EB.INNER_W - 2 * EB.SIDE
 EB.TABS_H = EB.TABS_TOP + 63 + EB.TABS_BOTTOM
 // The row's body column: the list width less the row's 14 padding and 3 border each side, the still and its 26.
@@ -96,7 +97,9 @@ export const episodeLine = (ep) => {
 
 // One row per episode, at the height its title and description wrap to (a 14 gap between rows).
 // pillsFor(ep) gives an episode's compact anime pills ({ key, w, ... }), which sit 8 under the title, 8 apart.
-export const episodeRows = (episodes, playingId, { thumb, hideOverview, pillsFor }) => {
+// factsFor(ep), for a Seerr episode, gives { text, rating }: when it aired and how long it runs, and its rating, set
+// at the right end of the first line (the rating after a star). The library episodes in the player have none.
+export const episodeRows = (episodes, playingId, { thumb, hideOverview, pillsFor, factsFor }) => {
   let y = 0
   return episodes.map((ep, idx) => {
     const title = ep.Name || ''
@@ -112,9 +115,20 @@ export const episodeRows = (episodes, playingId, { thumb, hideOverview, pillsFor
     const pillsH = pills.length ? 8 + COMPACT_PILL_H : 0
     const body = 4 + 22 * 1.17 + 6 + titleLines * 36 + pillsH + (overview ? 10 + overviewLines * 22 * 1.35 : 0)
     const h = Math.max(EB.THUMB_H, body) + 34
+    const facts = factsFor ? factsFor(ep) : null
+    const ratingW = facts && facts.rating ? textWidth(facts.rating, 22, 'bold') : 0
+    // Right edge of the row is its width less the 17 of padding. The star is 22 wide with 6 either side.
+    const ratingX = EB.ROW_W - 17 - ratingW
+    const starX = ratingX - 6 - 22
+    const factsRight = ratingW ? starX - 14 : EB.ROW_W - 17
     const row = {
       idx,
       key: String(ep.Id),
+      facts: facts && facts.text ? facts.text : '',
+      factsRight,
+      rating: facts && facts.rating ? facts.rating : '',
+      ratingX,
+      starX,
       y,
       h,
       current: String(ep.Id) === String(playingId),
