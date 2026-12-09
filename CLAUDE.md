@@ -249,4 +249,11 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
 - **Actor Page Layout (`personScreenStyle`, the user asked):** Spotlight (default, the user asked), Same as Details Screen, Classic, Modern or Nouveau,
   in Settings under Details Screen Style and in the actor page's Display window (`personPageStyle` in `utils/personCredits.js`). It stays
   on the device: the plugin has no field for it. Actors only Seerr knows (`/seerr/person`) have their own page and ignore it.
+- **A day is not a moment:** a birthday or a release date comes as a midnight, often the server's own (the evening before in UTC), so
+  it is read with `parseServerDay` (`utils/serverDate.js`) and then in UTC, never with `parseServerDate`. A new upstream screen that
+  shows a full date has to use it.
+- The Seerr actor page's tabs, row heading and cards share one left edge (`LEFT` and `ROW_X` in `pages/Seerr/Person.jsx`); its
+  department goes through `departmentLabel`. Spotlight's actor loading placeholder is `personSkeleton` (`spotlight/known.js`), and
+  `Details.jsx` must pass `personRoute()` wherever it asks a style for placeholders.
+- The user's wording: "Born {date}" = "Născut pe {date}", "Died {date}" = "Decedat pe {date}" (not "la"), Appearances = "Apariții".
 - `node fork-tools/check-names.cjs` lists names used and never declared (there is no linter); it must print "0 unresolved".

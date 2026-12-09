@@ -7,7 +7,7 @@ import {buildMediaFacts} from '../../../utils/seerrMediaFacts';
 import {
 	DOWNLOAD_STATE, MEDIA_STATUS, downloadSizesLabel, downloadStateLabel, formatDownloadTimeLeft
 } from '../../../utils/seerrStatus';
-import {parseServerDate} from '../../../utils/serverDate';
+import {parseServerDay} from '../../../utils/serverDate';
 import {localeDate} from '../../../utils/dateFormat';
 import {videoLines} from '../nouveau/nouveauFooterFields';
 import {ACTIONS, NAVBAR} from '../stage/stageRules';
@@ -237,10 +237,10 @@ export const frostSeerrGroups = (seerr, {facts = null, genres = true} = {}) => {
 export const frostInfo = (item, {showsSection, mediaSource, seerr}) => {
 	const people = showsSection('crew') ? item.People || [] : [];
 	const crew = (type) => names(people.filter((person) => person.Type === type));
-	const released = parseServerDate(item.PremiereDate);
+	const released = parseServerDay(item.PremiereDate);
 	const information = group(null, [
 		[$L('Studios'), showsSection('studios') ? names(item.Studios || []) : ''],
-		// A premiere date is midnight UTC, so it's read in UTC to stay on its day west of it.
+		// A day (parseServerDay), read in UTC to stay on it west of UTC.
 		[$L('Release Date'), released && localeDate(released, {year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC'})],
 		[$L('Runtime'), item.RunTimeTicks > 0 ? formatDuration(item.RunTimeTicks) : ''],
 		[$L('Parental Rating'), item.OfficialRating],

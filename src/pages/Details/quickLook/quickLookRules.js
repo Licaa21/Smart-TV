@@ -1,6 +1,6 @@
 import $L from '../../../services/i18n.js';
 
-import {parseServerDate} from '../../../utils/serverDate';
+import {parseServerDay} from '../../../utils/serverDate';
 import {localeDate} from '../../../utils/dateFormat';
 import {premiereNeighbour} from '../premiere/premiereRules';
 
@@ -35,12 +35,12 @@ export const quickLookFade = (rgb) => {
 export const quickLookFacts = (item, showsSection) => {
 	const people = showsSection('crew') ? item.People || [] : [];
 	const first = (type) => people.find((person) => person.Type === type)?.Name;
-	const released = parseServerDate(item.PremiereDate);
+	const released = parseServerDay(item.PremiereDate);
 	return [
 		{label: $L('Director'), value: first('Director')},
 		{label: $L('Writer'), value: first('Writer')},
 		{label: $L('Studio'), value: showsSection('studios') ? item.Studios?.[0]?.Name : null},
-		// A premiere date is midnight UTC, so it's read in UTC to stay on its day west of it.
+		// A day (parseServerDay), read in UTC to stay on it west of UTC.
 		{label: $L('Release Date'), value: released && localeDate(released, {year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC'})}
 	].filter((fact) => fact.value);
 };

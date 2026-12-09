@@ -7,3 +7,12 @@ export const parseServerDate = (value) => {
 	if (Number.isNaN(date.getTime()) || date.getUTCFullYear() <= 1) return null;
 	return date;
 };
+
+// A day, not a moment: a birthday or a release date. A server sends it as a midnight, UTC's or its own
+// (21:00 the evening before from a server three hours east), so the nearest UTC midnight is the one
+// meant. Read the result in UTC.
+const DAY_MS = 24 * 60 * 60 * 1000;
+export const parseServerDay = (value) => {
+	const parsed = parseServerDate(value);
+	return parsed ? new Date(Math.round(parsed.getTime() / DAY_MS) * DAY_MS) : null;
+};

@@ -12,7 +12,7 @@ import { focusNav } from '../../app/focus.js'
 import { router } from '../../app/router.js'
 import { getStore } from '../../state/store.js'
 import * as seerrApi from '../../services/seerrApi.js'
-import { knownForBackdropPath, knownForKey, personDateLines, prepareCredits } from '../../utils/personCredits.js'
+import { departmentLabel, knownForBackdropPath, knownForKey, personDateLines, prepareCredits } from '../../utils/personCredits.js'
 import { normalizeMediaItem } from '../../utils/seerrHomeRows.js'
 import { openSeerrItem } from './seerrModels.js'
 import { classicLeft } from '../Details/classic/layout.js'
@@ -28,6 +28,9 @@ const COVER = { resizeMode: { type: 'cover' } }
 const EMPTY_ROW = { title: '', items: [], key: 'none' }
 // The page moves right of a left sidebar by as much as the Classic person screen does.
 const sideRoom = () => classicLeft(sideNavRoom()) - classicLeft(null)
+const LEFT = 48
+// The 'media' row draws its heading and cards 60px in, so it starts that far left to line up with the tabs.
+const ROW_X = LEFT - 60
 
 export default function Person(props) {
   const store = getStore()
@@ -73,7 +76,7 @@ export default function Person(props) {
     const crew = rows(rawCrew(), true)
     if (cast.length) out.push({ key: 'appearances', label: $L('Appearances'), title: `${$L('Appearances')} (${cast.length})`, items: cast })
     if (crew.length) out.push({ key: 'crew', label: $L('Crew'), title: `${$L('Crew')} (${crew.length})`, items: crew })
-    let x = 48
+    let x = LEFT
     return out.map((tb, i) => {
       const w = textWidth(tb.label, 22, 'bold') + 50
       const at = x
@@ -87,7 +90,7 @@ export default function Person(props) {
     const t = theme()
     if (!d) return null
     const name = props.name || d.name || ''
-    const known = d.knownForDepartment ? `${$L('Known for:')} ${d.knownForDepartment}` : null
+    const known = d.knownForDepartment ? `${$L('Known for:')} ${departmentLabel(d.knownForDepartment)}` : null
     const lines = personDateLines(d.birthday, d.deathday).concat([d.placeOfBirth, known]).filter(Boolean)
     let x = 384
     const meta = []
@@ -303,10 +306,10 @@ export default function Person(props) {
                 </For>
               </view>
               <view alpha={tab() === 0 ? 1 : 0}>
-                <Row ref={(n) => (rowNodes[0] = n)} x={48} y={nf().rowY} title={rowA().title} items={rowA().items} type="poster" look="media" rowKey={rowA().key} onRowSelect={onRowSelect} />
+                <Row ref={(n) => (rowNodes[0] = n)} x={ROW_X} y={nf().rowY} title={rowA().title} items={rowA().items} type="poster" look="media" rowKey={rowA().key} onRowSelect={onRowSelect} />
               </view>
               <view alpha={tab() === 1 ? 1 : 0}>
-                <Row ref={(n) => (rowNodes[1] = n)} x={48} y={nf().rowY} title={rowB().title} items={rowB().items} type="poster" look="media" rowKey={rowB().key} onRowSelect={onRowSelect} />
+                <Row ref={(n) => (rowNodes[1] = n)} x={ROW_X} y={nf().rowY} title={rowB().title} items={rowB().items} type="poster" look="media" rowKey={rowB().key} onRowSelect={onRowSelect} />
               </view>
             </view>
           )}

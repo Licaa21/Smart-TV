@@ -1,4 +1,4 @@
-import {parseServerDate} from './serverDate.js';
+import {parseServerDay} from './serverDate.js';
 import {uiLocale} from './uiLocale';
 
 export const DATE_FORMATS = ['system', 'monthDay', 'dayMonth'];
@@ -40,9 +40,9 @@ export const formatShortDayName = (date, dateFormat) => {
 	return localeDate(date, {weekday: 'short', month: 'short', day: 'numeric'});
 };
 
-/** Like "Nov 19, 2026" or "19 Nov 2026", or the year when it's off or missing. Premiere dates are midnight UTC, so they're read in UTC. */
+/** Like "Nov 19, 2026" or "19 Nov 2026", or the year when it's off or missing. A premiere date is a day (parseServerDay), so it's read in UTC. */
 export const formatDetailReleaseDate = (item, {showFullDate = false, dateFormat} = {}) => {
-	const date = showFullDate ? parseServerDate(item?.PremiereDate) : null;
+	const date = showFullDate ? parseServerDay(item?.PremiereDate) : null;
 	if (!date) return item?.ProductionYear ? String(item.ProductionYear) : '';
 	const month = localeDate(date, {month: 'short', timeZone: 'UTC'});
 	if (dateFormat === 'monthDay') return `${month} ${date.getUTCDate()}, ${date.getUTCFullYear()}`;

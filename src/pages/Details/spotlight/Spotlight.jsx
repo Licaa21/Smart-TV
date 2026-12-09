@@ -19,7 +19,7 @@ import $L from '../../../services/i18n.js'
 import ClassicRow from '../classic/Row.jsx'
 import { mediaRowFor } from '../classic/sections.js'
 import { classicCardSize } from '../../../ui/components/home/rowPeek.js'
-import { knownItems, knownScale } from './known.js'
+import { knownItems, knownScale, personSkeleton } from './known.js'
 import { buildMediaFacts } from '../../../utils/seerrMediaFacts.js'
 import { sortLabel } from '../nouveau/nouveauCollectionSort.js'
 import { loadMoreCollectionItems } from '../load.js'
@@ -95,7 +95,7 @@ export default function Spotlight(props) {
   let knownNode
 
   // The loading skeleton: the hero's bars and buttons, and three cards along the bottom.
-  const skeletonBoxes = () => {
+  const skeletonBoxes = (person) => {
     const t = detailTokens()
     const box = t.isGlass ? '#ffffff29' : t.os(0.14)
     const room = sideNavRoom()
@@ -105,6 +105,7 @@ export default function Spotlight(props) {
       { k: 'bgL', x: 0, y: 0, w: 1056, h: 1080, r: 0, left: '#ffffff00', right: '#ffffff08' },
       { k: 'bgR', x: 1056, y: 0, w: 864, h: 1080, r: 0, left: '#ffffff08', right: '#ffffff19' },
     ]
+    if (person) return out.concat(personSkeleton({ x: x0, y: room ? PAD : 135, box, cardW: CARD_W, cardH: CARD_H }))
     const add = (k, x, w, h, r, dy = 0) => out.push({ k, x, y: y + dy, w, h, r, color: box })
     add('tag', x0, 360, 18, 3)
     y += 18 + 10

@@ -2,7 +2,7 @@ import { stubUnloadable } from '../../../../scripts/stubUnloadable.mjs'
 import assert from 'node:assert/strict'
 
 stubUnloadable()
-const { knownItems, knownScale } = await import('./known.js')
+const { knownItems, knownScale, personSkeleton } = await import('./known.js')
 
 const cast = [
   { id: 1, title: 'One', mediaType: 'movie', posterPath: '/1.jpg', backdropPath: '/1b.jpg', voteCount: 5 },
@@ -22,5 +22,15 @@ assert.deepEqual(names({ cast: [], film: null, showsSection: all }), [])
 assert.equal(knownScale(640, 360), (1080 - 640 - 155) / 360)
 assert.equal(knownScale(300, 360), 0.8)
 assert.equal(knownScale(900, 360), 200 / 360)
+
+// The actor placeholder stands where the page will: photo at the top, cards under the header, posters under the cards.
+const boxes = personSkeleton({ x: 120, y: 40, box: '#fff', cardW: 356, cardH: 200 })
+const at = (k) => boxes.find((b) => b.k === k)
+assert.equal(at('photo').y, 40)
+assert.equal(at('card0').y, 410)
+assert.equal(at('card2').x, 120 + 2 * (356 + 16))
+assert.ok(at('poster0').y > at('card0').y + 200)
+assert.ok(boxes.every((b) => b.y + b.h <= 1080))
+assert.equal(new Set(boxes.map((b) => b.k)).size, boxes.length)
 
 console.log('known: ok')

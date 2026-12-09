@@ -183,6 +183,8 @@ export default function Details(props) {
     if (it && (st === 'v6' || st === 'v7' || st === 'v9') && !drawsStage(it.Type)) return 'v2'
     return STYLES[st] ? st : 'v2'
   }
+  // The actor route says what is coming, so the placeholder is that layout's and not the films' one.
+  const personRoute = () => router.currentRoute?.pattern === '/person/:id'
   const pickStyle = (it) => {
     const st = styleOf(it)
     if (st !== untrack(style)) {
@@ -237,9 +239,9 @@ export default function Details(props) {
       setTb(NO_TB)
       setTc(NO_TC)
     })
-    // The actor route says what is coming, so the placeholder is that layout's and not the films' one.
-    const sty = pickStyle(router.currentRoute?.pattern === '/person/:id' ? { Type: 'Person' } : null)
-    setSkeleton(sty && sty.skeletonBoxes ? sty.skeletonBoxes() : skeletonBoxes())
+    const person = personRoute()
+    const sty = pickStyle(person ? { Type: 'Person' } : null)
+    setSkeleton(sty && sty.skeletonBoxes ? sty.skeletonBoxes(person) : skeletonBoxes())
     const ctx = {
       alive,
       set: (patch) => {
@@ -1811,7 +1813,7 @@ export default function Details(props) {
                 // start() picks the style inside an effect, so the style mounts after start() drew
                 // Modern's placeholders, and its own replace them here.
                 if (m.item || m.card) paintSoon()
-                else if (untrack(loading) && h && h.skeletonBoxes) setSkeleton(h.skeletonBoxes())
+                else if (untrack(loading) && h && h.skeletonBoxes) setSkeleton(h.skeletonBoxes(personRoute()))
               }}
               page={dt}
               tokens={tokens()}

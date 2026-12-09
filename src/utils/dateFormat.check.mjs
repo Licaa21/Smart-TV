@@ -27,4 +27,10 @@ assert.equal(formatDetailReleaseDate({ ProductionYear: 1999, PremiereDate: 'not-
 assert.equal(formatDetailReleaseDate({ ProductionYear: 1999, PremiereDate: '0001-01-01T00:00:00.0000000Z' }, { showFullDate: true, dateFormat: 'monthDay' }), '1999')
 assert.equal(formatDetailReleaseDate({}, { showFullDate: true, dateFormat: 'monthDay' }), '')
 
+// A server east of UTC holds a release day as its own midnight, the evening before in UTC.
+const full = (PremiereDate) => formatDetailReleaseDate({ PremiereDate }, { showFullDate: true, dateFormat: 'dayMonth' })
+assert.equal(full('1990-12-24T22:00:00.0000000Z'), '25 Dec 1990')
+assert.equal(full('1972-03-13T22:00:00.0000000Z'), '14 Mar 1972')
+assert.equal(full('2024-03-15T05:00:00.0000000Z'), '15 Mar 2024')
+
 console.log('dateFormat ok')

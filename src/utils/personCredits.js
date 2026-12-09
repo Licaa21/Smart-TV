@@ -2,17 +2,12 @@ import $L from '../services/i18n.js';
 
 import {SHOWS_EVERYTHING} from './detailSectionLayout';
 import {localeDate} from './dateFormat';
-import {parseServerDate} from './serverDate';
+import {parseServerDate, parseServerDay} from './serverDate';
 
-// A birthday is a calendar date, not a moment. A server sends it as a midnight, UTC's or its own
-// (21:00 the evening before from a server three hours east), so the nearest UTC day is the one meant.
-// The parts are rebuilt locally, which keeps the viewer's zone out of it.
-const HALF_DAY_MS = 12 * 60 * 60 * 1000;
+// The server's day, rebuilt as a local date, which keeps the viewer's zone out of it.
 export const personCalendarDate = (value) => {
-	const parsed = parseServerDate(value);
-	if (!parsed) return null;
-	const near = new Date(parsed.getTime() + HALF_DAY_MS);
-	return new Date(near.getUTCFullYear(), near.getUTCMonth(), near.getUTCDate());
+	const day = parseServerDay(value);
+	return day ? new Date(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()) : null;
 };
 
 const sortByOption = (list, sortOption, titleOf, dateOf) => {
@@ -246,6 +241,24 @@ export const knownForTitles = (cast, limit) => leadingCredits(cast)
 	.sort((a, b) => b.votes - a.votes)
 	.slice(0, limit)
 	.map((entry) => entry.credit);
+
+// TMDB names a person's department in English.
+const DEPARTMENTS = {
+	'Acting': () => $L('Acting'),
+	'Art': () => $L('Art'),
+	'Camera': () => $L('Camera'),
+	'Costume & Make-Up': () => $L('Costume & Make-Up'),
+	'Creator': () => $L('Creator'),
+	'Crew': () => $L('Crew'),
+	'Directing': () => $L('Directing'),
+	'Editing': () => $L('Editing'),
+	'Lighting': () => $L('Lighting'),
+	'Production': () => $L('Production'),
+	'Sound': () => $L('Sound'),
+	'Visual Effects': () => $L('Visual Effects'),
+	'Writing': () => $L('Writing')
+};
+export const departmentLabel = (name) => (Object.prototype.hasOwnProperty.call(DEPARTMENTS, name) ? DEPARTMENTS[name]() : name);
 
 // Actor Page Layout: an actor can be drawn in another style than the details screen's.
 export const personPageStyle = (settings, type) => (type === 'Person' && settings.personScreenStyle && settings.personScreenStyle !== 'same'

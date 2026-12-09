@@ -1,6 +1,6 @@
 import '../../scripts/extensionless.mjs'
 import assert from 'node:assert/strict'
-const { bestRatedWithBackdrop, knownForBackdropPath, knownForKey, knownForTitles, libraryRanking, personCalendarDate, personPageStyle, rankLibraryItems, sortCredits, splitFilmography } = await import('./personCredits.js')
+const { bestRatedWithBackdrop, knownForBackdropPath, knownForKey, knownForTitles, departmentLabel, libraryRanking, personCalendarDate, personPageStyle, rankLibraryItems, sortCredits, splitFilmography } = await import('./personCredits.js')
 
 // The most popular come first, a title with no popularity goes last by name, the pinned title leads.
 const credit = (id, title, popularity, extra) => ({ id, title, mediaType: 'movie', posterPath: `/${id}.jpg`, popularity, ...extra })
@@ -72,4 +72,8 @@ assert.equal(personCalendarDate('0001-01-01T00:00:00.0000000Z'), null)
 // Out of the box an actor is drawn in Spotlight, whatever the details screens use.
 const { defaultSettings } = await import('../context/defaultSettings.js')
 assert.equal(personPageStyle({ ...defaultSettings, detailScreenStyle: 'v1' }, 'Person'), 'v3')
+// TMDB names a department in English; one the app has no word for stays as it came.
+assert.equal(departmentLabel('Acting'), 'Acting')
+assert.equal(departmentLabel('Something New'), 'Something New')
+assert.equal(departmentLabel(''), '')
 console.log('personCredits ok')
