@@ -1,6 +1,6 @@
 import '../../scripts/extensionless.mjs'
 import assert from 'node:assert/strict'
-const { bestRatedWithBackdrop, knownForBackdropPath, knownForKey, knownForTitles, libraryRanking, personPageStyle, rankLibraryItems, sortCredits, splitFilmography } = await import('./personCredits.js')
+const { bestRatedWithBackdrop, knownForBackdropPath, knownForKey, knownForTitles, libraryRanking, personCalendarDate, personPageStyle, rankLibraryItems, sortCredits, splitFilmography } = await import('./personCredits.js')
 
 // The most popular come first, a title with no popularity goes last by name, the pinned title leads.
 const credit = (id, title, popularity, extra) => ({ id, title, mediaType: 'movie', posterPath: `/${id}.jpg`, popularity, ...extra })
@@ -60,4 +60,13 @@ const parts = [
 assert.deepEqual(knownForTitles(parts, 12).map((c) => c.id), [2, 5, 1])
 assert.deepEqual(knownForTitles(parts, 2).map((c) => c.id), [2, 5])
 assert.deepEqual(knownForTitles(undefined, 12), [])
+// A server east of UTC keeps a birthday as its own midnight, which is the evening before in UTC. West of UTC it is the
+// small hours of the day itself.
+const day = (value) => { const d = personCalendarDate(value); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}` }
+assert.equal(day('1940-04-24T21:00:00.0000000Z'), '1940-4-25')
+assert.equal(day('1940-12-31T22:00:00.0000000Z'), '1941-1-1')
+assert.equal(day('1940-04-25T00:00:00.0000000Z'), '1940-4-25')
+assert.equal(day('1940-04-25T05:00:00.0000000Z'), '1940-4-25')
+assert.equal(day('1940-04-25'), '1940-4-25')
+assert.equal(personCalendarDate('0001-01-01T00:00:00.0000000Z'), null)
 console.log('personCredits ok')

@@ -1,8 +1,9 @@
 import * as seerrApi from '../../services/seerrApi.js'
 import { fetchWithTimeout } from '../../utils/fetchTimeout.js'
+import { uiLocale } from '../../utils/uiLocale.js'
 
-// A biography for a person the server holds none for: the viewer's own Wikipedia first, else TMDB's
-// English one through Seerr. Wikidata names the article from the TMDB person id (property P4985).
+// A biography for a person the server holds none for: the Wikipedia of the app's language first, else
+// TMDB's English one through Seerr. Wikidata names the article from the TMDB person id (property P4985).
 const TIMEOUT_MS = 6000
 
 const SOURCES = {
@@ -33,7 +34,7 @@ const fromWikipedia = async (tmdbId, language, json) => {
 // Kept for the session, so a person is asked about once. A failure is not kept.
 const kept = new Map()
 
-export const personBio = async (tmdbId, language, sources = SOURCES) => {
+export const personBio = async (tmdbId, language = uiLocale(), sources = SOURCES) => {
   const id = String(tmdbId || '')
   // Only a number goes into the query.
   if (!/^\d+$/.test(id)) return ''

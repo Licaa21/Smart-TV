@@ -17,7 +17,7 @@ import { normalizeMediaItem } from '../../utils/seerrHomeRows.js'
 import { openSeerrItem } from './seerrModels.js'
 import { classicLeft } from '../Details/classic/layout.js'
 import { personBio } from '../Details/personBio.js'
-import { currentMetadataLanguage } from '../../utils/metadataLanguage.js'
+import { uiLocale } from '../../utils/uiLocale.js'
 
 // A TMDB-only person, laid out like a library person: the backdrop of the title they are best known for, the
 // round portrait, name, dates, birthplace and department, the biography (Enter opens it in full)
@@ -138,15 +138,16 @@ export default function Person(props) {
   const load = async () => {
     setLoading(true)
     try {
-      const [d, c] = await Promise.all([seerrApi.getPerson(props.id), seerrApi.getPersonCombinedCredits(props.id).catch(() => null)])
+      // In the app's language, since Seerr's own may be another one and the biography follows the app.
+      const language = String(uiLocale() || 'en').split('-')[0]
+      const [d, c] = await Promise.all([seerrApi.getPerson(props.id, language), seerrApi.getPersonCombinedCredits(props.id).catch(() => null)])
       if (!alive) return
       batch(() => {
         setDetails(d)
         setCredits(c)
       })
       if (d && !d.biography) {
-        currentMetadataLanguage()
-          .then((language) => personBio(props.id, language))
+        personBio(props.id)
           .then((biography) => biography && alive && setDetails({ ...d, biography }))
           .catch(() => {})
       }

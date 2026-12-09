@@ -15,7 +15,6 @@ import { bestRatedWithBackdrop, withPersonRoles } from '../../utils/personCredit
 import { getImageUrl } from '../../utils/helpers.js'
 import { loadSeerrPersonCredits } from './seerrPersonCredits.js'
 import { personBio } from './personBio.js'
-import { currentMetadataLanguage } from '../../utils/metadataLanguage.js'
 import { sectionVisibility } from '../../utils/detailSectionLayout.js'
 import { loadTmdbReviews, reviewsQuery } from '../../utils/tmdbReviews.js'
 import * as playback from '../../services/playback.js'
@@ -340,8 +339,7 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
   if (t === 'Person') {
     const tmdbId = data.ProviderIds && data.ProviderIds.Tmdb
     if (!data.Overview && tmdbId && sectionVisibility(all().hiddenDetailSectionsTv)('biography')) {
-      currentMetadataLanguage()
-        .then((language) => personBio(tmdbId, language))
+      personBio(tmdbId)
         .then((bio) => bio && alive() && set({ personBio: bio }))
         .catch(() => {})
     }

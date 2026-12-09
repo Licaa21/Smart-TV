@@ -4,12 +4,15 @@ import {SHOWS_EVERYTHING} from './detailSectionLayout';
 import {localeDate} from './dateFormat';
 import {parseServerDate} from './serverDate';
 
-// A birthday is a calendar date, not a moment. Both servers send it anchored to
-// UTC, so reading it back in the viewer's zone moves it a day earlier for
-// anyone west of it. The parts are taken as written and rebuilt locally.
+// A birthday is a calendar date, not a moment. A server sends it as a midnight, UTC's or its own
+// (21:00 the evening before from a server three hours east), so the nearest UTC day is the one meant.
+// The parts are rebuilt locally, which keeps the viewer's zone out of it.
+const HALF_DAY_MS = 12 * 60 * 60 * 1000;
 export const personCalendarDate = (value) => {
 	const parsed = parseServerDate(value);
-	return parsed ? new Date(parsed.getUTCFullYear(), parsed.getUTCMonth(), parsed.getUTCDate()) : null;
+	if (!parsed) return null;
+	const near = new Date(parsed.getTime() + HALF_DAY_MS);
+	return new Date(near.getUTCFullYear(), near.getUTCMonth(), near.getUTCDate());
 };
 
 const sortByOption = (list, sortOption, titleOf, dateOf) => {

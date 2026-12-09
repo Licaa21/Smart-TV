@@ -243,7 +243,7 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
   Spotlight puts an actor's cards right under the header, with a "Known For" row of posters below them (`spotlight/known.js`: Seerr's most
   voted main parts, else the library's titles; a title the library has opens there). Nouveau has the round photo beside the name and one
   Display button. Keep these on a merge, and tell the user when upstream changes person pages.
-- **Actor biographies (the user's choice):** the server's own, else the Wikipedia of the metadata language (Wikidata property P4985 names
+- **Actor biographies (the user's choice):** the server's own, else the Wikipedia of the app's language, not the server's metadata one, so Romanian only in a Romanian app (Wikidata property P4985 names
   the article from the TMDB id), else TMDB's English one through Seerr (`pages/Details/personBio.js`). The TV asks Wikipedia about the actor
   opened; a Wikipedia text ends in "(Wikipedia)". A hidden Biography section asks nobody on library actors. Kept for the session only.
 - **Actor Page Layout (`personScreenStyle`, the user asked):** Same as Details Screen (default), Classic, Modern, Spotlight or Nouveau,

@@ -3,6 +3,14 @@ import assert from 'node:assert/strict'
 
 stubUnloadable()
 const { personBio } = await import('./personBio.js')
+const { loadStrings } = await import('../../services/i18n.js')
+// No strings files here, only the language they were asked for.
+globalThis.XMLHttpRequest = class {
+  open() {}
+  send() {
+    this.onerror()
+  }
+}
 
 const asked = []
 const sources = ({ article = 'https://ro.wikipedia.org/wiki/Al_Pacino', extract = 'Actor american.\nNăscut în 1940.', english = 'An actor.' } = {}) => ({
@@ -41,5 +49,13 @@ assert.equal(asked.length, 0)
 
 // Nothing anywhere.
 assert.equal(await personBio('6', 'ro', sources({ article: null, english: null })), '')
+
+// The app's own language decides: Romanian Wikipedia only while the app is in Romanian.
+await loadStrings('en-US')
+asked.length = 0
+assert.equal(await personBio('7', undefined, sources()), 'An actor.')
+assert.equal(asked.length, 0)
+await loadStrings('ro-RO')
+assert.equal(await personBio('7', undefined, sources()), 'Actor american. Născut în 1940. (Wikipedia)')
 
 console.log('personBio: ok')
