@@ -107,7 +107,7 @@ export default function LibraryTile(props) {
             <Disc x={o().cardW - 36} y={8} fill={o().watchedBg} icon="icons/lib_check.webp" ink={o().onMark} />
           </Show>
         </view>
-        <StillLabels anime w={o().cardW} h={o().posterH} item={c().raw} scale={0.85} top={c().fav ? 40 : 8} topRight={c().played ? 40 : 8} />
+        <StillLabels anime recordings w={o().cardW} h={o().posterH} item={c().raw} scale={0.85} top={c().fav ? 40 : 8} topRight={c().played ? 40 : 8} />
         <view>
           {/* How many servers hold a merged card's title. */}
           <Show when={c().servers > 1}>
