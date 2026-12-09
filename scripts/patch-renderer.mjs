@@ -1213,6 +1213,29 @@ patch(
         : props.text,`
 )
 
+// The atlases hold the cedilla ş ţ (Ş Ţ) and not the comma-below ș ț (Ș Ț) that Romanian is written with. Text holding
+// one fell back to canvas text, which measures every word, draws the string on a 2D canvas, reads the pixels back and
+// uploads a texture: slow enough on a TV to be seen as text appearing late. An atlas without the comma-below glyphs
+// lays them out as the cedilla ones, which look nearly the same (ui/text.js sdfSafe lets such text take the atlas).
+// The same for the face with the fi and fl ligatures, whose text takes the other branch. An atlas that gains the
+// comma-below glyphs gets its text untouched.
+const commaBelowToCedilla = (text) =>
+  `(glyphMap.has(0x219) === false && /[\\u0218-\\u021b]/.test(${text})
+            ? ${text}.replace(/[\\u0218\\u0219\\u021a\\u021b]/g, (c) => ({ '\\u0218': '\\u015e', '\\u0219': '\\u015f', '\\u021a': '\\u0162', '\\u021b': '\\u0163' })[c])
+            : ${text}) /* moonfin: comma-below s and t */`
+patch(
+  sdfRenderer,
+  '/* moonfin: comma-below s and t */',
+  ': props.text, props.textAlign, fontFamily,',
+  ': ' + commaBelowToCedilla('props.text') + ', props.textAlign, fontFamily,'
+)
+patch(
+  sdfRenderer,
+  '/* moonfin: comma-below s and t, ligature face */',
+  '? props.text.replace(/f([il])/g,',
+  '? ' + commaBelowToCedilla('props.text').replace('s and t */', 's and t, ligature face */') + '.replace(/f([il])/g,'
+)
+
 // -webkit-line-clamp, measured the same on Chrome 38 and today's Chrome: the lines wrap as they
 // would unclamped, and the last one kept gets the ellipsis after its own text, losing characters
 // from its end only when the ellipsis won't fit ("…made, hunte…"). The cut at a character
