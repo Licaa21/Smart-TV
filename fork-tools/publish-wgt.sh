@@ -1,5 +1,5 @@
 #!/bin/bash
-# Puts the package built on the solid branch (out/) on GitHub as a release of its own. Releases are kept, a build never replaces another:
+# Puts the package built on the daily branch (out/) on GitHub as a release of its own. Releases are kept, a build never replaces another:
 # each is named by the fork's version and described by what was committed since the last one, with the commit ids.
 # The fork's version always has three numbers: 1.0.0 for the first, then BUMP says how far it moves from the last release: patch
 # (1.0.1, 1.0.2) for a single change or fixes, minor (1.1.0, 1.2.0) for medium sized changes, major (2.0.0, 3.0.0) for a whole
@@ -113,7 +113,29 @@ else
 fi
 gh release create "fork-v$n" "out/$versioned" "${extra[@]}" --repo "$REPO" --target "$from" \
   --title "Lica's Fork $n (Moonfin $version)" --notes-file "$notes" --latest
-# The TV-Store reads config.xml (packaging/tizen/config.xml here) from the repository's main branch, so once this line of work
-# is the main one its version line has to carry the fork's version too. Not done here: see the port checklist, section D.
+# The TV-Store reads config.xml (packaging/tizen/config.xml) from the repository's main branch every night, so the fork's version
+# goes there as one commit on main, in main's own folder, and is pushed. STORE_CONFIG=0 leaves it out (a test release the store
+# must not offer). A failure here does not undo the release, it only says what to do by hand.
+if [ "${STORE_CONFIG:-1}" != "0" ]; then
+  maindir="$(git worktree list --porcelain | awk '/^worktree /{w=substr($0,10)} $0=="branch refs/heads/main"{print w}')"
+  cfg="$maindir/packaging/tizen/config.xml"
+  if [ -z "$maindir" ] || [ ! -f "$cfg" ]; then
+    echo "The main branch has no folder here, so the store's config.xml was not updated: put version \"$n\" in it by hand."
+  elif [ -n "$(git -C "$maindir" status --porcelain --untracked-files=no)" ]; then
+    echo "main has uncommitted changes, so the store's config.xml was not updated: put version \"$n\" in it by hand."
+  else
+    sed -i -E '/<widget /s/ version="[^"]*"/ version="'"$n"'"/' "$cfg"
+    if git -C "$maindir" diff --quiet -- packaging/tizen/config.xml; then
+      echo "The store's config.xml already says $n."
+    else
+      if git -C "$maindir" -c user.name=Licaa21 -c user.email=184849302+Licaa21@users.noreply.github.com commit -q -m "config.xml: the fork's version $n" -- packaging/tizen/config.xml \
+        && git -C "$maindir" push -q origin main; then
+        echo "The store's config.xml on main says $n (pushed)."
+      else
+        echo "The store's config.xml was not committed or pushed: check $maindir."
+      fi
+    fi
+  fi
+fi
 echo "Published $versioned: https://github.com/$REPO/releases/tag/fork-v$n"
 echo "The newest one is always at https://github.com/$REPO/releases/latest"
