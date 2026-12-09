@@ -10,6 +10,8 @@ import { current, entries, router, setMirror } from './router.js'
 import { setActivePage } from '../state/pages.js'
 import { focusNavEntry } from './focus.js'
 import { shellApp } from '../state/shell/shellState.js'
+import { PageSurface } from '../ui/theme.js'
+import { surfaceOfPattern } from '../theme/accentSurfaces.js'
 
 const PageContext = createContext(null)
 // An App overlay that's open keeps focus, and the page gets it back when the overlay closes.
@@ -77,7 +79,9 @@ const PageView = (props) => {
       forwardFocus={0}
     >
       <PageContext.Provider value={page}>
-        {createComponent(entry.route.component, { ...entry.params, ...entry.data, params: entry.params, page })}
+        <PageSurface.Provider value={surfaceOfPattern(entry.route.path)}>
+          {createComponent(entry.route.component, { ...entry.params, ...entry.data, params: entry.params, page })}
+        </PageSurface.Provider>
       </PageContext.Provider>
     </view>
   )

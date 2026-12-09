@@ -1,7 +1,7 @@
 // The active theme as renderer colors ('#rrggbbaa'), resolved from visualTheme or customThemeId, the
 // OLED crush, the focus color setting and the navbar color and opacity.
 import { resolveThemeById, isBuiltInThemeId, getAvailableThemes, getPreviewTheme, registerStoreTheme, setPreviewTheme } from '../theme/themeRegistry.js'
-import { createMemo, createRoot } from 'solid-js'
+import { createContext, createMemo, createRoot, useContext } from 'solid-js'
 import { current as currentRoute } from '../app/router.js'
 import { anyAccentPicked, effectiveAccent, pickedAccent, surfaceOfPattern } from '../theme/accentSurfaces.js'
 import { parseThemeSpec, normalizeHexColor, isValidHexColor, relativeLuminance, contrastRatio, MIN_BUTTON_CONTRAST } from '../theme/themeSpec.js'
@@ -75,6 +75,10 @@ export const activeThemeId = (s) => {
   if (custom && getAvailableThemes()[custom]) return custom
   return isBuiltInThemeId(s.visualTheme) ? s.visualTheme : 'moonfin'
 }
+
+// The surface of the page a part is drawn in, provided by PageStack. A page kept behind another one keeps its own colors, and
+// does not draw itself again when the one in front changes.
+export const PageSurface = createContext(null)
 
 // The surface the page on top belongs to (theme/accentSurfaces.js). A memo, so what reads it runs again only when the surface
 // changes, and theme() reads it only while some accent is picked.
@@ -291,11 +295,11 @@ export const glowShadow = (s, i = 0) => ({
 })
 
 // The resolved tokens for the current settings, rebuilt only when the settings object changes. With an accent picked for any
-// surface they are the ones of [surface], which is the page's own unless a part that stays on screen asks for its own, as the
-// navigation does with theme('navigation').
+// surface they are the ones of [surface], else of the page the caller is drawn in, else of the page on top. A part that stays on
+// screen asks for its own, as the navigation does with theme('navigation').
 export const theme = (surface) => {
   const s = settings.all()
-  const key = anyAccentPicked(s) ? surface || pageSurface() : ''
+  const key = anyAccentPicked(s) ? surface || useContext(PageSurface) || pageSurface() : ''
   if (s !== cacheKey || cached._catalog !== catalog) {
     cacheKey = s
     cached = { _catalog: catalog }
