@@ -315,5 +315,8 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
   the cross-origin request (Jellyfin allows it), gives the plain element as before. **On a merge:** keep `route`, `getVol`, `setVol`, `onError`.
 - **Frame timing and Boot timing** report lines (`utils/frameWatch.js`, check; `index.jsx`): one line per 15 s of use that had a frame over 100 ms or a
   long task, and one line at launch. They are for finding where the lag is: ask for the report from a laggy session.
+- **The user's video of Home (a phone filming the TV, Performance Mode):** posters and genre tiles fill in one by one, text and frames first. The server is not the
+  cause (20 posters at 29 KB in 0.35 s from the PC, 81 ms median cold, 1 ms cached). Experiment in 2.2.1: `textureProcessingTimeLimit` 20 ms instead of
+  the renderer's 10 (`index.jsx`, newer engines only). Keep it only if the Frame timing report shows scrolling no worse; else put 10 back.
 - **Not done, on purpose:** picture look-ahead and image workers (`boundsMargin`, `numImageWorkers` in `index.jsx`). Menus without pictures lag
   too, so it would be a guess; do it only if the timing lines point at pictures. Upstream's Samsung Auto tier is "low", the fork's is "mid" (Performance Mode did not help).
