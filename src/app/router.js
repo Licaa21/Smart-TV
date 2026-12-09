@@ -103,7 +103,7 @@ export const router = {
   backTo(match) {
     const s = stack()
     for (let i = s.length - 2; i >= 0; i--) {
-      if (!match(s[i])) continue
+      if (!match(s[i], i, s)) continue
       commit(s.slice(0, i + 1))
       return true
     }

@@ -105,9 +105,9 @@ const Shell = (props) => {
   let badges = []
 
   // No nav over the sign-in gates, the player, the game screens or the pages that bring their own
-  // header, nor on a screen opened from the player. A trailer only fades it, through store.navVisible.
+  // header, nor on a screen opened from the player or an episode popup. A trailer only fades it, through store.navVisible.
   const isPlayer = (entry) => entry.path.indexOf('/player') === 0
-  const chrome = createMemo(() => store.authenticated && GATE_ROUTES.indexOf(routePath()) < 0 && !NO_NAV.test(routePath()) && !entries().some(isPlayer))
+  const chrome = createMemo(() => store.authenticated && GATE_ROUTES.indexOf(routePath()) < 0 && !NO_NAV.test(routePath()) && !entries().some((e) => isPlayer(e) || e.data.noNav))
   const pageBackground = createMemo(() => {
     const t = theme()
     const playing = routePath().indexOf('/player') === 0
@@ -452,12 +452,12 @@ const Shell = (props) => {
     }
     // The player, Live TV and Recordings answer the Guide and Channel List buttons themselves.
     const ownKeys = !store.authenticated || shellBusy() || /^\/(player|livetv|recordings)(\/|$)/.test(routePath())
-    // On a Samsung remote they and Previous Channel go back to the player from a screen it opened, and otherwise
+    // On a Samsung remote they and Previous Channel go back to the player or the episode popup from a screen it opened, and otherwise
     // move between the navigation and the page. A dialog drawn over the page keeps its focus.
     if (getPlatform() === 'tizen' && isNavMenuKey(e.keyCode) && !ownKeys) {
       e.preventDefault()
       e.stopPropagation()
-      if (closeItemMenu() || router.backTo(isPlayer)) return
+      if (closeItemMenu() || router.backTo((entry, i, all) => isPlayer(entry) || !!all[i + 1].data.noNav)) return
       const page = current()
       if (navHasFocus()) focusActivePage()
       else if (page && isInside(activeElement(), page.root)) focusNav()

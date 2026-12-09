@@ -12,12 +12,12 @@ import { focusNav } from '../../app/focus.js'
 import { router } from '../../app/router.js'
 import { getStore } from '../../state/store.js'
 import * as seerrApi from '../../services/seerrApi.js'
-import { personDateLines, prepareCredits } from '../../utils/personCredits.js'
+import { knownForBackdropPath, knownForKey, personDateLines, prepareCredits } from '../../utils/personCredits.js'
 import { normalizeMediaItem } from '../../utils/seerrHomeRows.js'
 import { openSeerrItem } from './seerrModels.js'
 import { classicLeft } from '../Details/classic/layout.js'
 
-// A TMDB-only person, laid out like a library person: a random backdrop from their credits, the
+// A TMDB-only person, laid out like a library person: the backdrop of the title they are best known for, the
 // round portrait, name, dates, birthplace and department, the biography (Enter opens it in full)
 // and Appearances and Crew tabs, each a row of portrait cards. It sits on the theme's background, in
 // its text colors, and the portrait has no ring (Core draws none).
@@ -59,8 +59,10 @@ export default function Person(props) {
     return (c && c.crew) || (d.combinedCredits && d.combinedCredits.crew) || (d.credits && d.credits.crew) || []
   }
   const tabs = createMemo(() => {
+    // The most popular first with repeated roles grouped, and the title the backdrop comes from ahead of them all.
+    const pinKey = knownForKey(rawCast(), rawCrew())
     const rows = (list, isCrew) =>
-      prepareCredits(list, { isCrew }).map((credit, i) => {
+      prepareCredits(list, { isCrew, group: true, sortOption: 'popularity', pinKey }).map((credit, i) => {
         const item = normalizeMediaItem(credit)
         return { ...toCard(item, 'poster', i), key: `${item.Id}-${i}`, image: item._externalPosterUrl || '', subtitle: '', raw: item, credit }
       })
@@ -140,13 +142,9 @@ export default function Person(props) {
         setDetails(d)
         setCredits(c)
       })
-      // A backdrop from whatever they have been in, rather than a flat screen.
-      const urls = []
-      rawCast().concat(rawCrew()).forEach((cr) => {
-        const path = cr.backdropPath || cr.backdrop_path
-        if (path) urls.push(seerrApi.getImageUrl(path, 'w1280'))
-      })
-      setBackdrop(urls.length ? urls[Math.floor(Math.random() * urls.length)] : '')
+      // The one backdrop on screen, so it can afford TMDB's original size.
+      const path = knownForBackdropPath(rawCast()) || knownForBackdropPath(rawCrew())
+      setBackdrop(path ? seerrApi.getImageUrl(path, 'original') : '')
     } catch (e) {
       console.error('[seerr] person failed', e)
       if (alive) setError((e && e.message) || $L('Failed to load details'))

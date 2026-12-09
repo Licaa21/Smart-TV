@@ -846,10 +846,8 @@ export default function DetailModals(props) {
           seerr={a().seerr}
           season={a().season}
           onClose={close}
-          onPerson={(person) => {
-            close()
-            router.to(`/seerr/person/${person.Id}`, { name: person.Name })
-          }}
+          // The popup stays up under the person's page, which has no navigation, so Back returns to the same actor.
+          onPerson={(person) => router.to(`/seerr/person/${person.Id}`, { name: person.Name, noNav: true })}
         />
       </Match>
       <Match when={mode() === 'playbackInfo'}>
