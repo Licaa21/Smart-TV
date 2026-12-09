@@ -78,7 +78,7 @@ export default function BackdropLayer(props) {
   }
   const timers = backdropTimers({
     get settleMs() {
-      return props.settleMs || DEBOUNCE_MS
+      return props.settleMs ?? DEBOUNCE_MS
     },
     get fadeWhileMovingMs() {
       return props.fadeWhileMovingMs

@@ -623,7 +623,7 @@ export default function Browse(props) {
       }}
     >
       <view width={1920} height={1080} colorTl={theme().background} colorTr={theme().surface} colorBl={theme().surface} colorBr={theme().surface} />
-      <BackdropLayer url={st.backdrop} blur={settings.get('backdropBlurHome')} />
+      <BackdropLayer url={st.backdrop} blur={settings.get('backdropBlurHome')} settleMs={0} />
       <view>
         <For each={boxes.keys()}>
           {(k) => {

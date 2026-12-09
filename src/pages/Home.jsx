@@ -5,6 +5,8 @@ import { barComponent } from '../ui/components/home/bars.js'
 import BackdropLayer from '../ui/components/shell/BackdropLayer.jsx'
 import { FOCUS_MOVING_FADE_MS, FOCUS_SETTLE_MS } from '../ui/components/shell/backdropTimers.js'
 import { backdropFor } from '../ui/components/home/rowBackdrop.js'
+import { warmBytes } from '../ui/components/home/detailsWarm.js'
+import { detailBackdropUrls } from './Details/detailsBackdropCycle.js'
 import HomeRows from '../ui/components/home/HomeRows.jsx'
 import DetailSection from '../ui/components/home/DetailSection.jsx'
 import HomeSkeleton, { skeletonBoxes } from '../ui/components/home/HomeSkeleton.jsx'
@@ -43,7 +45,7 @@ import { getPlatform, isLegacyTizen } from '../platform.js'
 import { isLiveTvProgram } from '../utils/liveTvLibrary.js'
 import { homeBackdropStyle } from '../utils/homeBackdropStyle.js'
 import { isSiloServer } from '../utils/siloUrls.js'
-import { markHomeReady } from '../utils/homeReady.js'
+import { afterHomeReady, markHomeReady } from '../utils/homeReady.js'
 import { router } from '../app/router.js'
 import { focusNav } from '../app/focus.js'
 import { afterDraw } from '../ui/afterDraw.js'
@@ -239,6 +241,22 @@ export default function Home(props) {
     if (s().showHomeBackdrop === false) return ''
     return backdropFor(backItem())
   }
+  // The picture a title's details page opens on, so it is there at once: the bytes of everything in Continue Watching
+  // and Next Up are read ahead, and the card focus rests on is also decoded, just past the screen's edge.
+  const detailsPicture = (item) =>
+    item && s().detailsBackdropEnabled !== false && (!item._serverUrl || item._serverUrl === getServerUrl())
+      ? detailBackdropUrls(getServerUrl(), item)[0] || ''
+      : ''
+  const [ahead, setAhead] = createSignal('')
+  let aheadTimer = null
+  onCleanup(() => clearTimeout(aheadTimer))
+  createEffect(
+    on(rows, (list) => {
+      const urls = []
+      list.forEach((r) => CLEARABLE[r.key] && (r.items || []).forEach((item) => urls.push(detailsPicture(item))))
+      if (urls.length) afterHomeReady().then(() => warmBytes(urls))
+    }),
+  )
   const placement = () => homeBackdropStyle(s())
   const bg = () => look().background.slice(0, 7)
 
@@ -817,6 +835,8 @@ export default function Home(props) {
   const onRowFocus = (card, rowKey, index, rowIndex) => {
     setMode('rows')
     loadNear(rowIndex)
+    clearTimeout(aheadTimer)
+    aheadTimer = setTimeout(() => setAhead(detailsPicture(card.raw)), 350)
     // Classic rows with the info area hand the title to it, and every other row goes straight to the backdrop.
     clearTimeout(backTimer)
     if (bandRow() && detail) detail.focusItem(card.raw)
@@ -938,6 +958,12 @@ export default function Home(props) {
         return false
       }}
     >
+      {/* Inside the renderer's preload margin, so it loads and is never drawn. */}
+      <view x={1940} width={1} height={1}>
+        <Show when={ahead()}>
+          <view width={1} height={1} src={ahead()} />
+        </Show>
+      </view>
       <view width={1920} height={1080} alpha={bgClear() ? 0 : 1} transition={{ alpha: { duration: 250 } }}>
         <For each={bgBands()}>
           {(b) => (
