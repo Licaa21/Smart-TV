@@ -246,7 +246,7 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
 - **Actor biographies (the user's choice):** the server's own, else the Wikipedia of the app's language, not the server's metadata one, so Romanian only in a Romanian app (Wikidata property P4985 names
   the article from the TMDB id), else TMDB's English one through Seerr (`pages/Details/personBio.js`). The TV asks Wikipedia about the actor
   opened; a Wikipedia text ends in "(Wikipedia)". A hidden Biography section asks nobody on library actors. Kept for the session only.
-- **Actor Page Layout (`personScreenStyle`, the user asked):** Same as Details Screen (default), Classic, Modern, Spotlight or Nouveau,
+- **Actor Page Layout (`personScreenStyle`, the user asked):** Spotlight (default, the user asked), Same as Details Screen, Classic, Modern or Nouveau,
   in Settings under Details Screen Style and in the actor page's Display window (`personPageStyle` in `utils/personCredits.js`). It stays
   on the device: the plugin has no field for it. Actors only Seerr knows (`/seerr/person`) have their own page and ignore it.
 - `node fork-tools/check-names.cjs` lists names used and never declared (there is no linter); it must print "0 unresolved".

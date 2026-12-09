@@ -69,4 +69,7 @@ assert.equal(day('1940-04-25T00:00:00.0000000Z'), '1940-4-25')
 assert.equal(day('1940-04-25T05:00:00.0000000Z'), '1940-4-25')
 assert.equal(day('1940-04-25'), '1940-4-25')
 assert.equal(personCalendarDate('0001-01-01T00:00:00.0000000Z'), null)
+// Out of the box an actor is drawn in Spotlight, whatever the details screens use.
+const { defaultSettings } = await import('../context/defaultSettings.js')
+assert.equal(personPageStyle({ ...defaultSettings, detailScreenStyle: 'v1' }, 'Person'), 'v3')
 console.log('personCredits ok')

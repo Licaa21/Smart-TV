@@ -237,7 +237,8 @@ export default function Details(props) {
       setTb(NO_TB)
       setTc(NO_TC)
     })
-    const sty = pickStyle(null)
+    // The actor route says what is coming, so the placeholder is that layout's and not the films' one.
+    const sty = pickStyle(router.currentRoute?.pattern === '/person/:id' ? { Type: 'Person' } : null)
     setSkeleton(sty && sty.skeletonBoxes ? sty.skeletonBoxes() : skeletonBoxes())
     const ctx = {
       alive,

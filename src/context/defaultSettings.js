@@ -130,7 +130,7 @@ export const defaultSettings = {
 	personPageSortOption: 'popularity',
 	personPageGroupItems: true,
 	// Actor Page Layout: 'same' follows Details Screen Style.
-	personScreenStyle: 'same',
+	personScreenStyle: 'v3',
 	customHomeRows: [],
 	recentlyReleasedSeriesType: 'series',
 	mergeRadarrSonarrCalendars: false,
