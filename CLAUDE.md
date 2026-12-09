@@ -35,7 +35,7 @@ The checklist of everything the fork changed, and where each item stands in this
    without pressing its action is read only and always allowed. Only after a real attempt has failed, say what was tried and ASK
    how to go on (Lica's login, the user's TV, or a fake server). Never write "the real server cannot show it" without trying.
 7. **Plugin installs and server restarts need the user's own go**, given in this chat. A relayed go from the plugin chat is not enough.
-8. **Packages are built here only with `bash fork-tools/build-wgt.sh`**, and published only with the user's go.
+8. **Packages are built here only with `bash fork-tools/build-wgt.sh`, on `daily` (or `implement`)**, and published only with the user's go.
 9. **The fork's own Romanian wins** over upstream's Weblate wording where both exist (the user's choice, 2026-12-07).
 
 ## Where things are
@@ -86,8 +86,9 @@ The checklist of everything the fork changed, and where each item stands in this
 - **GitHub's release list is not in version order** (it sorts one UTC day's releases by tag as text): leave a UTC day between two
   releases when a number gains a digit. The update check takes the highest version, not the first of the list.
 - The TV-Store (Apps2Samsung's own source) reads `config.xml` from the repository's `main` branch every night. `main` carries upstream's
-  `config.xml` (higher version than the fork's); the 2.2.0 release step is to commit the fork's version line there (decided 2026-12-09,
-  not done: `publish-wgt.sh` has no step for it yet, and it needs the user's go).
+  `config.xml`, and `publish-wgt.sh` commits the fork's version line there (as "config.xml: the fork's version x.y.z", in main's own
+  folder, pushed) after each release; `STORE_CONFIG=0` leaves it out (a test release the store must not offer). A merge of upstream into
+  `main` conflicts on that line when upstream changes its version: keep the fork's.
 - The Enact line's app (2.1.6 and earlier) polls the same repository, so the first release of this line is what it offers as its update, with the
   same app id: that is the upgrade path, and it means the first release (2.2.0) needs the user's go and a TV test first.
 - Silo and Plex get Moonfin's own version from `getDeviceInfo()` (they may compare it with a minimum); only the Jellyfin and Emby
