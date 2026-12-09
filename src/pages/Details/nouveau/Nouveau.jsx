@@ -22,7 +22,6 @@ import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
 import { detailBackdropUrls } from '../detailsBackdropCycle.js'
 import { scrimFor, scrimSrc } from '../../../utils/scrimImage.js'
 import { splitFilmography } from '../../../utils/personCredits.js'
-import { formatPlaybackEndsAt } from '../../../utils/playbackTimeLabels.js'
 import { arrange, seerrOnlyRow, splitSlots, DETAIL_ORDER_KEY, DETAIL_HIDDEN_KEY } from '../../../utils/buttonLayout.js'
 import { isKidsMode, kidsModeButtons } from '../../../utils/kidsMode.js'
 import { catalogue } from '../modern/actions.js'
@@ -32,6 +31,7 @@ import { fetchDetailPlaybackInfo } from '../detailPlaybackInfo.js'
 import { loadMoreCollectionItems } from '../load.js'
 import { loadSeerrPersonCredits, seerrPersonCards } from '../seerrPersonCredits.js'
 import { nouveauMetaPieces } from './nouveauMetaPieces.js'
+import { seriesStatusPill } from '../statusPill.js'
 import { splitNouveauActions } from './nouveauActionSplit.js'
 import { buildPersonRails } from './nouveauPersonRails.js'
 import { effectiveSeason, groupEpisodesBySeason, seasonOptions } from './nouveauSeasons.js'
@@ -96,7 +96,6 @@ const SCRIM = scrimFor((key) => {
     },
   ]
 })
-const TICKS_PER_SECOND = 10000000
 const NO_CREDITS = { cast: [], crew: [] }
 const NO_DIMS = { w: 0, h: 0 }
 const FOOTER = 'footer:0'
@@ -143,12 +142,6 @@ const OV_EDGE = hex('#ffffff14')
 // footer's sit in a box tall enough for any page, or they'd stop drawing once it scrolls past 1080.
 const FAR = 100000
 
-// A season is watched through in a sitting, so its hero says when it would finish.
-const seasonEndsAt = (episodes, s) => {
-  const ticks = episodes.reduce((sum, ep) => sum + (ep.RunTimeTicks || 0), 0)
-  return ticks ? formatPlaybackEndsAt(ticks / TICKS_PER_SECOND, s.clockDisplay, s.timeOffsetHours) : ''
-}
-
 // One worded button leads (Resume where there's somewhere to resume from, else Play), then
 // circles, with Restart joining them after a resume. Past three circles only two stay out and the
 // rest go behind More Actions, unless Action Buttons on Screen says otherwise.
@@ -166,10 +159,12 @@ const nouveauButtons = (p) => {
   )
   const showsResume = !p.seerrOnly && !isPerson && !isBook && Boolean(it.UserData && it.UserData.PlaybackPositionTicks > 0)
   const showsPlay = !p.seerrOnly && !isPerson && (isBook ? p.isReadableBook : true)
+  // Play, Resume and Restart open Advanced Playback on a held OK or the Menu key.
+  const long = Boolean(p.offersStreamOptions)
   let lead = null
-  if (showsResume) lead = { id: 'resume', icon: 'play', label: $L('Resume'), detail: p.resumeTimeText, primary: true }
-  else if (showsPlay) lead = { id: 'play', icon: isBook ? 'book' : 'play', label: isBook ? $L('Read') : $L('Play'), primary: true }
-  const restart = showsResume && showsPlay ? [{ id: 'restart', icon: 'restart', label: $L('Restart') }] : []
+  if (showsResume) lead = { id: 'resume', icon: 'play', label: $L('Resume'), detail: p.resumeTimeText, primary: true, long }
+  else if (showsPlay) lead = { id: 'play', icon: isBook ? 'book' : 'play', label: isBook ? $L('Read') : $L('Play'), primary: true, long }
+  const restart = showsResume && showsPlay ? [{ id: 'restart', icon: 'restart', label: $L('Restart'), long }] : []
   const split = splitNouveauActions(restart.concat(rest), s.detailButtonsMaxVisible != null ? s.detailButtonsMaxVisible : 0)
   const buttons = (lead ? [lead] : []).concat(split.inline)
   if (split.overflow.length) buttons.push({ id: 'more', icon: 'moreHoriz', label: $L('More Actions') })
@@ -362,7 +357,7 @@ export default function Nouveau(props) {
     const seasonTabs = seasonOptions(groups, L.seasons).map((o) => ({ id: o.id, label: o.label }))
 
     const genreLine = (it.Genres || []).slice(0, 3).join(' · ')
-    const status = isSeries && (it.Status === 'Ended' || it.Status === 'Continuing') ? it.Status : null
+    const status = isSeries ? seriesStatusPill(it.Status) : null
     const showsOverview = Boolean(it.Overview) && !hidesMediaDescription(it, s) && (!isPerson || d.showsSection('biography'))
     const prose = showsOverview ? d.overviewText : ''
     const box = prose ? overviewBox(prose) : null
@@ -393,7 +388,7 @@ export default function Nouveau(props) {
           runtime: d.runtime,
           seasonCount: it.ChildCount || L.seasons.length || 0,
           episodeCount: L.episodes.length,
-          endsAt: isSeason ? seasonEndsAt(L.episodes, s) : '',
+          endsAt: d.endsAt,
           showsBirthplace: d.showsSection('birthplace'),
           order: s.detailMetadataOrderTv,
           hidden: s.hiddenDetailMetadataTv,
@@ -767,6 +762,17 @@ export default function Nouveau(props) {
   return (
     <view
       ref={(n) => (root = n)}
+      // The part the Magic Remote's cursor focuses becomes the focused node (app/pointer.js).
+      onPointerFocus={(n) => {
+        for (let p = n; p; p = p.parent) {
+          let to = p === actionsRef ? HERO : p === seasonsRef ? SEASONS : ''
+          if (!to) to = Object.keys(railRefs).find((k) => railRefs[k] === p) || ''
+          if (!to) continue
+          if (untrack(zone) !== to || activeElement() === root) focusNode(to)
+          return true
+        }
+        return false
+      }}
       width={1920}
       height={1080}
       onFocusChanged={setHas}
@@ -889,6 +895,7 @@ export default function Nouveau(props) {
           held={act().held}
           tokens={tokens()}
           onAction={onAction}
+          onActionLong={(id) => p.onActionLong(id)}
           onActionsEdge={onActionsEdge}
         />
         <TabBar

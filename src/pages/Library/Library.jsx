@@ -398,11 +398,15 @@ export default function Library(props) {
     const extra = filterParams(filters)
     const order = f.ascending ? 'Ascending' : 'Descending'
     const start = my.fetched
+    const group = !!f.s.groupItemsIntoCollections
     let res
     if (f.isFolderView) {
       const foldersFirst = f.sortKey === 'FoldersFirst'
       const folderId = my.stack.length ? my.stack[my.stack.length - 1].id : f.lib.Id
-      const shared = { ParentId: folderId, SortOrder: order, Fields: FOLDER_FIELDS, ...(status.length ? { Filters: status.join(',') } : {}), ...extra }
+      const shared = {
+        ParentId: folderId, Recursive: false, SortOrder: order, Fields: FOLDER_FIELDS, ...(f.mixed ? { CollapseBoxSetItems: group } : {}),
+        ...(status.length ? { Filters: status.join(',') } : {}), ...extra,
+      }
       const first = start === 0
       const pair = await Promise.all([
         my.api.getItems({
@@ -427,7 +431,6 @@ export default function Library(props) {
       take(page)
       return
     }
-    const group = !!f.s.groupItemsIntoCollections
     const params = {
       StartIndex: start, Limit: PAGE, SortBy: sortField(f.sortKey), SortOrder: order, Recursive: true,
       EnableTotalRecordCount: true, Fields: FIELDS + (f.isPlaylist ? ',ChildCount,RecursiveItemCount' : ''),
@@ -440,7 +443,7 @@ export default function Library(props) {
     if (types) params.IncludeItemTypes = types
     const exclude = excludeTypesFor(f.lib, !!my.genre, f.mixed, group)
     if (exclude) params.ExcludeItemTypes = exclude
-    if (my.filterMode || f.isMovie || f.isSeries) params.CollapseBoxSetItems = group
+    if (my.filterMode || f.isMovie || f.isSeries || f.mixed) params.CollapseBoxSetItems = group
     if (status.length) params.Filters = status.join(',')
     const seriesStatus = SERIES_STATUS_BY_KEY[filters.seriesFilter]
     if (seriesStatus) params.SeriesStatus = seriesStatus
@@ -1489,6 +1492,23 @@ export default function Library(props) {
     <view
       width={1920}
       height={1080}
+      // The part the Magic Remote's cursor focuses becomes the focused zone (app/pointer.js).
+      onPointerFocus={(n) => {
+        if (st.panel || st.keyboard) return true
+        for (let p = n; p; p = p.parent) {
+          if (p === grid) my.zone = 'grid'
+          else if (p === chromeRef) my.zone = 'chrome'
+          else {
+            const at = st.groupRows.findIndex((r) => rowRefs[r.key] === p)
+            if (at < 0) continue
+            my.zone = 'rows'
+            my.rowFocus = at
+          }
+          focusZone()
+          return true
+        }
+        return false
+      }}
       forwardFocus={() => {
         focusZone()
         return true

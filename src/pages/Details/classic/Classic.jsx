@@ -1,8 +1,8 @@
 import { For, batch, createMemo, createSignal, onCleanup, untrack } from 'solid-js'
+import { activeElement } from '@solidtv/solid'
 import Overview from '../../../ui/components/details/Overview.jsx'
 import SeerrStatusDownloads, { downloadsLayout } from '../../../ui/components/seerr/SeerrStatusDownloads.jsx'
 import { byKey } from '../../../ui/components/details/keyed.js'
-import { cssStops } from '../../../ui/components/account/gradient.js'
 import { displayFont, displaySpacing, fontFor, hasDisplayFace, themeSpacing, uiFont } from '../../../ui/text.js'
 import { glowShadow, theme, sideNavRoom, navOnLeft } from '../../../ui/theme.js'
 import { focusNav } from '../../../app/focus.js'
@@ -33,7 +33,7 @@ import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle }
 // It plugs into Details as parts.js says: it takes `page` (the page's handle) and hands back
 // { paint(bag), setFocus(), skeletonBoxes() } through `ref`.
 // The person backdrop's 135deg wash uses these colors in every theme.
-const PERSON_WASH = { angle: ((135 + 180) * Math.PI) / 180, ...cssStops([0x1a1a2eff, 0x16213eff, 0x0f3460ff], [0, 0.5, 1]) }
+const PERSON_WASH = { angle: ((135 + 180) * Math.PI) / 180, colors: [0x1a1a2eff, 0x16213eff, 0x0f3460ff], stops: [0, 0.5, 1] }
 const VIEW_H = 1080
 const SCROLL = { y: { duration: 260, easing: 'ease-out' } }
 const NO_DL = { x: 0, y: 0, bars: { rects: [], icons: [], texts: [], h: 0 } }
@@ -543,6 +543,27 @@ export default function Classic(props) {
   return (
     <view
       ref={(n) => (root = n)}
+      // The zone the Magic Remote's cursor focuses becomes the current one (app/pointer.js).
+      onPointerFocus={(n) => {
+        const nodeOf = (z) => {
+          if (z.kind === 'overview') return refs.overview
+          if (z.kind === 'actions') return refs.buttons
+          if (z.kind === 'pills') return refs[z.ref]
+          if (z.kind === 'row') {
+            const r = untrack(rows)[z.i]
+            return r ? rowRefs[r.k] : null
+          }
+          return null
+        }
+        const zones = m.zones || []
+        for (let p = n; p; p = p.parent) {
+          const at = zones.findIndex((z) => nodeOf(z) === p)
+          if (at < 0) continue
+          if (m.z !== at || activeElement() === root) focusAt(at)
+          return true
+        }
+        return false
+      }}
       width={1920}
       height={1080}
       onFocusChanged={(has) => !has && setPersonOvFocus(false)}

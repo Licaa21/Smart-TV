@@ -42,7 +42,7 @@ import { startConnection } from './state/shell/connection.js'
 import { releaseVideos, startLifecycle } from './state/shell/lifecycle.js'
 import { dismissUpdate, scheduleUpdateCheck } from './state/shell/update.js'
 import { requestExit } from './state/shell/exit.js'
-import { checkSeerr } from './state/seerr.js'
+import { checkSeerr, seerrState } from './state/seerr.js'
 import { configureIncomplete } from './ui/components/livetv/incompleteSetup.js'
 import { loadSavedThemes, theme } from './ui/theme.js'
 import { getPlatform, isVega } from './platform.js'
@@ -51,7 +51,7 @@ import { setupPlatformLifecycle } from './services/video.js'
 import { recheckAccess } from './state/shell/access.js'
 import { afterHomeReady } from './utils/homeReady.js'
 import { isKidsMode } from './utils/kidsMode.js'
-import { hasMergedCopies, mergesLibraries } from './utils/mergedCopies.js'
+import { copiesOf, hasMergedCopies, mergesLibraries, rememberOpenedCopies } from './utils/mergedCopies.js'
 import { findEveryCopy } from './services/mergedTitleReads.js'
 import { hasMultipleServers } from './services/multiServerManager.js'
 import * as remoteControl from './services/remoteControl.js'
@@ -59,6 +59,8 @@ import { endSessionByServer, playsSiloSession } from './services/playback.js'
 import { roomBlocksTransport } from './services/syncPlay.js'
 import { setSiloPlaybackControlHandlers } from './services/siloPlaybackControl.js'
 import { offerRemoteSearch } from './pages/Search/remoteSearch.js'
+import { startPointer } from './app/pointer.js'
+import PointerRing from './ui/components/PointerRing.jsx'
 
 if (import.meta.env.VITE_LAB) import('./ui/components/shell/lab/Lab.jsx')
 
@@ -316,6 +318,8 @@ const Shell = (props) => {
       focusActivePage()
       return false
     }
+    // Every copy is remembered so the page of the one that opens can switch to the others.
+    rememberOpenedCopies(copiesOf(card))
     to.data.item = copy
     if (copy.Id === item.Id) return true
     // The router opens what this returns in place of the card's own copy.
@@ -383,6 +387,8 @@ const Shell = (props) => {
         return false
       }
       if (KIDS_BLOCKED.test(to.path) && isKidsMode(settings.all())) return '/home'
+      // Silo with requests off has nothing to discover, only its issues.
+      if (to.path === '/seerr' && seerrState().issuesOnly) return '/seerr/requests'
     },
     afterEach(to) {
       syncChat()
@@ -475,6 +481,7 @@ const Shell = (props) => {
     loadSavedThemes()
     onAchievementsChange(onAchievements)
     window.addEventListener('keydown', onKey, true)
+    onCleanup(startPointer())
     afterHomeReady().then(preloadDetails)
     startIdle()
     startConnection()
@@ -665,6 +672,7 @@ const Shell = (props) => {
       <NotificationToast lane="remoteNote" note={notes().remoteNote} onNoteDone={app.onNoteDone} />
       <NotificationToast lane="badgeNote" note={notes().badgeNote} onNoteDone={app.onNoteDone} />
       <NotificationToast lane="chatNote" note={notes().chatNote} onNoteDone={app.onNoteDone} />
+      <PointerRing />
       <view>
         <Show when={shell.saver || saverBuilt()}>
           <Screensaver visible={shell.saver} />

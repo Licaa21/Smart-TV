@@ -1,3 +1,4 @@
+import { activeElement } from '@solidtv/solid'
 import $L from '../../services/i18n.js'
 import { For, Show, batch, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js'
 import Keyboard from '../../ui/components/Keyboard.jsx'
@@ -91,6 +92,10 @@ export default function Search(props) {
   const [groups, setGroups] = createSignal([])
   const [seerrResults, setSeerrResults] = createSignal([])
   const [gameResults, setGameResults] = createSignal([])
+  // Seerr and Games answer after the library, so the page keeps searching instead of saying no results.
+  const [seerrPending, setSeerrPending] = createSignal(false)
+  const [gamesPending, setGamesPending] = createSignal(false)
+  const searching = () => loading() || seerrPending() || gamesPending()
   // How many cards each row has built, as {rowKey: count}.
   const [grown, setGrown] = createSignal({})
   const [smartItems, setSmartItems] = createSignal([])
@@ -270,7 +275,7 @@ export default function Search(props) {
   }
   const message = createMemo(() => {
     if (hasResults() || showRecent()) return null
-    if (loading()) return null
+    if (searching()) return null
     if (query().trim().length < MIN_SEARCH_LENGTH) {
       return { k: 'empty', title: $L('Search for content'), sub: $L('Find movies, TV shows, music, and more'), y: 454 }
     }
@@ -329,6 +334,13 @@ export default function Search(props) {
   const setZone = (z) => {
     setZoneSig(z)
     focusZone()
+  }
+  // The Magic Remote's cursor focuses the field, the voice button and the recent searches, and OK
+  // then uses them (app/pointer.js).
+  const pointAt = (z, recentAt) => {
+    if (kbOpen() || nativeOpen()) return
+    if (z === 'recent') setRecentCur(recentAt)
+    if (zone() !== z || (self && activeElement() !== self)) setZone(z)
   }
   // Where leaving the field downward lands, which is also where the keyboard hands focus when
   // it's dismissed upward. False when there is nothing below the field yet.
@@ -430,6 +442,8 @@ export default function Search(props) {
       setGroups([])
       setSeerrResults([])
       setGameResults([])
+      setSeerrPending(false)
+      setGamesPending(false)
       setGrown({})
       setRowKey('')
       setScroll(0)
@@ -490,6 +504,8 @@ export default function Search(props) {
         setRowKey('')
         setScroll(0)
         setLoading(false)
+        setSeerrPending(!isStudioQuery && !isKidsMode(s))
+        setGamesPending(my.gameLibs.length > 0 && !isStudioQuery)
         // A new query always starts on All.
         setActiveTab('all')
       })
@@ -507,7 +523,10 @@ export default function Search(props) {
       if (my.gameLibs.length && !isStudioQuery) {
         if (!my.allGames) my.allGames = await fetchAllGames(my.gameLibs)
         if (id !== my.req) return
-        setGameResults(filterGames(my.allGames, q))
+        batch(() => {
+          setGameResults(filterGames(my.allGames, q))
+          setGamesPending(false)
+        })
       } else {
         setGameResults([])
       }
@@ -520,15 +539,22 @@ export default function Search(props) {
   }
   const addSeerr = async (q, id) => {
     const seerr = await checkSeerr()
-    if (!seerr.available || id !== my.req) {
-      if (id === my.req) setSeerrResults([])
+    if (id !== my.req) return
+    if (!seerr.available) {
+      batch(() => {
+        setSeerrResults([])
+        setSeerrPending(false)
+      })
       return
     }
     try {
       const res = await seerrApi.search(q)
       if (id !== my.req) return
       const found = rankSeerrByTitle(((res && res.results) || []).filter((r) => r.mediaType !== 'person'), q).slice(0, SEERR_CAP)
-      setSeerrResults(found)
+      batch(() => {
+        setSeerrResults(found)
+        setSeerrPending(false)
+      })
       if ((props.preferRequests || settings.get('searchDefaultTab') === 'seerr') && found.length) {
         // Requests arrive after the rest, so the search moves over to them unless another tab was picked.
         // A viewer already in the results is left where they are.
@@ -538,6 +564,7 @@ export default function Search(props) {
       }
     } catch (e) {
       console.error('[search] Seerr search failed', e)
+      if (id === my.req) setSeerrPending(false)
     }
   }
   // A single word is a title or a name, which the normal search handles, so only queries of two
@@ -794,6 +821,21 @@ export default function Search(props) {
       onLeft={onLeft}
       onRight={onRight}
       onEnter={onEnter}
+      // The part the Magic Remote's cursor focuses becomes the zone (app/pointer.js).
+      onPointerFocus={(n) => {
+        if (kbOpen()) return true
+        for (let p = n; p; p = p.parent) {
+          if (p === tabsRef) return setZone('tabs') || true
+          if (p === gridRef) return setZone('content') || true
+          const at = rows().findIndex((r) => rowRefs[r.listKey] === p)
+          if (at >= 0) {
+            setRowKey(rows()[at].listKey)
+            setZone('content')
+            return true
+          }
+        }
+        return false
+      }}
     >
       <view>
         <BackdropLayer url={backdrop()} blur={s().backdropBlurHome} settleMs={FOCUS_SETTLE_MS} fadeWhileMovingMs={FOCUS_MOVING_FADE_MS} />
@@ -897,7 +939,7 @@ export default function Search(props) {
           </Show>
         </view>
         <view>
-          <Show when={loading() && !hasResults()}>
+          <Show when={searching() && !hasResults()}>
             <Spinner x={middle() - 36} y={348} size={72} />
             <text fontFamily={font} fontSize={18} lineHeight={33} x={middle()} y={440 + shift18} mountX={0.5} color={theme().os(0.7)}>
               {$L('Searching...')}
@@ -909,7 +951,15 @@ export default function Search(props) {
             <text fontFamily={boldFont} fontSize={24} lineHeight={33} x={left() + 100} y={310 + shift24} color={theme().os(0.9)}>
               {$L('Recent Searches')}
             </text>
-            <view x={1820 - clearW} y={308} width={clearW} height={37} borderRadius={6} color={clearFocused() ? theme().accent : '#00000000'}>
+            <view
+              x={1820 - clearW}
+              y={308}
+              width={clearW}
+              height={37}
+              borderRadius={6}
+              color={clearFocused() ? theme().accent : '#00000000'}
+              onPointerOver={() => pointAt('recent', -1)}
+            >
               <text fontFamily={font} fontSize={16} x={21} y={9} color={clearFocused() ? theme().onAccent : theme().os(0.6)}>
                 {clearLabel}
               </text>
@@ -925,6 +975,7 @@ export default function Search(props) {
                 width={chip.w}
                 height={47}
                 borderRadius={24}
+                onPointerOver={() => pointAt('recent', chip.i)}
                 color={chipFocused(chip.i) ? theme().accent : theme().os(0.1)}
                 border={{ width: 1, color: hex(chipFocused(chip.i) ? theme().focus : theme().os(0.15)) }}
               >
@@ -975,12 +1026,14 @@ export default function Search(props) {
             </text>
           </Show>
         </view>
+        <view width={FIELD.w} height={FIELD.h} onPointerOver={() => pointAt('field')} />
         <view
           x={584}
           y={17}
           width={44}
           height={44}
           borderRadius={22}
+          onPointerOver={() => pointAt('voice')}
           color={zone() === 'voice' ? t().inputFocused : '#00000000'}
           border={{ width: 3, color: hex(zone() === 'voice' ? t().focus : '#00000000') }}
         >

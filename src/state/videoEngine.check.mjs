@@ -27,6 +27,8 @@ const STUBS = {
   'services/systemVolume.js': `export const getVolumeState = async () => null
     export const setMuted = async () => true`,
   'platform/tizen/deviceProfile.js': `export const detectTizenVersion = () => globalThis.__tizenVersion || 8`,
+  'services/serverLogger.js': `const logged = (message) => (globalThis.__logged ||= []).push(message)
+    export default { LOG_CATEGORIES: {}, playback: logged, warn: (category, message) => logged(message), error: (category, message) => logged(message) }`,
 }
 registerHooks({
   resolve(spec, ctx, next) {
@@ -319,6 +321,92 @@ globalThis.__platform = 'tizen'
   // Live HLS reports its rewindable range.
   av.getStreamingProperty = (k) => (k === 'GET_LIVE_DURATION' ? '1000|601000' : '')
   assert.deepEqual(engine.liveRange(), { start: 1, end: 601 })
+  await engine.stop()
+}
+
+// Tizen: a seek AVPlay never answers is given up on after 10 s, so the seek and the pause queued behind it still go out.
+{
+  const av = makeAvplay()
+  globalThis.webapis = { avplay: av }
+  await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay', mediaSource: {} })
+  globalThis.__logged = []
+  const answering = av.seekTo
+  av.seekTo = (ms) => av.calls.push(['seek', ms, 'unanswered'])
+  const realSet = globalThis.setTimeout
+  let giveUp = null
+  globalThis.setTimeout = (fn, ms, ...rest) => (ms === 10000 ? (giveUp = fn) : realSet(fn, ms, ...rest))
+  const first = engine.seek(620)
+  globalThis.setTimeout = realSet
+  av.seekTo = answering
+  const next = engine.seek(660)
+  engine.pause()
+  const seeks = () => av.calls.filter((c) => c[0] === 'seek').map((c) => c[1])
+  assert.deepEqual(seeks(), [620000], 'the next seek waits its turn')
+  assert.equal(av.calls.some((c) => c[0] === 'pause'), false, 'so does the pause')
+  assert.equal(typeof giveUp, 'function', 'the seek has a give-up timer')
+  giveUp()
+  await assert.rejects(first)
+  await next
+  assert.deepEqual(seeks(), [620000, 660000])
+  assert.ok(av.calls.some((c) => c[0] === 'pause'))
+  assert.deepEqual(globalThis.__logged, ['Playback: AVPlay never answered a seek'])
+  await engine.stop()
+}
+
+// Tizen: a direct stream whose time sits still for 20 s while it plays is reported as a stall. Time moving or a pause
+// starts the count over, and a live stream isn't watched.
+{
+  const av = makeAvplay()
+  globalThis.webapis = { avplay: av }
+  const realInterval = globalThis.setInterval
+  const realNow = Date.now
+  let tick = null
+  globalThis.setInterval = (fn, ms) => (ms === 1000 ? ((tick = fn), 0) : realInterval(fn, ms))
+  await engine.open({ url: 'http://s/live.ts', playMethod: 'DirectStream', mediaSource: {}, isLive: true })
+  assert.equal(tick, null)
+  await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay', mediaSource: {} })
+  globalThis.setInterval = realInterval
+  const errors = named('error').length
+  const after = (ms) => {
+    Date.now = () => realNow() + ms
+    tick()
+  }
+  av.listener.oncurrentplaytime(5000)
+  after(0)
+  after(19000)
+  av.listener.oncurrentplaytime(5500)
+  after(19000)
+  after(38000)
+  engine.pause()
+  after(60000)
+  engine.play()
+  after(79000)
+  assert.equal(named('error').length, errors)
+  after(80000)
+  Date.now = realNow
+  assert.deepEqual(named('error').slice(errors), [['error', { code: null, message: 'stalled', kind: 'stall' }]])
+  await engine.stop()
+}
+
+// Tizen: a buffer fill is reported as the first one, one after a seek, or a stall.
+{
+  const av = makeAvplay()
+  globalThis.webapis = { avplay: av }
+  globalThis.__logged = []
+  const opening = engine.open({ url: 'http://s/master.m3u8', playMethod: 'DirectStream', mediaSource: {} })
+  await wait(20)
+  av.listener.onbufferingstart()
+  av.listener.onbufferingcomplete()
+  await opening
+  await engine.seek(60)
+  av.listener.onbufferingstart()
+  av.listener.onbufferingcomplete()
+  const realNow = Date.now
+  Date.now = () => realNow() + 5000
+  av.listener.onbufferingstart()
+  av.listener.onbufferingcomplete()
+  Date.now = realNow
+  assert.deepEqual(globalThis.__logged, ['Playback: opening the stream', 'Playback: first buffer filled', 'Playback: buffered after a seek', 'Playback: stalled to buffer'])
   await engine.stop()
 }
 

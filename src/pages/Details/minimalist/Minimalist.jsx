@@ -96,7 +96,7 @@ export default function Minimalist(props) {
     const epW = 1920 - 56 - left
     let episodesH = 0
     if (hasEpisodes && episodes) {
-      episodesH = episodes.draw({ item: it, settings: s, serverUrl: v.server, seasons: v.lists.seasons, episodes: v.lists.episodes, seriesEpisodes: v.lists.seriesEpisodes, w: epW })
+      episodesH = episodes.draw({ item: it, settings: s, serverUrl: v.server, seasons: v.lists.seasons, episodes: v.lists.episodes, seriesEpisodes: v.lists.seriesEpisodes, nextUp: v.lists.nextUp[0], w: epW })
     }
     m.episodesH = episodesH
 
@@ -211,6 +211,17 @@ export default function Minimalist(props) {
   return (
     <view
       ref={root}
+      // The part the Magic Remote's cursor focuses becomes the zone (app/pointer.js).
+      onPointerFocus={(n) => {
+        if (m.zone === 'sheet') return true
+        for (let p = n; p; p = p.parent) {
+          const z = p === actions ? 'actions' : p === episodes ? 'episodes' : ''
+          if (!z) continue
+          if (m.zone !== z || activeElement() === root) focusZone(z)
+          return true
+        }
+        return false
+      }}
       width={1920}
       height={1080}
       onUp={() => {

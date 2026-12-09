@@ -3,7 +3,7 @@ import { batch, createMemo, createSignal, onMount } from 'solid-js'
 import LoginField from '../../ui/components/account/LoginField.jsx'
 import Keyboard from '../../ui/components/Keyboard.jsx'
 import { usesNativeKeyboard } from '../../ui/components/account/nativeInput.js'
-import { cssStops, spacingFor, textWidth, themeDy, wrapLines } from '../../ui/components/account/look.js'
+import { spacingFor, textWidth, themeDy, wrapLines } from '../../ui/components/account/look.js'
 import { OverNav } from '../../ui/layers.jsx'
 import { fontFor, normalLine, normalShift, textReady, uiFont } from '../../ui/text.js'
 import { hex } from '../../ui/color.js'
@@ -20,7 +20,7 @@ import { router } from '../../app/router.js'
 const NONE = '#00000000'
 // Circle at the top, out to the farthest corner, over the theme's background as the page is.
 // Moonfin's own navy wash. Other themes show their background.
-const WASH = { ...cssStops([0x384a6e73, 0x020814f2], [0, 1]), w: 1445.4, h: 1445.4, pivot: [0.5, 0] }
+const WASH = { colors: [0x384a6e73, 0x020814f2], stops: [0, 1], w: 1445.4, h: 1445.4, pivot: [0.5, 0] }
 const CARD_SHADOW = { color: shadowColor('#00000073'), x: 0, y: 24, blur: 50, spread: 0 }
 
 export default function PinGate(props) {
@@ -33,6 +33,7 @@ export default function PinGate(props) {
   const titleFont = uiFont('bold')
   const UNLOCK = $L('Unlock')
   const FORGOT = $L('Forgot PIN?')
+  const SWITCH = $L('Switch User')
   const REMEMBER = $L('Remember PIN on this device')
   const bodyFont = uiFont()
   const account = () => {
@@ -57,7 +58,7 @@ export default function PinGate(props) {
     signInPinRemembered(account()).then(setRemember)
   })
   // A theme's wider face wraps the lines at the card's 640px, and the buttons grow past 220 to fit
-  // their labels.
+  // their labels. Switch User gets a row of its own, since three buttons don't fit across.
   const lay = createMemo(() => {
     fontsIn()
     const sub = wrapLines($L('This profile is protected by a 4-digit PIN.'), 27.6, 'regular', 640).length * 33
@@ -73,11 +74,13 @@ export default function PinGate(props) {
     const w = (label) => Math.max(220, textWidth(label, 26.4, 'bold') + 72 + 2)
     const unlockW = w(UNLOCK)
     const forgotW = w(FORGOT)
+    const switchW = w(SWITCH)
     const x = 33 + (640 - unlockW - 16 - forgotW) / 2
-    const h = (keyboardOpen() ? top : buttonsY + bh) + 32 + 1
+    const switchY = buttonsY + bh + 16
+    const h = (keyboardOpen() ? top : switchY + bh) + 32 + 1
     return {
       fieldY, msgY: fieldY + 102.2 + 12, rememberY, rememberH, rememberW, rememberIn, buttonsY, bh, unlockW, forgotW,
-      unlockX: x, forgotX: x + unlockW + 16, h,
+      unlockX: x, forgotX: x + unlockW + 16, switchW, switchX: 33 + (640 - switchW) / 2, switchY, h,
     }
   })
   const cardH = () => lay().h
@@ -120,10 +123,10 @@ export default function PinGate(props) {
     if (outcome.signIn) router.to('/login', {}, { inHistory: false })
     else setMessage(outcome.error || '')
   }
-  const leave = async () => {
+  const leave = (back) => {
     if (busy) return
     busy = true
-    busy = await leavePin(router).catch(() => false)
+    leavePin(router, back).catch(() => (busy = false))
   }
   const onKeyboardClose = (submitted) => {
     batch(() => {
@@ -158,9 +161,20 @@ export default function PinGate(props) {
     kb.open({ value: pin(), purpose: 'numeric', password: true, maxLength: 4 })
     kb.setFocus()
   }
+  // The Magic Remote's cursor focuses a control, and OK then presses it (app/pointer.js).
+  const over = (id) => () => {
+    if (!keyboardOpen() && focusId() !== id) setFocusId(id)
+  }
   const moonfin = () => theme().id === 'moonfin'
+  // Unlock or Forgot PIN?, whichever has its middle nearest this x, Unlock on a tie. A wider Forgot PIN? under a
+  // theme's face can win.
+  const nearestButton = (from) => {
+    const L = lay()
+    const off = (x, w) => Math.abs(x + w / 2 - from)
+    return off(L.forgotX, L.forgotW) < off(L.unlockX, L.unlockW) ? 'forgot' : 'unlock'
+  }
   const button = (id, label, x, w, rest) => (
-    <view x={x()} width={w()} height={lay().bh}>
+    <view x={x()} width={w()} height={lay().bh} onPointerOver={over(id)}>
       <view width={w()} height={lay().bh} borderRadius={12} color={focusId() === id ? (moonfin() ? '#4783fff2' : theme().accent) : rest} border={{ width: 1, color: hex(theme().os(0.2)) }} />
       <text
         fontFamily={titleFont}
@@ -188,7 +202,8 @@ export default function PinGate(props) {
       onUp={() => {
         if (wake()) return true
         const id = focusId()
-        if (id === 'unlock' || id === 'forgot') setFocusId(remember() === null ? 'input' : 'remember')
+        if (id === 'switch') setFocusId(nearestButton(353))
+        else if (id === 'unlock' || id === 'forgot') setFocusId(remember() === null ? 'input' : 'remember')
         else if (id !== 'input') setFocusId('input')
         return true
       }}
@@ -199,14 +214,8 @@ export default function PinGate(props) {
           setFocusId('remember')
           return true
         }
-        // Down takes the button whose middle is nearest the field's or the checkbox's, Unlock on a
-        // tie. A wider Forgot PIN? under a theme's face can win.
-        if (id === 'input' || id === 'remember') {
-          const L = lay()
-          const from = id === 'input' ? 353 : 33 + L.rememberW / 2
-          const off = (x, w) => Math.abs(x + w / 2 - from)
-          setFocusId(off(L.forgotX, L.forgotW) < off(L.unlockX, L.unlockW) ? 'forgot' : 'unlock')
-        }
+        if (id === 'input' || id === 'remember') setFocusId(nearestButton(id === 'input' ? 353 : 33 + lay().rememberW / 2))
+        else if (id === 'unlock' || id === 'forgot') setFocusId('switch')
         return true
       }}
       onLeft={() => {
@@ -224,12 +233,13 @@ export default function PinGate(props) {
         if (focusId() === 'input') openKeyboard()
         else if (focusId() === 'remember') setRemember(!remember())
         else if (focusId() === 'unlock') unlock()
+        else if (focusId() === 'switch') leave(false)
         else forgot()
         return true
       }}
       onBack={() => {
         if (wake()) return true
-        leave()
+        leave(true)
         return true
       }}
     >
@@ -282,6 +292,7 @@ export default function PinGate(props) {
             placeholder={$L('4 digits')}
             secret
             focused={focusId() === 'input'}
+            onPointerOver={over('input')}
             editing={keyboardOpen()}
           />
           <text
@@ -297,7 +308,7 @@ export default function PinGate(props) {
           >
             {message() || ' '}
           </text>
-          <view x={33} y={lay().rememberY} alpha={remember() !== null && !keyboardOpen() ? 1 : 0}>
+          <view x={33} y={lay().rememberY} alpha={remember() !== null && !keyboardOpen() ? 1 : 0} onPointerOver={over('remember')}>
             <view
               width={lay().rememberW}
               height={lay().rememberH}
@@ -329,6 +340,9 @@ export default function PinGate(props) {
           <view y={lay().buttonsY} alpha={keyboardOpen() ? 0 : 1}>
             {button('unlock', UNLOCK, () => lay().unlockX, () => lay().unlockW, moonfin() ? '#2b6ae5e6' : theme().accentA(0.7))}
             {button('forgot', FORGOT, () => lay().forgotX, () => lay().forgotW, theme().os(0.08))}
+          </view>
+          <view y={lay().switchY} alpha={keyboardOpen() ? 0 : 1}>
+            {button('switch', SWITCH, () => lay().switchX, () => lay().switchW, theme().os(0.08))}
           </view>
         </view>
       </OverNav>

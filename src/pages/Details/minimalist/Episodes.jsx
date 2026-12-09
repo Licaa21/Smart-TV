@@ -11,6 +11,7 @@ import { effectiveSeason, groupEpisodesBySeason, seasonOptions } from '../nouvea
 import { minimalistCardUrl } from './minimalistRules.js'
 import EpisodeCard, { cardMetrics } from './EpisodeCard.jsx'
 import { railScroll, revealScroll } from './rail.js'
+import { pointerFocus } from '../../../app/pointer.js'
 
 // Season tabs over a rail of episode cards, and nothing else. A tab picks the season and the rail
 // follows. Stage and Premiere draw the same section at their size.
@@ -20,7 +21,7 @@ import { railScroll, revealScroll } from './rail.js'
 // `w` into the margin on its right), `leftEdge` (the host has something of its own to the left,
 // which then takes Left off the first tab or card, otherwise Left goes to a sidebar or, on a card,
 // wraps), `tokens`, `x`, `y`, `alpha`.
-// Its node has draw({item, settings, serverUrl, seasons, episodes, seriesEpisodes, w}), which lays
+// Its node has draw({item, settings, serverUrl, seasons, episodes, seriesEpisodes, nextUp, w}), which lays
 // the section out in `w` and returns its height (0 with no episodes to show), contentHeight(), the
 // height draw() last returned, hasTabs(), enter() and setFocus() (where it last left off, else its
 // top), enterTabs(at) and enterRail().
@@ -61,9 +62,10 @@ export default function Episodes(props) {
   const [barScroll, setBarScroll] = createSignal(0)
   const [tabCur, setTabCur] = createSignal(0)
 
-  const m = { item: null, d: null, picked: null, part: 'rail', lastPart: '', lastTab: 0, startKey: null, list: [], gap: SMALL.gap, railTop: 0, barH: 0 }
+  const m = { item: null, d: null, picked: null, part: 'rail', lastPart: '', lastTab: 0, startKey: null, startId: null, openedIn: null, list: [], gap: SMALL.gap, railTop: 0, barH: 0 }
   let bar
   let focusSelf = () => {}
+  let self
 
   const t = () => props.tokens || DEFAULT_TOKENS
   const viewW = () => rw() + (Number(props.bleedRight) || 0)
@@ -89,6 +91,8 @@ export default function Episodes(props) {
         m.lastPart = ''
         m.lastTab = 0
         m.startKey = null
+        m.startId = null
+        m.openedIn = null
         setCur(0)
         setScroll(0)
         setBarScroll(0)
@@ -100,7 +104,9 @@ export default function Episodes(props) {
       const all = it.Type === 'Season' ? d.episodes || [] : d.seriesEpisodes || []
       const groups = groupEpisodesBySeason(all)
       const numbers = Array.from(groups.keys())
-      const arrivedIn = it.Type === 'Episode' ? it.ParentIndexNumber : undefined
+      // The rail opens on the page's own episode, or on a series the one up next, in its season.
+      const startEp = it.Type === 'Episode' ? it : it.Type === 'Series' ? d.nextUp : null
+      const arrivedIn = m.openedIn != null ? m.openedIn : startEp ? startEp.ParentIndexNumber : undefined
       const season = effectiveSeason(numbers, m.picked, arrivedIn)
       if (props.onSeasonShown) props.onSeasonShown(season)
       const list = groups.get(season) || []
@@ -174,8 +180,13 @@ export default function Episodes(props) {
       )
       const h = railTop + railH
       setBox({ h, railY: railTop + CLEARANCE, railH, cardH, trackW: list.length * (cw + gap) - gap, cw, ih, m: mt })
-      // An episode's own card is where the rail opens and is entered, once per start card.
-      const start = it.Type === 'Episode' ? Math.max(0, list.findIndex((ep) => ep.Id === it.Id)) : 0
+      // The start card, where the rail opens and is entered, is picked once, so a next up that moves
+      // on, or lands after the viewer picked a season or entered the rail, leaves the rail be.
+      if (m.openedIn == null && m.picked == null && startEp && list.some((ep) => ep.Id === startEp.Id)) {
+        m.startId = startEp.Id
+        m.openedIn = season
+      }
+      const start = Math.max(0, list.findIndex((ep) => ep.Id === m.startId))
       const startKey = list[start] && list[start].Id
       if (startKey !== m.startKey) {
         m.startKey = startKey
@@ -199,6 +210,7 @@ export default function Episodes(props) {
     if (next !== scroll()) setScroll(next)
   }
   const enterRail = () => {
+    if (m.openedIn == null) m.openedIn = Number(active())
     m.part = 'rail'
     m.lastPart = 'rail'
     setFocusedPart('rail')
@@ -256,6 +268,7 @@ export default function Episodes(props) {
   return (
     <view
       ref={(n) => {
+        self = n
         const own = n.setFocus
         focusSelf = () => own.call(n)
         n.draw = draw
@@ -353,7 +366,16 @@ export default function Episodes(props) {
               alpha={barFocused() ? 0 : 1}
             />
             <view x={picked().x} width={picked().w} height={73} borderRadius={square() ? 0 : 36.5} color={t().accent} alpha={barFocused() ? 1 : 0} />
-            <view width={barInner()} height={73}>
+            <view
+              width={barInner()}
+              height={73}
+              // The Magic Remote's cursor focuses a season tab, and OK then opens it (app/pointer.js).
+              onPointerChildOver={(i) => {
+                pointerFocus(self)
+                if (focusedPart() !== 'tabs') enterTabs(i)
+                if (tabCur() !== i) setTabCur(i)
+              }}
+            >
               <Index each={pills()}>
                 {(p) => (
                   <text
@@ -382,7 +404,25 @@ export default function Episodes(props) {
         />
       </view>
       <view y={box().railY - CLEARANCE} width={viewW()} height={box().railH} clipping>
-        <view x={-scroll()} y={CLEARANCE} width={Math.max(1, box().trackW)} height={Math.max(1, box().cardH)}>
+        <view
+          x={-scroll()}
+          y={CLEARANCE}
+          width={Math.max(1, box().trackW)}
+          height={Math.max(1, box().cardH)}
+          // The rail slides to its focused episode, so the Magic Remote's cursor rings one and a click
+          // focuses it and opens it (app/pointer.js).
+          pointerChildRing
+          onPointerChildClick={(i) => {
+            const c = at.at(at.keys()[i])
+            if (!c) return false
+            pointerFocus(self)
+            enterRail()
+            setCur(c.idx)
+            reveal()
+            notify()
+            return true
+          }}
+        >
           <For each={at.keys()}>
             {(k) => {
               const c = () => at.at(k)

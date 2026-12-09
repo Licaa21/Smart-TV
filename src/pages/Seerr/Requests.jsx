@@ -13,7 +13,7 @@ import { textWidth } from '../../ui/components/seerr/look.js'
 import { GRID, ISSUE_ROW, issueRow, requestTile, splitRequester, tileHeight } from '../../ui/components/seerr/RequestsModels.js'
 import { focusNav } from '../../app/focus.js'
 import { router } from '../../app/router.js'
-import { getStore } from '../../state/store.js'
+import { getStore, toast } from '../../state/store.js'
 import * as seerrApi from '../../services/seerrApi.js'
 import { getServerType } from '../../services/jellyfinApi.js'
 import hydrateRequestMediaItems from '../../utils/seerrHydration.js'
@@ -71,6 +71,8 @@ export default function Requests(props) {
   const [checkSlow, setCheckSlow] = createSignal(false)
   const [counts, setCounts] = createSignal({ pending: 0, open: 0 })
   const [perms, setPerms] = createSignal(null)
+  // Silo with requests off but issues on shows only the Issues tab.
+  const [issuesOnly, setIssuesOnly] = createSignal(false)
   const [me, setMe] = createSignal(null)
   const [zone, setZone] = createSignal('list')
   const [tabCur, setTabCur] = createSignal(props.tab === 'issues' ? 1 : 0)
@@ -109,9 +111,11 @@ export default function Requests(props) {
 
   const t = () => theme()
   const tabs = createMemo(() => {
+    const issuesTab = { id: 'issues', label: $L('Issues'), count: counts().open }
+    if (issuesOnly()) return [issuesTab]
     const list = [{ id: 'requests', label: $L('Requests'), count: counts().pending }]
     // Silo's issues show once its status says they're on.
-    if (getServerType() !== 'silo' || seerrApi.canViewIssues(perms())) list.push({ id: 'issues', label: $L('Issues'), count: counts().open })
+    if (getServerType() !== 'silo' || seerrApi.canViewIssues(perms())) list.push(issuesTab)
     return list
   })
   const tabsH = () => (tabs().some((tab) => tab.count > 0) ? 64 : 59)
@@ -413,7 +417,13 @@ export default function Requests(props) {
     clearTimeout(my.checkTimer)
     if (!my.alive) return
     my.queues = !!(seerr.pluginInfo && seerr.pluginInfo.arrQueueAvailable === true)
-    if (!seerr.authenticated) {
+    if (seerr.issuesOnly) {
+      batch(() => {
+        setIssuesOnly(true)
+        setView('issues')
+        setTabCur(0)
+      })
+    } else if (!seerr.authenticated) {
       batch(() => {
         setAuthed(false)
         setLoading(false)
@@ -453,6 +463,15 @@ export default function Requests(props) {
       setSub(0)
     })
     reveal()
+  }
+  // The Magic Remote's cursor focuses a tab, a filter or a request, and OK then uses it
+  // (app/pointer.js).
+  const pointAt = (z, i) => {
+    if (thread()) return
+    if (zone() !== z) setZone(z)
+    if (z === 'tabs' && tabCur() !== i) setTabCur(i)
+    else if (z === 'filters' && filterCur() !== i) setFilterCur(i)
+    else if (z === 'list' && cur() !== i) setCur(i)
   }
   const selectTab = (id) => {
     if (id === view()) return
@@ -574,6 +593,7 @@ export default function Requests(props) {
       if (my.alive) onThreadChanged(fresh || { id: issue.id, status: open ? ISSUE_STATUS.RESOLVED : ISSUE_STATUS.OPEN })
     } catch (e) {
       console.error('[SeerrRequests] Issue status change failed:', e && e.message)
+      toast($L("Couldn't update this issue. Try again."))
     }
   }
   const onThreadClose = () => {
@@ -688,7 +708,7 @@ export default function Requests(props) {
         {headerTitle}
       </text>
 
-      <view>
+      <view onPointerChildOver={(i) => pointAt('tabs', i)}>
         <For each={tabPills()}>
           {(p) => (
             <view x={p.x} y={180} width={p.w} height={p.h}>
@@ -709,7 +729,7 @@ export default function Requests(props) {
         </For>
       </view>
 
-      <view>
+      <view onPointerChildOver={(i) => pointAt('filters', i)}>
         <For each={filters()}>
           {(c) => (
             <view x={c.x} y={filtersY()} width={c.w} height={49}>
@@ -728,7 +748,12 @@ export default function Requests(props) {
 
       <view y={listTop() - 12} width={1920} height={listH() + 12} clipping>
         <view transition={{ y: { duration: 250, easing: 'ease-out' } }} y={12 - scroll()} width={1920} height={contentH()}>
-          <view width={1920} height={contentH()}>
+          <view
+            width={1920}
+            height={contentH()}
+            pointerItems={() => tiles().map((e) => ({ x: e.x, y: e.y, w: GRID.w, h: stepY() - GRID.gap }))}
+            onPointerItem={(it) => pointAt('list', Math.round(it.y / stepY()) * GRID.cols + Math.round((it.x - LIST_X) / (GRID.w + GRID.gap)))}
+          >
             <For each={tileList.keys()}>
               {(k) => {
                 const e = tileList.item(k)
@@ -736,7 +761,12 @@ export default function Requests(props) {
               }}
             </For>
           </view>
-          <view width={1920} height={contentH()}>
+          <view
+            width={1920}
+            height={contentH()}
+            pointerItems={() => rows().map((e) => ({ x: 138, y: e.y, w: 1644, h: ISSUE_ROW.h }))}
+            onPointerItem={(it) => pointAt('list', Math.round(it.y / ISSUE_ROW.step))}
+          >
             <For each={rowList.keys()}>
               {(k) => {
                 const e = rowList.item(k)

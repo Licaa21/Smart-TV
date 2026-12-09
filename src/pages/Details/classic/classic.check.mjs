@@ -14,7 +14,7 @@ const STUBS = {
 }
 registerHooks({
   resolve(spec, ctx, next) {
-    const m = /\/(ui\/text|modern\/hero|modern\/meta|detailMarks|player\/animePills)(\.js)?$/.exec(spec)
+    const m = /\/(ui\/text|modern\/hero|detailMarks|player\/animePills)(\.js)?$/.exec(spec)
     if (m) return { url: STUBS[m[1].split('/').pop()], shortCircuit: true }
     if (spec.startsWith('.') && !/\.m?js$/.test(spec)) spec += '.js'
     return next(spec, ctx)

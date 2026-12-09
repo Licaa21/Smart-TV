@@ -6,7 +6,7 @@ import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { arrange } from '../../../utils/buttonLayout.js'
 import { DETAIL_METADATA } from '../../../utils/detailMetadataLayout.js'
 import { ratingsRow } from '../modern/hero.js'
-import { SEERR_PILL } from '../modern/meta.js'
+import { drawStatusPill, drawStatusPills, seerrPill, seriesStatusPill, statusPillH, statusPillsW, statusPillW, upcomingPill } from '../statusPill.js'
 import { drawAnimePills, withAnime } from '../detailMarks.js'
 import { scrimFor } from '../../../utils/scrimImage.js'
 import { rgbTriplet } from '../../../ui/themeColor.js'
@@ -71,7 +71,7 @@ const metaItems = (d) => {
         if (d.year) out.push({ kind: 'text', text: String(d.year) })
         break
       case 'parentalRating':
-        if (d.officialRating) out.push({ kind: 'badge', text: d.officialRating, fill: 'rating' })
+        if (d.officialRating) out.push({ kind: 'badge', text: d.officialRating })
         break
       case 'runtimeAndSeasons':
         if (isSeries && d.seasonCount > 0) out.push({ kind: 'text', text: `${d.seasonCount} ${d.seasonCount !== 1 ? $L('Seasons') : $L('Season')}` })
@@ -80,20 +80,20 @@ const metaItems = (d) => {
           if (d.endsAt) out.push({ kind: 'text', text: d.endsAt })
         }
         break
-      case 'status':
-        if (isSeries && (it.Status === 'Continuing' || it.Status === 'Ended')) {
-          out.push({ kind: 'badge', text: it.Status === 'Continuing' ? $L('Continuing') : $L('Ended'), fill: it.Status === 'Continuing' ? 'continuing' : 'ended' })
-        }
+      case 'status': {
+        const pill = isSeries ? seriesStatusPill(it.Status) : null
+        if (pill) out.push({ kind: 'pill', pill })
         break
+      }
       case 'upcomingEpisodeDate':
-        if (d.upcoming) out.push({ kind: 'badge', text: d.upcoming, fill: 'upcoming', icon: true })
+        if (d.upcoming) out.push({ kind: 'pill', pill: upcomingPill(d.upcoming) })
         break
       case 'genres':
         if (d.genres.length) out.push({ kind: 'text', text: d.genres.slice(0, 3).join(' • ') })
         break
       case 'seerrAvailability':
         if (d.seerr && d.seerr.statusPills && d.seerr.statusPills.length) {
-          out.push({ kind: 'seerr', pills: d.seerr.statusPills.map((p) => ({ text: p.text, ...(SEERR_PILL[p.color] || SEERR_PILL.gray) })) })
+          out.push({ kind: 'seerr', pills: d.seerr.statusPills.map(seerrPill) })
         }
         break
       default:
@@ -101,9 +101,6 @@ const metaItems = (d) => {
   })
   return out
 }
-
-// The upcoming badge keeps its blue on every theme.
-const BADGE_FILL = { rating: null, continuing: '#2e7d32ff', ended: '#b71c1cff', upcoming: '#00a4dcff' }
 
 // Each item after the first is led by a bullet, wrapped with 6px between lines.
 // Returns the items placed relative to the block's top left, and its size.
@@ -118,12 +115,10 @@ const placeInfoItems = (items, maxW) => {
       w = p.w
       h = 39
     } else if (p.kind === 'badge') {
-      w = 18 + textWidth(p.text, 16, p.fill === 'rating' ? 'medium' : 'bold') + (p.icon ? 22 : 0)
+      w = 18 + textWidth(p.text, 16, 'medium')
       h = 39
-    } else {
-      w = p.pills.reduce((sum, pill, j) => sum + (j ? 12 : 0) + 18 + textWidth(pill.text, 16, 'bold'), 0)
-      h = 39
-    }
+    } else if (p.kind === 'pill') w = statusPillW(p.pill)
+    else w = statusPillsW(p.pills)
     return { p, lead, w, h }
   })
   const lines = []
@@ -167,23 +162,10 @@ const drawInfoItems = (out, placed, x0, y0, t) => {
     if (p.kind === 'text') text(out, k, x, y, p.text, 17, 'bold', t.os(0.9))
     else if (p.kind === 'anime') drawAnimePills(out, 'anime', p.anime.marker, p.anime.audio, x, y + (it.h - p.h) / 2, p.size)
     else if (p.kind === 'badge') {
-      const fill = p.fill === 'rating' ? t.os(0.15) : BADGE_FILL[p.fill]
-      rect(out, { k: `${k}r`, x, y, w: it.w, h: 39, r: t.isPixel ? 0 : 6, color: fill })
-      let tx = x + 9
-      if (p.icon) {
-        img(out, { k: `${k}i`, x: tx, y: y + 11.5, w: 16, h: 16, src: 'icons/d/calendar.webp', color: '#ffffffff' })
-        tx += 22
-      }
-      text(out, k, tx, y + 3, p.text, 16, p.fill === 'rating' ? 'medium' : 'bold', p.fill === 'rating' ? t.os(0.9) : '#ffffffff')
-    } else {
-      let px = x
-      p.pills.forEach((pill, j) => {
-        const pw = 18 + textWidth(pill.text, 16, 'bold')
-        rect(out, { k: `${k}p${j}`, x: px, y, w: pw, h: 39, r: t.isPixel ? 0 : 6, color: pill.fill, bw: 1, bc: pill.border })
-        text(out, `${k}t${j}`, px + 9, y + 3, pill.text, 16, 'bold', pill.ink)
-        px += pw + 12
-      })
-    }
+      rect(out, { k: `${k}r`, x, y, w: it.w, h: 39, r: t.isPixel ? 0 : 6, color: t.os(0.15) })
+      text(out, k, x + 9, y + 3, p.text, 16, 'medium', t.os(0.9))
+    } else if (p.kind === 'pill') drawStatusPill(out, k, x, y + (it.h - statusPillH()) / 2, p.pill)
+    else drawStatusPills(out, `${k}p`, x, y + (it.h - statusPillH()) / 2, p.pills)
   })
 }
 

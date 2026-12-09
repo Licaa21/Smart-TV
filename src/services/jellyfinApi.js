@@ -569,6 +569,30 @@ const isLibraryScanRunningVia = async (send) => {
 	}
 };
 
+// Emby's own rating routes answer 200 and keep nothing, so Emby rates through Moonbase. Without
+// Moonbase that route is a 404 and there's nowhere to keep a rating, so it isn't an error.
+// A thumb goes through Jellyfin's rating route, which picks its own score, and a score is written
+// straight into the user data on its scale of ten.
+const ratingCallsVia = (send, type) => {
+	const viaMoonbase = (itemId, method, query = '') => send(`/Moonfin/UserRatings/${itemId}${query}`, {method})
+		.catch((err) => { if (err.status !== 404) throw err; });
+	const emby = () => type() === 'emby';
+	return {
+		setRating: (itemId, likes) => (emby()
+			? viaMoonbase(itemId, 'POST', `?Likes=${likes}`)
+			: send(`/UserItems/${itemId}/Rating?Likes=${likes}`, {method: 'POST'})
+		).then(publishUserData(itemId, {Likes: likes})),
+		setNumericRating: (itemId, rating) => (emby()
+			? viaMoonbase(itemId, 'POST', `?Rating=${rating}`)
+			: send(`/UserItems/${itemId}/UserData`, {method: 'POST', body: {Rating: rating}})
+		).then(publishUserData(itemId, {Rating: rating})),
+		clearRating: (itemId) => (emby()
+			? viaMoonbase(itemId, 'DELETE')
+			: send(`/UserItems/${itemId}/Rating`, {method: 'DELETE'})
+		).then(publishUserData(itemId, {Rating: null, Likes: null}))
+	};
+};
+
 export const api = {
 	refreshLibraries: () => request('/Library/Refresh', {method: 'POST'}),
 	isLibraryScanRunning: () => isLibraryScanRunningVia(request),
@@ -642,7 +666,7 @@ export const api = {
 	},
 
 	getLatest: (libraryId, limit = 20) =>
-		request(`${userRoutes.latest()}ParentId=${libraryId}&Limit=${limit}&Fields=${encodeURIComponent(HOME_ROW_ITEM_FIELDS)}&ImageTypeLimit=1&GroupItems=true`),
+		request(`${userRoutes.latest()}ParentId=${libraryId}&Limit=${limit}&Fields=${encodeURIComponent(`${HOME_ROW_ITEM_FIELDS},DateLastMediaAdded`)}&ImageTypeLimit=1&GroupItems=true`),
 
 	getRecentlyReleased: (libraryId, limit = 20, includeItemTypes = 'Movie,Series', hideWatched = null) =>
 		request(`${userRoutes.items()}IncludeItemTypes=${includeItemTypes}&Recursive=true&ParentId=${libraryId}&Limit=${limit}&Fields=${encodeURIComponent(HOME_ROW_ITEM_FIELDS)}&ImageTypeLimit=1&SortBy=PremiereDate&SortOrder=Descending&${serverType === 'emby' ? 'GroupItemsIntoCollections=false' : 'CollapseBoxSetItems=false'}&MaxPremiereDate=${encodeURIComponent(new Date().toISOString())}${hideWatched === true ? '&Filters=IsUnplayed' : ''}`),
@@ -782,7 +806,7 @@ export const api = {
 	// Episodes and music videos get their own rows on a person, and the newest
 	// work is the part worth opening on.
 	getItemsByPerson: (personId, limit = 100) =>
-		request(`${userRoutes.items()}PersonIds=${personId}&Recursive=true&IncludeItemTypes=Movie,Series,MusicVideo,Episode&SortBy=PremiereDate&SortOrder=Descending&Limit=${limit}&Fields=PrimaryImageAspectRatio,ProductionYear,OfficialRating,BasicSyncInfo,People,ProviderIds`),
+		request(`${userRoutes.items()}PersonIds=${personId}&Recursive=true&IncludeItemTypes=Movie,Series,MusicVideo,Episode&SortBy=PremiereDate&SortOrder=Descending&Limit=${limit}&Fields=PrimaryImageAspectRatio,ProductionYear,OfficialRating,BasicSyncInfo,People,ProviderIds&EnableTotalRecordCount=false`),
 
 	getFavorites: (limit = 50) =>
 		request(`${userRoutes.items()}IsFavorite=true&Recursive=true&Limit=${limit}&Fields=PrimaryImageAspectRatio,ProductionYear,OfficialRating`),
@@ -827,21 +851,7 @@ export const api = {
 		body: {PlaybackPositionTicks: ticks, LastPlayedDate: new Date().toISOString()}
 	}).then(publishUserData(itemId, {PlaybackPositionTicks: ticks})),
 
-	// A thumb rating goes through the dedicated endpoint, which stores the liked
-	// flag and a score of its own choosing.
-	setRating: (itemId, likes) => request(`/UserItems/${itemId}/Rating?Likes=${likes}`, {
-		method: 'POST'
-	}).then(publishUserData(itemId, {Likes: likes})),
-
-	// A score is written straight into the user data, on its scale of ten.
-	setNumericRating: (itemId, rating) => request(`/UserItems/${itemId}/UserData`, {
-		method: 'POST',
-		body: {Rating: rating}
-	}).then(publishUserData(itemId, {Rating: rating})),
-
-	clearRating: (itemId) => request(`/UserItems/${itemId}/Rating`, {
-		method: 'DELETE'
-	}).then(publishUserData(itemId, {Rating: null, Likes: null})),
+	...ratingCallsVia(request, () => serverType),
 
 	getIntros: (itemId) =>
 		request(userRoutes.extras(itemId, 'Intros')),
@@ -1261,7 +1271,7 @@ export const createApiForServer = (serverUrl, token, userId, serverTypeOverride 
 		getPerson: (itemId) => serverRequest(serverUserRoutes.item(itemId)),
 
 		getItemsByPerson: (personId, limit = 100) =>
-			serverRequest(`${serverUserRoutes.items()}PersonIds=${personId}&Recursive=true&IncludeItemTypes=Movie,Series,MusicVideo,Episode&SortBy=PremiereDate&SortOrder=Descending&Limit=${limit}&Fields=PrimaryImageAspectRatio,ProductionYear,OfficialRating,BasicSyncInfo,People,ProviderIds`),
+			serverRequest(`${serverUserRoutes.items()}PersonIds=${personId}&Recursive=true&IncludeItemTypes=Movie,Series,MusicVideo,Episode&SortBy=PremiereDate&SortOrder=Descending&Limit=${limit}&Fields=PrimaryImageAspectRatio,ProductionYear,OfficialRating,BasicSyncInfo,People,ProviderIds&EnableTotalRecordCount=false`),
 
 		getItems: (params = {}) => serverRequest(`${serverUserRoutes.items()}${toQuery(itemsQueryFor(params, serverTypeOverride))}`),
 
@@ -1408,18 +1418,7 @@ export const createApiForServer = (serverUrl, token, userId, serverTypeOverride 
 			body: {PlaybackPositionTicks: ticks, LastPlayedDate: new Date().toISOString()}
 		}).then(publishUserData(itemId, {PlaybackPositionTicks: ticks})),
 
-		setRating: (itemId, likes) => serverRequest(`/UserItems/${itemId}/Rating?Likes=${likes}`, {
-			method: 'POST'
-		}).then(publishUserData(itemId, {Likes: likes})),
-
-		setNumericRating: (itemId, rating) => serverRequest(`/UserItems/${itemId}/UserData`, {
-			method: 'POST',
-			body: {Rating: rating}
-		}).then(publishUserData(itemId, {Rating: rating})),
-
-		clearRating: (itemId) => serverRequest(`/UserItems/${itemId}/Rating`, {
-			method: 'DELETE'
-		}).then(publishUserData(itemId, {Rating: null, Likes: null})),
+		...ratingCallsVia(serverRequest, () => serverTypeOverride),
 
 		getAlbumArtists: (params = {}) => {
 			const merged = {userId: userId, Recursive: 'true'};

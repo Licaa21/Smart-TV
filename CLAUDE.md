@@ -246,7 +246,7 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
   popup (`App.jsx`, `router.backTo`); other platforms keep upstream's Live TV and Recordings. A person opened from the player has no
   navigation and Back returns to the same place, tracks and pause.
 - A Seerr person's credits by popularity with roles grouped, on the known-for backdrop.
-- Seerr status pill sized like its neighbours; theme song out under the screensaver; trailers keep one quality (`pickTrailerLevel`);
+- (Seerr status pill sized like its neighbours: upstream did the same in a6246eca2, see the 2026-12-09 merge below); theme song out under the screensaver; trailers keep one quality (`pickTrailerLevel`);
   Auto performance reads Samsung's user agent (`utils/perfTier.js`); seasonal particles follow Density alone.
 - Settings screen titles at the left edge; the watched check and unplayed count follow the surface accent (`onMark` in `ui/theme.js`); the
   Achievements rank header takes the picked accent; Incomplete badge on library cards.
@@ -287,3 +287,11 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
   library episodes are unchanged), and the CH +/- hint under the dialog sits on a dark pill so it reads over the page behind.
 - **Not looked at:** a long description's scroll (the episodes checked had three lines), and none of it on the TV.
 - **On a merge:** keep the popup and the `factsFor` option; the cast dialog (`CastModal`) stays for the player.
+
+### Upstream merge of 2026-12-09 (bdf671177 to 082aaf4fe, about 120 commits, 27 files in conflict)
+- **Status pills:** upstream's shared `pages/Details/statusPill.js` (series status, Seerr pills, the next episode's date, one size in every details style, a6246eca2) replaces the fork's own pill sizing. Taken in every style; the fork's anime marker piece (`withAnime`, `animePiece`, `kind: 'anime'`) was put back on top in Classic, Modern, Spotlight, Frost, Stage and Nouveau. The fork's `SEERR_PILL` is gone (upstream's `meta.js` no longer exports it). Looked at: Stranger Things' details page on the real server shows upstream's pill.
+- **Magic Remote pointer support (c504e6aec):** taken. In the fork's own screens it was added by hand: Search's games rows and grid (`pointerRing` around `GameCard`, the zone and row focus through `rowKey`), the Next Up card's play and dismiss in all three layouts, the Subtitle settings close button and the Reel. **Not done: the fork's Seerr browse screen (kept whole) has no pointer support**, and neither has Discover beyond what auto-merged.
+- **Kept the fork's:** the whole Romanian file (upstream's Weblate added no new Romanian keys; 28 new English strings translated by hand), `Seerr/Browse.jsx` and the person pages (`personCredits.js` and the person checks), Discover's imports, Search's ranking and default tab with upstream's `seerrPending` flag, the audio check after play with upstream's audio output log line, PGS look with upstream's error log, the audio-from-server fallback with upstream's refused-ask toast.
+- **Taken from upstream with the fork's change on top:** `Favorites.jsx` (`onMark`), the person filmography requests (the fork's `ProviderIds` and upstream's `EnableTotalRecordCount=false`), `editors.js` (`layoutKeys(kind, ctx)` with the audio codec editor first), the NouveauRail media titles view with pointer props, `Details.jsx` (Marquee's `holderOf(tg).tracks` for Playback Info too).
+- **Upstream's player logging now lives in `videoEngine.js` itself** (`serverLogger`), so the fork's `audioNote` event for "no matching AVPlay track" was dropped to avoid a double line; the other `audioNote` emits stay.
+- **Person pages (the user decides):** upstream's only change there was the filmography read without a total count and requests from details and person pages jumping Home's queue. Both are taken; the fork's pages are unchanged.

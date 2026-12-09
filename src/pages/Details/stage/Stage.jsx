@@ -327,7 +327,7 @@ export default function Stage(props) {
         y += factsH
       } else setFacts(NONE)
       const episodes = refs.episodes
-      const epData = { item: it, settings: s, serverUrl: v.server, seasons: v.lists.seasons, episodes: v.lists.episodes, seriesEpisodes: v.lists.seriesEpisodes }
+      const epData = { item: it, settings: s, serverUrl: v.server, seasons: v.lists.seasons, episodes: v.lists.episodes, seriesEpisodes: v.lists.seriesEpisodes, nextUp: v.lists.nextUp[0] }
       let epAt = { ...NONE, left: true }
       if ((it.Type === 'Series' || it.Type === 'Season') && episodes) {
         const h = episodes.draw({ ...epData, w: bw })
@@ -592,6 +592,17 @@ export default function Stage(props) {
   const view = (
     <view
       ref={(n) => (root = n)}
+      // The part the Magic Remote's cursor focuses becomes the zone (app/pointer.js).
+      onPointerFocus={(n) => {
+        const zones = ['actions', OVERVIEW_ID, TRACKS_ID, FACTS_ID, EPISODES_ID].concat(Object.keys(m.rails))
+        for (let p = n; p; p = p.parent) {
+          const z = zones.find((k) => refFor(k) === p)
+          if (z === undefined) continue
+          if (untrack(zone) !== z) focusZone(z)
+          return true
+        }
+        return false
+      }}
       width={1920}
       height={1080}
       alpha={painted() ? 1 : 0}

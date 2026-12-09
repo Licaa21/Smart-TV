@@ -219,7 +219,7 @@ export default function Premiere(props) {
       let whole = false
       if (sec.id === EPISODES_ID) {
         h = episodes
-          ? episodes.draw({ item: it, settings: s, serverUrl: v.server, seasons: v.lists.seasons, episodes: v.lists.episodes, seriesEpisodes: v.lists.seriesEpisodes, w: iw })
+          ? episodes.draw({ item: it, settings: s, serverUrl: v.server, seasons: v.lists.seasons, episodes: v.lists.episodes, seriesEpisodes: v.lists.seriesEpisodes, nextUp: v.lists.nextUp[0], w: iw })
           : 0
         if (h) epAt = { x: ix, y: inner, show: true }
       } else if (sec.id === TRACKS_ID) {
@@ -393,6 +393,17 @@ export default function Premiere(props) {
   return (
     <view
       ref={root}
+      // The part the Magic Remote's cursor focuses becomes the zone (app/pointer.js).
+      onPointerFocus={(n) => {
+        const zones = ['actions', TRACKS_ID, FACTS_ID, EPISODES_ID].concat(Object.keys(m.rails))
+        for (let p = n; p; p = p.parent) {
+          const z = zones.find((k) => refFor(k) === p)
+          if (z === undefined) continue
+          if (untrack(zone) !== z) focusZone(z)
+          return true
+        }
+        return false
+      }}
       width={1920}
       height={1080}
       color={bg()}

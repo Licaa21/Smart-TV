@@ -5,6 +5,7 @@ import { hex } from '../../color.js'
 import { holdPress } from '../../../utils/longPress.js'
 import { BACKDROP_BLUR } from './env.js'
 import LoopMarquee from './LoopMarquee.jsx'
+import { pointerFocus } from '../../../app/pointer.js'
 import { theme } from '../../theme.js'
 
 // Modern's action row: round glass buttons that open into a labeled pill while focused, Play and
@@ -16,8 +17,8 @@ import { theme } from '../../theme.js'
 // blurred backdrop, shade, scrim}, what each circle shows through itself) with `ox` and `oy`, where
 // the row sits on screen. Left off the first button and Right off the last call
 // onActionsEdge('left'|'right'), Enter onAction(id) (or onActionLong(id) when Play or Resume is
-// held), and every focus move onActionFocus(id). A label wider than the open pill scrolls
-// (LoopMarquee) while it has focus. Its node has current(), select(id) and selectFirst().
+// held), and every focus move onActionFocus(id). A label wider than the open pill scrolls through
+// once (LoopMarquee) when it takes focus. Its node has current(), select(id) and selectFirst().
 const H = 75
 const GAP = 12
 const CIRCLE = 72
@@ -137,6 +138,17 @@ export default function ActionButtons(props) {
       height={H}
       clipping
       alpha={props.held ? 0 : 1}
+      // The Magic Remote's cursor focuses the button under it, and OK then presses it (app/pointer.js).
+      pointerItems={() =>
+        placed().map((p) => (p ? { x: (p.open ? pill().x : p.x) - shift(), y: 0, w: p.open ? pill().w : CIRCLE, h: H } : null))
+      }
+      onPointerItem={(it, i, n) => {
+        pointerFocus(n)
+        if (cur() !== i) {
+          setCur(i)
+          reveal()
+        }
+      }}
       onFocusChanged={(has) => {
         setFocused(has)
         if (has) {
@@ -220,6 +232,7 @@ export default function ActionButtons(props) {
             y={pill().labelY}
             maxw={pill().textW}
             active={focused()}
+            passes={1}
             textcolor={t().onButtonFocused}
             alpha={focused() ? 1 : 0}
             transition={{ alpha: { duration: 150 } }}

@@ -12,6 +12,7 @@ import { episodeMarker, markerPills } from '../../ui/components/player/animePill
 import { getImageUrl, getLogoUrl } from '../../utils/helpers.js'
 import { airsText } from '../../utils/calendarEntries.js'
 import EpisodeBrowser from '../../ui/components/player/EpisodeBrowser.jsx'
+import QueueBrowser from '../../ui/components/player/QueueBrowser.jsx'
 import TrackModal from '../../ui/components/player/TrackModal.jsx'
 import SecondarySettings from '../../ui/components/player/SecondarySettings.jsx'
 import SubtitleSettings from '../../ui/components/player/SubtitleSettings.jsx'
@@ -95,6 +96,7 @@ import { createChannelSwitch, liveTvApiFor } from './channelSwitch.js'
 import { createLiveRecording } from './liveRecording.js'
 import { growingLength } from '../../utils/growingRecording.js'
 import * as bitmapSubs from './bitmapSubs.js'
+import { describeAudioStream, describeSubtitleStream, describeVideoStream, describeVideoSupport } from './playbackLog.js'
 import {
   clampSecondaryDelay,
   getSecondarySubtitleColorOptions,
@@ -122,6 +124,7 @@ import { wake } from '../../state/shell/idle.js'
 import { setPlayerControls } from '../../services/remoteControl.js'
 import { errorStep } from './playbackFallback.js'
 import { createServerSeek } from './serverSeek.js'
+import { pointerMoves } from '../../app/pointer.js'
 import { AT_LIVE_SECONDS, isAtLive, liveWindowFor, nextLiveWindow } from './liveWindow.js'
 import SubtitleFetchIndicator from '../../ui/components/player/SubtitleFetchIndicator.jsx'
 import { holdSeekSeconds, holdStep } from '../../ui/components/music/heldSeek.js'
@@ -165,6 +168,7 @@ const MODALS = {
   subOffset: 'offset',
   secOffset: 'offset',
   episodes: 'episodes',
+  queue: 'queue',
   info: 'playInfo',
   chapters: 'chapterModal',
   cast: 'castModal',
@@ -215,6 +219,7 @@ export default function Player(props) {
     subAlpha: 1,
     osdTop: 1080,
     canEpisodes: false,
+    canQueue: false,
     sleepOn: false,
     offsetShown: 0,
     offsetTimeline: null,
@@ -391,6 +396,7 @@ export default function Player(props) {
         zoomMode: s.zoomMode,
         sleepOn: s.sleepOn,
         canBrowseEpisodes: s.canEpisodes,
+        canQueue: s.canQueue,
         isFavorite: s.isFavorite,
         canFavorite: !!s.osdHead && !s.preroll,
         inParty: s.inParty,
@@ -501,7 +507,7 @@ export default function Player(props) {
     prepareSecondary(itemId)
     // A new episode starting takes the browser and the cast list with it, whether it was picked there or not, and
     // a Sync to audio panel, whose track was the last item's.
-    if (s.panel === 'episodes' || s.panel === 'cast' || s.panel === 'subSync') closePanel()
+    if (s.panel === 'episodes' || s.panel === 'queue' || s.panel === 'cast' || s.panel === 'subSync') closePanel()
     my.segments = null
     my.tp = null
     s.osdTp = null
@@ -526,6 +532,8 @@ export default function Player(props) {
       s.preroll = isPreroll(item)
       s.isLive = !!props.live || item.Type === 'TvChannel'
       s.canEpisodes = canBrowseEpisodes({ item, isLiveTV: s.isLive })
+      // Only a playlist's queue is listed, which Details hands over with its entries.
+      s.canQueue = !!props.queueItems && my.list.length > 1 && !s.isLive
       s.isFavorite = !!(item.UserData && item.UserData.IsFavorite)
       s.castOk = item.Type === 'Episode' && !!(item.SeriesId || item.SeasonId || item.ParentId)
       s.zoomMode = zoomInternalFromSetting(settings.get('playerZoomMode'))
@@ -564,7 +572,18 @@ export default function Player(props) {
       // The anime check of Anime Audio Language is read while the server works out the stream, so the pick below finds it kept
       // and does not wait on a slow server (it returns at once when no anime language is set).
       playback.audioSettingsForItem(st, item).catch(() => {})
-      let info = await playback.getPlaybackInfo(itemId, opts)
+      let info
+      try {
+        info = await playback.getPlaybackInfo(itemId, opts)
+      } catch (e) {
+        // Plex can turn down a subtitle burned into the picture, and then the video starts without subtitles once
+        // the viewer has seen why.
+        if (!e.refused || opts.subtitleStreamIndex === -1 || mine !== my.startGen || gone) throw e
+        toast(e.reason)
+        opts.subtitleStreamIndex = -1
+        picks = { ...picks, subtitleStreamIndex: -1 }
+        info = await playback.getPlaybackInfo(itemId, opts)
+      }
       if (mine !== my.startGen || gone) return
       // Silo can start another version than the one asked for (a lower quality picked in the player), whose stream
       // indexes are its own, so an audio or subtitle index from the other file gives way to the track Silo planned
@@ -671,6 +690,11 @@ export default function Player(props) {
             baked = true
           } catch (e) {
             if (playback.isEndedOnServer(e)) throw e
+            // A burn Plex turned down would only be asked for again once the video plays, so it starts without it.
+            if (e.refused) {
+              toast(e.reason)
+              choice = null
+            }
           }
         }
         if (baked) my.burnIn = choice.index
@@ -788,6 +812,7 @@ export default function Player(props) {
         // AVPlay refusing a stream at prepare rejects here and never reaches onerror, so the transcode
         // fallback runs from here.
         if (gone || mine !== my.startGen || s.isLive || s.preroll || info.playMethod === PM.Transcode) throw e
+        serverLogger.playback('Playback: direct stream rejected at prepare, falling back to transcode', { playMethod: info.playMethod, error: String((e && e.message) || e) })
         my.triedTranscode = true
         engine.release()
         const chosenAudio = my.startAudio != null ? my.startAudio : info.selectedAudioStreamIndex
@@ -832,7 +857,7 @@ export default function Player(props) {
       // Silo's admin ended this title's session: the player closes with its own message, not an error.
       if (playback.isEndedOnServer(e)) return
       console.error('[player] start failed', e)
-      serverLogger.playbackError('Playback: failed to load media', { error: (e && e.message) || String(e), stack: String((e && e.stack) || '').split('\n').slice(0, 6).join(' | ') })
+      serverLogger.error(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Playback: start failed', { itemId, error: String((e && e.message) || e), stack: String((e && e.stack) || '').split('\n').slice(0, 6).join(' | ') })
       // A pre-roll that can't even load is skipped, not shown.
       if (s.preroll && my.list[my.listPos + 1]) {
         playAdjacent({ Id: my.list[my.listPos + 1] }, 1, false)
@@ -919,6 +944,17 @@ export default function Player(props) {
   }
   // Every stream opens here. The zoom goes on before it opens, since AVPlay takes its display then.
   async function openInfo(info, startSeconds, tracks) {
+    const session = playback.getCurrentSession()
+    serverLogger.playback('Playback: media opened', {
+      itemId: s.itemId,
+      playMethod: info.playMethod,
+      container: info.mediaSource && info.mediaSource.Container,
+      videoStream: describeVideoStream(info.mediaSource),
+      videoSupport: describeVideoSupport(session && session.capabilities),
+      selectedAudioStreamIndex: info.selectedAudioStreamIndex,
+      audioStreams: (info.audioStreams || []).map(describeAudioStream),
+      subtitleStreams: (info.subtitleStreams || []).map(describeSubtitleStream),
+    })
     engine.setZoom(s.zoomMode, my.aspect)
     await engine.open({
       url: info.url,
@@ -934,8 +970,10 @@ export default function Player(props) {
       hold: party.holdsStart(),
       ...(tracks || {}),
     })
-    if (!gone) engine.setZoom(s.zoomMode, my.aspect)
-    if (!gone && engine.usesAvplay()) checkAudioLater()
+    if (gone) return
+    engine.setZoom(s.zoomMode, my.aspect)
+    getHostAudioOutput().then((output) => output && serverLogger.playback('Playback: audio output', output))
+    if (engine.usesAvplay()) checkAudioLater()
   }
   function checkAudioLater(lenient) {
     clearTimeout(my.audioCheckTimer)
@@ -1442,6 +1480,17 @@ export default function Player(props) {
     const b = s.dur > 0 && end > 0 ? Math.min(1, end / s.dur) : progress()
     if (Math.abs(b - s.buffered) > 0.0005) s.buffered = Math.max(b, progress())
   }
+  // The Magic Remote's cursor moving brings up the controls, and with them focus for the cursor to
+  // move between them (app/pointer.js).
+  function onPointerMove() {
+    if (errorScreen() || props.slideshow) return
+    if (!s.osd) showOsd()
+    else armOsdTimer()
+  }
+  function pointOsd() {
+    if (my.zone !== 'controls' && s.panel === 'none' && !s.dialog && my.zone !== 'skip') focusRef('controls', 'controls')
+    armOsdTimer()
+  }
   // Where a seek may land: a live stream's rewind window, a growing recording up to 10 s short of what's recorded
   // so far, or the title less its last two seconds.
   function seekBounds() {
@@ -1886,6 +1935,7 @@ export default function Player(props) {
     if (my.subIndex !== index || gen !== my.cueGen || my.burnIn === index) return
     my.cues = data && data.TrackEvents ? data.TrackEvents.slice().sort((a, b) => a.StartPositionTicks - b.StartPositionTicks) : null
     if (!my.cues) {
+      serverLogger.error(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Subtitle: fetching text track failed', { stream: describeSubtitleStream(stream) })
       if (!quiet) toast($L('Subtitles could not be loaded'))
       return false
     }
@@ -1909,7 +1959,9 @@ export default function Player(props) {
     })
     my.textSource = source
     source.ready.then((ok) => {
-      if (my.textSource !== source || ok) return
+      if (my.textSource !== source) return
+      serverLogger.playback(ok ? 'Subtitle: reading the embedded text track out of the file' : 'Subtitle: embedded text track unreadable from the file, fetching it from the server', { index, ordinal, language })
+      if (ok) return
       my.textSource = null
       if (my.subIndex === index) loadCues(stream, true)
     })
@@ -1935,7 +1987,7 @@ export default function Player(props) {
   async function reloadWithSubtitle(index) {
     const at = my.pos
     s.buffering = true
-    const info = await playback.changeSubtitleStream(index)
+    const info = await playback.changeSubtitleStream(index, Math.floor(at * TICKS))
     if (info && info.url && !gone) await restart(info, at)
   }
   // A track the viewer picked, or the start's own pick when quiet.
@@ -1945,6 +1997,8 @@ export default function Player(props) {
     const streams = (my.info && my.info.subtitleStreams) || []
     const stream = index >= 0 ? streams.find((x) => x.index === index) : null
     const tizen = engine.usesAvplay()
+    const previous = my.subIndex
+    const burned = my.burnIn
     my.subIndex = index
     s.subOn = index >= 0
     clearSubtitleDrawing()
@@ -1974,14 +2028,26 @@ export default function Player(props) {
         return
       }
     } catch (e) {
-      if (!playback.isEndedOnServer(e) && !quiet) toast($L('Could not switch subtitles'))
+      s.buffering = false
+      // Plex can turn down a subtitle burned into the picture. The stream it was asked to replace still plays, so
+      // the subtitle before it comes back.
+      if (e.refused && !quiet) {
+        toast(e.reason)
+        my.burnIn = burned
+        saveSubtitlePref(my.item, previous, streams)
+        return selectSubtitle(previous, true)
+      }
+      if (playback.isEndedOnServer(e)) return false
+      serverLogger.error(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Subtitle: switching failed', { stream: describeSubtitleStream(stream), error: String((e && e.message) || e) })
+      if (!quiet) toast($L('Could not switch subtitles'))
       return false
     }
     if (!tizen && stream.hostRendered && engine.showHostSubtitle(index)) return
     const pgsOn = settings.get('enablePgsRendering') !== false
     if (tizen && stream.isEmbeddedNative && stream.isImageBased && pgsOn) return startPgs(stream, quiet)
     if (stream.isAss && bitmapSubs.canDrawAss()) {
-      const onError = () => {
+      const onError = (err) => {
+        serverLogger.error(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Subtitle: ass renderer errored during playback, falling back to text', { stream: describeSubtitleStream(stream), error: String((err && err.message) || err) })
         bitmapSubs.stop()
         if (my.subIndex === index) loadCues(stream, true)
       }
@@ -1991,12 +2057,16 @@ export default function Player(props) {
         bitmapSubs.tick(my.pos - my.subDelay)
         // The worker reads the whole track and its fonts, which takes a while on a slow TV.
         trackFetch(bitmapSubs.ready(ASS_FETCH_INDICATOR_LIMIT, () => my.subIndex === index))
-      } else if (my.subIndex === index) return loadCues(stream, quiet)
+      } else if (my.subIndex === index) {
+        serverLogger.error(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Subtitle: ass renderer failed to start, falling back to text', { stream: describeSubtitleStream(stream) })
+        return loadCues(stream, quiet)
+      }
       return
     }
     if (!tizen && stream.inBandText) return startInBandText(stream)
     if (stream.isTextBased || (tizen && stream.isEmbeddedNative)) return loadCues(stream, quiet)
     if (stream.isImageBased && pgsOn) return startPgs(stream, quiet)
+    serverLogger.warn(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Subtitle: no client renderer available for this stream', { stream: describeSubtitleStream(stream), pgsOn })
   }
   // Quick Subtitle Toggle turns subtitles off, or back on with the track it turned off, else the one a short rewind
   // would show. With only tracks it can't pick, the subtitle panel opens instead.
@@ -2033,7 +2103,10 @@ export default function Player(props) {
       bitmapSubs.setLook(subStyle(), controlsTop())
       bitmapSubs.tick(my.pos - my.subDelay)
     } else {
-      if (!quiet && my.subIndex === index) toast($L('Subtitles could not be loaded'))
+      if (my.subIndex === index) {
+        serverLogger.error(serverLogger.LOG_CATEGORIES.PLAYBACK, "Subtitle: pgs renderer didn't start", { stream: describeSubtitleStream(stream) })
+        if (!quiet) toast($L('Subtitles could not be loaded'))
+      }
       return false
     }
   }
@@ -2130,6 +2203,11 @@ export default function Player(props) {
       s.offsetShown = kind === 'subOffset' ? my.subDelay : my.secDelay
       refs.offset.open()
     } else if (kind === 'episodes') refs.episodes.open(my.item)
+    else if (kind === 'queue') {
+      const byId = {}
+      props.queueItems.forEach((x) => x && (byId[x.Id] = x))
+      refs.queue.open(my.list.map((id) => byId[id] || { Id: id }), my.listPos)
+    }
     else if (kind === 'info') fillInfo()
     else if (kind === 'chapters') openChapters()
     else if (kind === 'cast') refs.castModal.open(my.item)
@@ -2418,13 +2496,14 @@ export default function Player(props) {
     s.sleepOn = my.sleep.minutes() != null
   }
   // A part watched episode carries on where it stopped and the one playing just closes the browser.
-  async function onEpisode(ep) {
+  // A queue entry comes with its place, since a playlist can hold the same item twice.
+  async function onEpisode(ep, at) {
     closePanel()
-    if (String(ep.Id) === String(s.itemId)) return
+    if (String(ep.Id) === String(s.itemId) && (at == null || at === my.listPos)) return
+    const pos = at == null ? my.list.indexOf(ep.Id) : at
     my.consecutive = 0
     await stopSession()
-    const at = my.list.indexOf(ep.Id)
-    if (at >= 0) my.listPos = at
+    if (pos >= 0) my.listPos = pos
     else {
       my.list = [ep.Id]
       my.listPos = 0
@@ -2557,6 +2636,7 @@ export default function Player(props) {
         // The server sends it instead.
       }
     }
+    serverLogger.playback('Audio: switching tracks through the server', { jellyfinIndex: index, codec: target && target.codec, playMethod: my.info && my.info.playMethod, notNative })
     await reloadWithAudio(index, notNative)
   }
   // `auto`: nobody asked, the player is putting the shown track right by itself.
@@ -2596,7 +2676,11 @@ export default function Player(props) {
         my.audioAsked = false
         serverLogger.playbackError('Audio: putting the track right from the server did not happen', { index, refused: e && e.code === 'REENCODE_REFUSED', error: (e && e.message) || String(e) })
         s.buffering = false
-      } else if (!playback.isEndedOnServer(e) && !stale()) toast($L('Could not switch audio track'))
+      } else {
+        // A refused ask leaves the old stream playing, so the loader it put up doesn't stay over it.
+        if (!stale()) s.buffering = false
+        if (!playback.isEndedOnServer(e) && !stale()) toast(e.refused ? e.reason : $L('Could not switch audio track'))
+      }
     }
   }
 
@@ -2993,6 +3077,7 @@ export default function Player(props) {
       reconnecting: my.reconnect.reconnecting,
       code: err.code,
       type: err.type,
+      stalled: err.kind === 'stall',
       played: engine.hasMoved(),
       skipTo: s.preroll ? my.list[my.listPos + 1] : null,
       audioOnly: !!source && !(source.MediaStreams || []).some((x) => x.Type === 'Video'),
@@ -3011,7 +3096,15 @@ export default function Player(props) {
       return
     }
     console.error('[player] playback error', err)
-    serverLogger.playbackError('Playback: failed to load media', { code: err.code, type: err.type, message: err.message, playMethod: info.playMethod, step: step.step })
+    serverLogger.error(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Playback: the player reported an error', {
+      code: err.code,
+      type: err.type,
+      message: err.message,
+      kind: err.kind,
+      step: step.step,
+      playMethod: info.playMethod,
+      position: my.pos,
+    })
     // A refused stream gives a bare error code, so the playlist the TV was offered goes in the report too.
     if (tizen && info.playMethod === PM.Transcode && !engine.hasMoved() && /\.m3u8/i.test(info.url || '')) {
       describeHlsManifest(info.url).then((seen) => serverLogger.playbackError('Playback: the playlist the TV refused', seen)).catch(() => {})
@@ -3032,6 +3125,7 @@ export default function Player(props) {
     } catch (fallbackErr) {
       if (playback.isEndedOnServer(fallbackErr)) return
       console.error('[player] fallback failed', fallbackErr)
+      serverLogger.error(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Playback: fallback failed', { step: step.step, error: String((fallbackErr && fallbackErr.message) || fallbackErr) })
       if (!gone) showError(step.message)
       return
     }
@@ -3277,7 +3371,9 @@ export default function Player(props) {
     // The TV's own track list didn't match, so the server sends a stream with only the picked track in it. Silo is
     // told the TV couldn't play it from the file, as the audio menu does, or it could send the same file back.
     engine.on('audioMismatch', (index) => {
-      if (index === my.audioIndex) reloadWithAudio(index, true)
+      if (index !== my.audioIndex) return
+      serverLogger.playback("Audio: TV track list doesn't match, asking the server", { jellyfinIndex: index })
+      reloadWithAudio(index, true)
     }),
     // What the TV did with the picked audio and the resume position, for the diagnostic report.
     engine.on('audioNote', (n) => (n.fault ? serverLogger.playbackError : serverLogger.playback)(n.message, n.data)),
@@ -3480,6 +3576,7 @@ export default function Player(props) {
     }, REPORTING_CHECK_MS)
   }
 
+  onCleanup(pointerMoves(onPointerMove))
   onMount(async () => {
     if (root) root.setFocus()
     await initVideo()
@@ -3548,6 +3645,14 @@ export default function Player(props) {
       ref={(n) => (root = n)}
       width={1920}
       height={1080}
+      // A click on the picture plays or pauses (app/pointer.js).
+      onPointerClick={() => {
+        // The error screen's one control is Go Back.
+        if (errorScreen()) return exit()
+        // Not on a panel or a dialog over it, whose own controls take their clicks.
+        if (props.slideshow || my.zone === 'skip' || s.panel !== 'none' || s.dialog) return
+        togglePlay()
+      }}
       onEnter={() => {
         // The error screen's one control is Go Back.
         if (errorScreen()) {
@@ -3721,6 +3826,11 @@ export default function Player(props) {
         onOsdKey={onOsdKey}
         onScrub={onScrub}
         onProgressEnter={onProgressEnter}
+        onOsdPointer={pointOsd}
+        onSeekAt={(f) => {
+          if (!(s.dur > 0)) return
+          seekTo(f * s.dur)
+        }}
         onOsdAction={onOsdAction}
         onOsdEdge={onOsdEdge}
       />
@@ -3781,6 +3891,11 @@ export default function Player(props) {
       <view>
         <Show when={pageIs('episodes')}>
           <EpisodeBrowser ref={(n) => (refs.episodes = n)} onEpisode={onEpisode} />
+        </Show>
+      </view>
+      <view>
+        <Show when={pageIs('queue')}>
+          <QueueBrowser ref={(n) => (refs.queue = n)} canPick={() => !party.inPartyOrGroup()} onPick={onEpisode} />
         </Show>
       </view>
       <view>

@@ -14,7 +14,7 @@ const STUBS = {
 }
 registerHooks({
   resolve(spec, ctx, next) {
-    const m = /\/(ui\/text|details\/measure|services\/i18n|detailMarks|modern\/meta)(\.js)?$/.exec(spec)
+    const m = /\/(ui\/text|details\/measure|services\/i18n|detailMarks)(\.js)?$/.exec(spec)
     if (m) return { url: STUBS[m[1].split('/').pop()], shortCircuit: true }
     if (spec.startsWith('.') && !/\.m?js$/.test(spec)) spec += '.js'
     return next(spec, ctx)

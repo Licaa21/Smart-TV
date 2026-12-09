@@ -21,7 +21,7 @@ const STUBS = {
 }
 registerHooks({
   resolve(spec, ctx, next) {
-    const m = /\/(ui\/text|modern\/hero|modern\/meta|detailMarks|player\/animePills|utils\/helpers|utils\/personCredits|personFavorite|detailsMedia|sections|services\/i18n|actions)(\.js)?$/.exec(spec)
+    const m = /\/(ui\/text|modern\/hero|detailMarks|player\/animePills|utils\/helpers|utils\/personCredits|personFavorite|detailsMedia|sections|services\/i18n|actions)(\.js)?$/.exec(spec)
     if (m) return { url: STUBS[m[1].split('/').pop()], shortCircuit: true }
     if (spec.startsWith('.') && !/\.m?js$/.test(spec)) spec += '.js'
     return next(spec, ctx)

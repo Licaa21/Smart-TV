@@ -11,7 +11,6 @@ import { textWidth } from '../../ui/components/seerr/look.js'
 import { shapeRow } from '../../ui/components/home/cards.js'
 import { homeLook, rowBox } from '../../ui/components/home/look.js'
 import { posterSizeScale, homeRowSpacing } from '../../ui/components/home/modernCardLayout.js'
-import { cssStops } from '../../ui/components/account/gradient.js'
 import { keyed } from '../../ui/components/library/pageKit.js'
 import { fontFor, uiFont, cssShift } from '../../ui/text.js'
 import { theme, navOnLeft } from '../../ui/theme.js'
@@ -162,7 +161,7 @@ const tileCards = (config, items, sizes) => {
 const scrim = () => {
   const t = theme()
   const rgb = (t.isLight ? t.page : t.scrim).slice(0, 7)
-  return { angle: Math.PI * 2, ...cssStops(['cc', '54', 'de', 'de'].map((a) => hex(rgb + a)), [0, 0.25, 0.6, 1]) }
+  return { angle: Math.PI * 2, colors: ['cc', '54', 'de', 'de'].map((a) => hex(rgb + a)), stops: [0, 0.25, 0.6, 1] }
 }
 
 // The pill count stays for a minute across visits, so coming back doesn't refetch it.
@@ -564,6 +563,20 @@ export default function Discover(props) {
       height={1080}
       color={theme().page}
       linearGradient={scrim()}
+      // The row the Magic Remote's cursor focuses becomes the current one (app/pointer.js).
+      onPointerFocus={(n) => {
+        for (let p = n; p; p = p.parent) {
+          const at = rows().findIndex((r) => rowNodes[r.key] === p)
+          if (at < 0) continue
+          batch(() => {
+            setZone('rows')
+            setRowIndex(at)
+          })
+          focusZone()
+          return true
+        }
+        return false
+      }}
       forwardFocus={() => {
         const el = zoneNode()
         if (!el) return false
@@ -720,7 +733,16 @@ export default function Discover(props) {
         </view>
       </view>
 
-      <view>
+      <view
+        // The Magic Remote's cursor focuses a pill, and OK then opens it (app/pointer.js).
+        onPointerChildOver={(i) => {
+          if (zone() !== 'pills') {
+            setZone('pills')
+            focusZone()
+          }
+          if (pillCur() !== i) setPillCur(i)
+        }}
+      >
         <Show when={showPills()}>
           <For each={pills()}>
             {(p) => (
