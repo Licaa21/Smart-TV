@@ -3,6 +3,7 @@ import { createSignal, onCleanup, onMount } from 'solid-js'
 import Spinner from '../../ui/components/Spinner.jsx'
 import { fontFor, uiFont } from '../../ui/text.js'
 import * as engine from '../../state/videoEngine.js'
+import { serverLogger } from '../../services/serverLogger.js'
 import { stop as stopAudio } from '../../state/audioPlayer.js'
 import * as settings from '../../state/settings.js'
 import { getStore, toast } from '../../state/store.js'
@@ -31,6 +32,24 @@ export default function Trailer(props) {
   let stopWatch = null
   let stopSkip = null
   let stopCaptions = null
+  let stopLog = null
+  // A trailer that stalls or drifts leaves nothing else in the report, so what the element says while it plays is
+  // kept, capped so a stuttering one cannot fill it.
+  const logEvents = (video) => {
+    let left = 20
+    const names = ['waiting', 'stalled', 'seeking', 'seeked', 'playing', 'pause', 'error', 'ended']
+    const report = (event) => {
+      if (left-- <= 0) return
+      const ranges = video.buffered
+      serverLogger.playback(`Trailer ${event.type}`, {
+        at: Math.round(video.currentTime * 10) / 10,
+        ready: video.readyState,
+        bufferedTo: ranges && ranges.length ? Math.round(ranges.end(ranges.length - 1) * 10) / 10 : null,
+      })
+    }
+    names.forEach((name) => video.addEventListener(name, report))
+    return () => names.forEach((name) => video.removeEventListener(name, report))
+  }
   let attempt = 0
   const leave = () => {
     if (left) return
@@ -55,6 +74,8 @@ export default function Trailer(props) {
     stopSkip = null
     if (stopCaptions) stopCaptions()
     stopCaptions = null
+    if (stopLog) stopLog()
+    stopLog = null
     if (v) v.onplaying = v.onpause = v.onwaiting = v.onended = v.onerror = null
     if (release) release()
     release = null
@@ -101,6 +122,7 @@ export default function Trailer(props) {
       run(sources, s.fallback, v.currentTime > 0 ? v.currentTime : 0, segments)
     }
     v.onerror = () => failStream('failed to play')
+    stopLog = logEvents(v)
     release = sources.attach(v, s, resumeAt, () => failStream('failed to play'))
     const p = v.play()
     if (p && p.catch) p.catch(() => {})

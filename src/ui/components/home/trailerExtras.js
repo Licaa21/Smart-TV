@@ -31,7 +31,8 @@ export const sponsorSkipTarget = (segments, time) => {
 export const skipSegments = (video, segments) => {
   if (!segments || segments.length === 0) return () => {}
   const timer = setInterval(() => {
-    if (video.paused) return
+    // Not before it plays: a jump while it is still starting leaves the sound ahead of the picture.
+    if (video.paused || video.seeking || video.readyState < 3) return
     const to = sponsorSkipTarget(segments, video.currentTime)
     if (to >= 0) video.currentTime = to
   }, SKIP_CHECK_MS)
