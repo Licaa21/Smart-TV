@@ -180,3 +180,67 @@ This project is licensed under the MPL 2.0 license. Some parts incorporate conte
    <strong>Moonfin for Smart TVs</strong> is an independent client and isn't affiliated with the Jellyfin, Emby or Silo projects or with Plex.<br>
    <a href="https://github.com/Moonfin-Client">Back to main Moonfin project</a>
 </p>
+
+---
+
+## About this fork
+
+This is a personal fork of [Moonfin for Smart TVs](https://github.com/Moonfin-Client/Smart-TV), kept by me ([Licaa21](https://github.com/Licaa21)) for my own daily use. Moonfin is made by **RadicalMuffinMan** and the Moonfin contributors, and all credit for the app belongs to them. The fork follows upstream `main`, which is the SolidTV app (solid-js drawn on a canvas), and adds the changes below on top. It is not an official build, it is not a project for everyone, and nothing here is promised to reach upstream.
+
+It is built and tested on one Samsung Q67A (2021, Tizen 6) with one Jellyfin server and Seerr. The other platforms come from the same code and are not tried by me.
+
+### Installing it, and updating
+
+- Every build is a [release](https://github.com/Licaa21/Smart-TV/releases) of its own, tagged `fork-v<x.y.z>` and kept for good, with a description of what changed and the commit ids. The version always has three numbers and goes up with the size of the work (a patch for one change or fixes, a minor for medium changes, a major for a batch). The Enact app that came before this one ended at 2.1.6, so the SolidTV line starts at **2.2.0**. The newest is always at the [latest release](https://github.com/Licaa21/Smart-TV/releases/latest), file `Moonfin_Tizen_Regular_v*_Lica_Fork_v*.wgt`.
+- The package is the regular Tizen build (never Oblong), unsigned, so [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) signs it for the TV. The first install on a TV is by hand, from that file.
+- After that the app updates itself the way upstream's sideloaded apps do: Settings shows the fork's version beside Moonfin's, and Check for Updates (and the notice at launch) offers a newer release with its notes, then Download Update and a restart. The update files on each release are signed with this fork's own key, not upstream's, and a package only trusts the key it was built with. Only a release that changes what the TV sets up at install (the permissions, the start page, the loader itself) needs a package by hand.
+- In Jellyfin's devices list the app shows as "Moonfin Lica's Fork" at the fork's version.
+
+### The plugin
+
+The Moonbase server plugin has a fork of its own, [Licaa21/Plugin](https://github.com/Licaa21/Plugin), installed from its [manifest](https://raw.githubusercontent.com/Licaa21/Plugin/refs/heads/main/manifest.json). The app has no TMDB key: the words of a Seerr title and its episodes, the online recommendations and the next air date come from TMDB through the plugin's `Moonfin/Tmdb` routes, and fall back to Seerr's own text where the plugin cannot answer. Upstream's Moonbase works with this app, but has no such routes, so those texts stay in Seerr's language. The two plugins share one id, so the setup wizard's Moonbase row installs the fork's, and only on a Jellyfin server that has none.
+
+### What I added
+
+**Playback and audio**
+- **Four direct play switches** (Quality & Decoding): Force Compatible AV1 Transcode, Play Dolby Vision Profile 7 as HDR10, Allow Files With Many Streams (lifts the 32 stream limit older Tizen sets are given) and Allow HEVC Level 5.2.
+- **Audio the TV can play:** a file that opens on a track the TV cannot decode (TrueHD first) starts on the first it can, a pick in the same codec is switched by the player, and a pick in another codec is built on the server with the video copied. A few seconds after play the app checks that the track playing is the one shown. A direct stream the server gives no address for opens as a direct play.
+- **Audio settings:** Prefer Stereo Tracks, an Audio Codec Priority list, a language and fallback of their own for anime, Remember Audio Track per Series as a switch, and Preferred Languages as a subtitle mode. The Audio and Subtitle buttons on Details show the track playback will actually start on.
+- **Long track lists:** over 12 audio or subtitle tracks, the picker shows language chips with their counts, a search and the Offset, Appearance, Download and Cancel buttons, so 95 subtitles are a few presses. Channel Up goes to that strip.
+- **Playback Info:** a button on a movie's or episode's details that runs the same start Play runs, without starting anything, and says how the file would play (green Direct Play, amber Direct Stream, red Transcoding), why, and which setting would help. OK on a note opens that setting.
+- **Standby recovery on Tizen:** playback comes back after the TV sleeps or goes to the background instead of leaving a black screen, and the app watches that progress is still reported to the server.
+- **Trailers** keep one quality, so the sound stays with the picture, and a trailer opened from Details takes the speakers from the theme song.
+
+**Subtitles and the skip prompt**
+- Subtitles (text, PGS and ASS) slide up out of the way of the controls bar and the pause description. PGS has settings of its own (size, position, opacity, brightness, a background box), and the second subtitle track's language, size, offset and color are synced.
+- **Skip Intro/Recap/Credits:** capsule, rectangle and sweep layouts with position, size and colors, and card, banner and button layouts for the Next Episode prompt. Seeking into a segment offers its prompt again with the real time left, the channel list button brings it back, and two overlapping intros from the server become one prompt.
+- **Pause While Scrubbing** lands only on OK or Play. Anything else drops the scrub.
+
+**Seerr, details and people**
+- **Seasons and episodes for a series only Seerr knows**, in every details style: a season bar over a row of episode cards, with the date, runtime and rating on each row. OK on an episode opens a popup with its still, the code and title, date, runtime and rating, the whole description, the guest stars, and the director and writers. OK on a guest star opens their page, and Back returns to the same popup and star. CH +/- step through the seasons.
+- **Actor pages:** the fork's Popularity sort (the default, with repeated roles grouped), a backdrop from the title the person is best known for, a biography from the server, else Wikipedia in the app's language, else TMDB's through Seerr, and a Known For row in Spotlight. An Actor Page Layout setting (Spotlight by default, or Same as Details Screen, Classic, Modern, Nouveau). A person opened from the player has no navigation bar, and Back returns to the player at the same place, with the same tracks and still paused if it was.
+- **Anime marker pills** at the end of the year line in every details style, and on episode stills and library, favorites and search cards.
+- **Details:** a Rate button that is always the thumb, a trailer button on library titles that Seerr knows a trailer for, and the backdrop behind Details read ahead for every card of Continue Watching and Next Up, so it shows at once.
+
+**Home, search and the rest**
+- **Home:** a Remember Card in Row setting, pressing Home on Home reloads the rows and the media bar, and the Guide / Channel List key moves focus between the navigation and the page. Theme music follows the card in focus and fades out under the screensaver.
+- **Search** in Home's cards and rows, with best matches first, a setting for the tab a search opens on, Smart Search with a relevance cutoff (a result must be close enough to the best one, so a small library does not fill the row with unrelated titles), and titles found by their original name.
+- **Seerr Discover, browse, genre and studio screens** are drawn with Home's cards and settings, and a genre or studio screen follows your movies (or shows) library's card, grid and sort settings.- **Calendar:** a title you already have shows the picture from your own server, not Sonarr's or Radarr's, and Ready to watch lists only what has aired, is on the server and is not watched yet.
+- **Refresh libraries:** an administrator's button in the navigation scans every library.
+- **Accent colors:** a color for each part of the app (navigation, Home, Settings, Details, Player, skip prompt, Live TV and the rest), or one for everything, with focus fills kept readable.
+- **Profile pictures** are turned the right way up, which Chromium 76 on the Q67A does not do by itself.
+- **Smart Hub:** a tile from another app opens its title in a Moonfin that is already running.
+- **Finding the server:** the local network walk also tries port 2364 and the common home subnets when the TV cannot say its own, and asks the likely ports first.
+- **Romanian:** every string has a Romanian one, translated by hand (the fork's wording wins over Weblate's where both exist). `node fork-tools/check-romanian.mjs` lists any string without one and is run after every merge from upstream.
+- **Diagnostic report:** names the build commit, why each start picked its audio track, the playback decision, held arrows and key response time, deep links and standby recovery, and is kept across restarts.
+
+Upstream's UI Scaling and its three performance levels (Auto and three) are used as they are. The fork's old Settings Size and six levels did not come with it.
+
+### Branches and updating
+
+- `main` is upstream's `main` plus this README, which is shown first on GitHub.
+- `implement` is where my own changes are written and committed.
+- `daily` is what I release from: `main` merged with `implement`, and only built from, never committed to by hand.
+- Upstream is merged into the work with `git merge upstream/main`, and what the fork keeps over upstream is written in the working notes of the branch (`CLAUDE.md`).
+- `fork-tools/` holds the fork's own scripts: `build-wgt.sh` (builds the Tizen package and publishes it as a release), `publish-wgt.sh`, `check-romanian.mjs`, `check-names.cjs` (names used and never declared, since there is no linter), `add-strings.mjs` and `port-strings.mjs` (new strings with their Romanian), and `make-real-session.cjs` (signs a test browser in to a server).
+- Checks are `node scripts/checks.mjs`. All of them pass.
