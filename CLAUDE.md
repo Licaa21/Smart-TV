@@ -126,13 +126,14 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
   using `clientIdentity`, and `vite.config.js` defining `REACT_APP_FORK_VERSION`. Check: `src/utils/forkIdentity.check.mjs`.
 - **On a merge:** keep the repository URL, the `versionOfTag` use in both `latestVersion` lines, the identity in `jellyfinApi.js` and the define.
 
-### The Moonbase row in the setup wizard (ported 2026-12-07, the install dialog is still to do)
+### The Moonbase row in the setup wizard (ported 2026-12-07)
 - **Upstream:** the last wizard step shows a Moonbase row when the ping fails for any reason, says `installed === false` or
   `settingsSyncEnabled === false`; OK on it does nothing (no install dialog yet).
 - **The fork keeps:** `src/utils/moonbaseInstall.js` with the fork's manifest and guide URL, and the row offered only on a Jellyfin
   server whose Ping says 404 or `installed: false` (`shouldOfferMoonbase`). The two plugins share one id, so upstream's install would
   take away the TMDB routes and the Smart Search tuning. Check: `moonbaseInstall.check.mjs`.
-- **On a merge:** keep the manifest URL and `shouldOfferMoonbase`, and tell the user if upstream changes the row or adds its dialog.
+- The row opens the fork's own install dialog (`SetupWizard.jsx`, `installMoonbase`), not reachable on the real server.
+- **On a merge:** keep the manifest URL, `shouldOfferMoonbase` and the dialog, and tell the user if upstream changes the row or adds its own.
 
 ### Server discovery (ported 2026-12-07)
 - **The fork keeps:** port 2364 over http (`EXTRA_PORTS`), `FALLBACK_PREFIXES` (192.168.1 and 192.168.0) when the TV cannot learn its
@@ -152,7 +153,7 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
   four in the tuning and the notes call in `buildPlaybackInfo`.
 - **Audio:** Prefer Stereo Tracks, Audio Codec Priority (editor in `screens/editors.js`, no order until one is saved), anime audio
   languages (`utils/animeAudio.js`), Remember Audio Track per Series (the title's own pick is kept when it is off), in
-  `utils/audioTrackSelection.js` and `pages/Player/initialAudio.js`. Not done: the Details and preview pick (`mediaPreviewSource.js`).
+  `utils/audioTrackSelection.js` and `pages/Player/initialAudio.js`; the Details and preview picks follow them (`pickPreviewAudioIndex`).
 - **Long track lists:** language chips, Search and Channel keys in the track pickers (`utils/trackFilter.js`, `TrackModal.jsx`, lab `tracks`),
   from 12 tracks; Search opens the TV keyboard.
 - **Standby recovery and reporting watch (Tizen):** `pages/Player/standbyRecovery.js` (reload with retries, a key press tries at once, dropped
@@ -163,7 +164,6 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
   language, size, offset and color are synced.
 - **Skip prompt:** a jump (over 3 s forward or 1 s back) offers the segment again unless it was just skipped, and Next Up again near the end; the
   channel list button brings the prompt back (`popups.js` `reoffer`, `skipped`). Pause While Scrubbing drops a held scrub when the controls close.
-  Not ported yet (goes with the accent work): the skip prompt editor and look.
 - **Report lines:** "Arrow held" and "Move timing" (`utils/arrowWatch.js`, registered in `index.jsx`); there is no list slide in the canvas app, so
   no `listMoves`.
 - **On a merge:** keep all of the above and run `node scripts/checks.mjs` (the same 10 checks fail as on untouched upstream).
@@ -182,7 +182,7 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
   (`navEntries.js`); `appControlRequest.js` and `platform/tizen/smarthub.js`; Calendar server art first and Ready to watch leaves out what is watched.
   Each has a `*.check.mjs`. The admin-only `getServerConfiguration` is `quiet403` so a 403 does not run the access check.
 - **Romanian ș/ț:** the SDF atlas has the cedilla ş ţ and not the comma-below ș ț, so the Romanian strings take the cedilla letters when they load (`services/i18n.js` `toCedilla`). Server text keeps its own letters (canvas fallback). **On a merge:** keep it; a new atlas with ș ț would make it unnecessary.
-- **Taken from upstream (the user said yes):** Library (Sort & Filter popup, no Refresh), Seerr Discover with its light studio logos, Seerr browse and Genre browse. Home's studio and network tiles use the same TMDB duotone filter (`seerrHomeRows.js`).
+- **Taken from upstream (the user said yes):** the studio and network logos drawn light (TMDB duotone), on Home too (`seerrHomeRows.js`). Library, Seerr Discover, Seerr browse and Genre browse were first taken as they were and then changed to match the old app, see "Screens and cards" below.
 - **Also ported:** CH +/- seasons and hint in the episode browser, the Seerr trailer for library titles with none (`loadSeerrTrailers`), Back from a person returns to the player, `autoLoginBehavior` synced, the audio pick of card previews and Details (`pickPreviewAudioIndex` with `audioSettingsForItem`), the Moonbase dialog of the setup wizard (`SetupWizard.jsx`, `installMoonbase`).
 
 ### Anime marker pills (ported 2026-12-08)
@@ -203,3 +203,32 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
 - Auto Login follows the plugin's default and the profile (`autoLoginBehavior` in `SYNCABLE_KEYS`).
 - Search: the Seerr tab is rows (Most relevant, Movies, TV Shows; `seerrSections` in `utils/titleRank.js`, `inRows` in
   `Search.jsx`), where upstream draws a flat grid. A search set to open on Seerr leaves a viewer already in the results.
+
+### Screens and cards (ported 2026-12-08 and 12-09)
+- **Cards everywhere are Home's** and follow Home's settings: Search (every tab but Games is a stack of Home's rows), Seerr Discover
+  (posters whatever the Image Type, as the old screen did), and similar, recommended, filmography and collection cards on the details
+  styles that had them (Nouveau's collection rails keep Nouveau's card).
+- **Genre and studio screens** (Library in genre or studio mode, and GenreBrowse) follow the movies library (shows for series only) and
+  offer only the filters that fit. They no longer keep filters. GenreBrowse scrolls by whole rows and does not write its sort back.
+- **Seerr browse** is built in the Library's frame with the shared Sort & Filter and Display dialogs and a name search; the status chips are
+  a filter and the A to Z bar is gone (the user's choices).
+- **Backdrop** is asked once focus rests, leaves while focus keeps moving, and the details backdrop of Continue Watching and Next Up is read
+  ahead (`ui/components/home/detailsWarm.js`).
+- **On a merge:** keep the fork's versions of these screens and tell the user what upstream changed in them.
+
+### Also ported (2026-12-09)
+- Audio checked after play and put right by the server (Tizen; `pages/Player/audioCheck.js`, `checkAudio` in `Player.jsx`,
+  `refuseVideoReencode`), the refused HLS playlist in the report (`utils/hlsManifestProbe.js`).
+- The administrator's Refresh all libraries button (`ui/components/nav/libraryRefresh.js`; sidebar and top bar styles only).
+- Previous steps over a season with nothing playable; ASS tracks offer only Size; the Seerr episode popup lists director and writers.
+- Samsung's Guide, Channel List and Previous Channel move between the navigation and the page, or return to the player or the episode
+  popup (`App.jsx`, `router.backTo`); other platforms keep upstream's Live TV and Recordings. A person opened from the player has no
+  navigation and Back returns to the same place, tracks and pause.
+- A Seerr person's credits by popularity with roles grouped, on the known-for backdrop.
+- Seerr status pill sized like its neighbours; theme song out under the screensaver; trailers keep one quality (`pickTrailerLevel`);
+  Auto performance reads Samsung's user agent (`utils/perfTier.js`); seasonal particles follow Density alone.
+- Settings screen titles at the left edge; the watched check and unplayed count follow the surface accent (`onMark` in `ui/theme.js`); the
+  Achievements rank header takes the picked accent; Incomplete badge on library cards.
+- **Not ported, waiting for the user:** Settings Size (upstream has UI Scaling), the six performance levels (this app has three), a backdrop
+  on library person pages (upstream's page was kept).
+- `node fork-tools/check-names.cjs` lists names used and never declared (there is no linter); it must print "0 unresolved".
