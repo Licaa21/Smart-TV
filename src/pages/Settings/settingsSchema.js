@@ -75,6 +75,7 @@ import {
 	getOverlayColorOptions,
 	getPassthroughModeOptions,
 	getPerformanceModeOptions,
+	getRenderQualityOptions,
 	getPersonalRatingStyleOptions,
 	getPersonalRatingIntervalOptions,
 	getPlaybackTimeDisplayOptions,
@@ -477,6 +478,7 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.TOGGLE, key: 'exitConfirmation', label: () => $L('Confirm Exit'), desc: () => $L('Show confirmation before exiting'), icon: 'exit_to_app'},
 					{kind: KIND.SECTION, id: 'performance', label: () => $L('Performance')},
 					{kind: KIND.OPTION, key: 'performanceMode', label: () => $L('Performance'), options: getPerformanceModeOptions, fallback: () => $L('Auto'), icon: 'speed_outlined'},
+					{kind: KIND.OPTION, key: 'renderQuality', label: () => $L('Render Quality'), desc: () => $L('Draws the app at a lower resolution so it runs smoother on slower TVs. Applies after restarting Moonfin.'), options: getRenderQualityOptions, fallback: () => $L('720p (Smoothest)'), icon: 'high_quality'},
 					{
 						kind: KIND.TOGGLE,
 						key: 'smoothScrollingChoice',
