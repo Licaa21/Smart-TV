@@ -321,6 +321,9 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
 - **The 2.2.1 report from the TV:** Frame timing windows of 15 s had 8.6, 7.0, 3.9 and 2.7 s in long tasks (worst frame 1.3 to 1.65 s) while Home loaded, key presses
   took 150 to 430 ms to first move (16 ms once loading had settled), the server answered in 100 to 250 ms, no warnings. A desktop profile showed little script work
   (0.5 s in 14 s at 4x slower), so the cost is probably graphics. **Render Quality** (`renderQuality` setting, `utils/renderQuality.js`, row under Performance; default
-  `720`, read once at launch, the canvas draws at that height and the TV scales it) is the next try; keep the default only if Frame timing and the feel improve.
+  `1080`, read once at launch, the canvas draws at that height and the TV scales it) was tried at 720 in 2.2.2: the user found it ugly and the lag was the same, so the
+  default is back to 1080 (the row stays). **A/B on the PC (CPU slowed 6x, same server): upstream's own code costs about the same as the fork's** (2.1 s against 2.4 s of
+  script, 9 and 10 long tasks), so the lag is not the fork's; resolution, Performance Mode and the picture upload limit did not change it. The cause is unknown; the next
+  step needs a profile from the TV itself (Developer Mode) or upstream's help. The user has not chosen yet.
 - **Not done, on purpose:** picture look-ahead and image workers (`boundsMargin`, `numImageWorkers` in `index.jsx`). Menus without pictures lag
   too, so it would be a guess; do it only if the timing lines point at pictures. Upstream's Samsung Auto tier is "low", the fork's is "mid" (Performance Mode did not help).
