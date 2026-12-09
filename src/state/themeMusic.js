@@ -18,6 +18,12 @@ const FADE_MS = 2000
 const STEP_MS = 50
 
 let el = null
+// The song's output goes through a Web Audio gain node, since a TV's media element can ignore its own volume
+// and then neither the fade nor the Theme Music Volume would do anything. A server that doesn't allow the
+// request across origins (Web Audio needs that) gets the plain element from then on.
+let ctx = null
+let gain = null
+let corsFailed = false
 let gen = 0
 let fadeTimer = null
 // The page that asked, the title the song belongs to and what it was asked with, for coming back
@@ -30,8 +36,71 @@ const element = () => {
   if (el) return el
   el = document.createElement('audio')
   el.style.display = 'none'
+  el.addEventListener('error', onError)
   document.body.appendChild(el)
   return el
+}
+
+// A context that won't run would make the song silent. Before the first key press the engine may leave resume()
+// pending, hence the wait is cut short (and tried again with the next song).
+const awake = async () => {
+  if (ctx.state !== 'running') await Promise.race([ctx.resume(), new Promise((done) => setTimeout(done, 300))])
+  return ctx.state === 'running'
+}
+
+// Sets the element's output up through a gain node (once per element), or leaves it plain. Gives the element to use:
+// one already routed through a context that has stopped is left and a plain one takes its place.
+const route = async (a) => {
+  gain = a.gainNode || null
+  if (gain) {
+    if (await awake()) {
+      a.crossOrigin = 'anonymous'
+      return a
+    }
+    a.remove()
+    el = null
+    gain = null
+    return element()
+  }
+  if (corsFailed) return a
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext
+    if (!Ctx) return a
+    if (!ctx) ctx = new Ctx()
+    if (!(await awake())) return a
+    const node = ctx.createGain()
+    a.crossOrigin = 'anonymous'
+    ctx.createMediaElementSource(a).connect(node)
+    node.connect(ctx.destination)
+    a.gainNode = node
+    gain = node
+  } catch (e) {
+    a.removeAttribute('crossorigin')
+    console.warn('[themeMusic] no Web Audio', e && e.message)
+  }
+  return a
+}
+
+const getVol = () => (gain ? gain.gain.value : el.volume)
+const setVol = (v) => {
+  if (gain) gain.gain.value = v
+  else el.volume = v
+}
+
+// A song that fails to load with the cross-origin request goes again on a plain element.
+function onError() {
+  if (!el || !el.gainNode || corsFailed) return
+  // Only a song that was asked for and was refused as unsupported (what a blocked cross-origin load reports), not
+  // the element being emptied or a network error.
+  if (!el.getAttribute('src') || (el.error && el.error.code !== 4)) return
+  corsFailed = true
+  console.warn('[themeMusic] the server refused the cross-origin request, playing without the fade')
+  const again = owner && asked ? { who: owner, ...asked } : null
+  silence()
+  el.remove()
+  el = null
+  gain = null
+  if (again) playThemeMusic(again.who, again.item, again.server)
 }
 
 const target = () => Math.max(0, Math.min(100, Number(settings.get('themeMusicVolume')) || 0)) / 100
@@ -39,12 +108,12 @@ const target = () => Math.max(0, Math.min(100, Number(settings.get('themeMusicVo
 // From the volume it's at now, so a fade out that's turned around carries on from there.
 const fadeTo = (to, then) => {
   clearInterval(fadeTimer)
-  const from = el.volume
+  const from = getVol()
   const steps = FADE_MS / STEP_MS
   let step = 0
   fadeTimer = setInterval(() => {
     step++
-    el.volume = Math.max(0, Math.min(1, from + ((to - from) * step) / steps))
+    setVol(Math.max(0, Math.min(1, from + ((to - from) * step) / steps)))
     if (step < steps) return
     clearInterval(fadeTimer)
     fadeTimer = null
@@ -97,9 +166,10 @@ export const playThemeMusic = async (who, item, server) => {
     const song = songs[Math.floor(Math.random() * songs.length)]
     const url = await songUrl(api, server || item, (res && res.OwnerId) || id, song.Id)
     if (my !== gen || !url) return
-    const a = element()
+    const a = await route(element())
+    if (my !== gen) return
     a.loop = settings.get('themeMusicLoop') !== false
-    a.volume = 0
+    setVol(0)
     a.src = url
     const started = a.play()
     if (started && started.catch) started.catch(() => {})

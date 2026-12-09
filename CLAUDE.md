@@ -303,3 +303,17 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
 - **Taken from upstream with the fork's change on top:** `Favorites.jsx` (`onMark`), the person filmography requests (the fork's `ProviderIds` and upstream's `EnableTotalRecordCount=false`), `editors.js` (`layoutKeys(kind, ctx)` with the audio codec editor first), the NouveauRail media titles view with pointer props, `Details.jsx` (Marquee's `holderOf(tg).tracks` for Playback Info too).
 - **Upstream's player logging now lives in `videoEngine.js` itself** (`serverLogger`), so the fork's `audioNote` event for "no matching AVPlay track" was dropped to avoid a double line; the other `audioNote` emits stay.
 - **Person pages (the user decides):** upstream's only change there was the filmography read without a total count and requests from details and person pages jumping Home's queue. Both are taken; the fork's pages are unchanged.
+
+### After the first TV test of 2.2.0 (2026-12-09; none of it tried on the TV)
+- **The user's report:** the app loads hard, every menu (Settings too) and the cards show things loading one by one, even on Performance Mode, the
+  old 2.1.6 felt instant on the same TV; the player's controls lag a little as they rise; theme music has no fade anywhere.
+- **Pause screen** (`ui/components/player/PauseInfo.jsx`; `Player.jsx` builds `pauseInfo`): the series logo (the controls' own, cropped to its ink; the
+  title in text when it has none), for an episode the "S1 E2 · episode name" line, then the description. No "PAUSED" label (the user's choice).
+  Upstream draws the label, the series name and the overview. **On a merge:** keep the component and the `<PauseInfo>` line.
+- **Theme music fade** (`state/themeMusic.js`, check `themeMusic.check.mjs`): the song goes through a Web Audio gain node, since the TV's audio
+  element probably ignores its own volume (the fade was in the code and was not heard). A context that will not run, or a server that refuses
+  the cross-origin request (Jellyfin allows it), gives the plain element as before. **On a merge:** keep `route`, `getVol`, `setVol`, `onError`.
+- **Frame timing and Boot timing** report lines (`utils/frameWatch.js`, check; `index.jsx`): one line per 15 s of use that had a frame over 100 ms or a
+  long task, and one line at launch. They are for finding where the lag is: ask for the report from a laggy session.
+- **Not done, on purpose:** picture look-ahead and image workers (`boundsMargin`, `numImageWorkers` in `index.jsx`). Menus without pictures lag
+  too, so it would be a guess; do it only if the timing lines point at pictures. Upstream's Samsung Auto tier is "low", the fork's is "mid" (Performance Mode did not help).
