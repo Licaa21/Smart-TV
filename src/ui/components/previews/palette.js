@@ -48,6 +48,7 @@ export const previewPalette = (s, surface) => {
     scrim: lc(c.scrim),
     badgeWatched: lc(c.badgeWatched),
     onBadge: lc(c.onBadge),
+    onMark: lc(c.onMark || c.onBadge),
     onSurfaceA: (a) => withAlpha(c.onSurface, a),
     accentA: (a) => withAlpha(c.accent, a),
     scrimA: (a) => withAlpha(c.scrim, a),

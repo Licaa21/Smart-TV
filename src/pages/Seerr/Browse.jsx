@@ -201,7 +201,7 @@ export default function Browse(props) {
       st.opts = {
         cellW: m.tileW, cellH: m.tileH, padX: m.padX, padY: m.padY, cardW: m.cardW, cardH: m.cardH, posterH: m.posterH,
         showText: text, ms: focusMs(200), slide: slideMs(200), artBg: t.os(0.05), mutedIcon: t.os(0.3), favY: 8,
-        boldFont: uiFont('bold'), watchedBg: t.badgeWatched, onBadge: t.onBadge, loadingBg: t.os(0.07),
+        boldFont: uiFont('bold'), watchedBg: t.badgeWatched, onBadge: t.onBadge, onMark: t.onMark, loadingBg: t.os(0.07),
         titleColor: t.onSurface, subColor: t.accentTitles ? t.accentSecondary : t.os(0.6),
         ...(t.edgeGlow ? { glow: { color: shadowColor(t.accentA(0.35)), x: 0, y: 0, blur: 12, spread: 0 } } : {}),
       }

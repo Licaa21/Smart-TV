@@ -100,6 +100,10 @@ export const withAccents = (base, s, surface) => {
     colors.buttonActive = keepAlpha(colors.buttonActive, rgb)
     colors.rangeProgress = keepAlpha(colors.rangeProgress, rgb)
     colors.onAccent = ink(accent, colors.onAccent)
+    // The watched check and the unplayed count are marks of the surface too, with an ink that reads on the pick.
+    colors.badgeWatched = accent
+    colors.badgeUnplayed = accent
+    colors.onMark = colors.onAccent
   }
   if (focus) {
     const fill = normalizeHexColor(focus, 'accent')
@@ -199,6 +203,8 @@ const build = (s, surface) => {
     seekbarBuffered: lc(c.seekbarBuffered),
     badgeBackground: lc(c.badgeBackground),
     onBadge: lc(c.onBadge),
+    // The ink on a watched or unplayed mark.
+    onMark: lc(c.onMark || c.onBadge),
     badgeUnplayed: lc(c.badgeUnplayed),
     badgeWatched: lc(c.badgeWatched),
     recordingActive: lc(c.recordingActive),

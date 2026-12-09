@@ -232,7 +232,7 @@ export default function GenreBrowse(props) {
       st.opts = {
         cellW: m.tileW, cellH: m.tileH, padX: m.padX, padY: m.padY, cardW: m.cardW, cardH: m.cardH, posterH: m.posterH,
         showText: my.showText, ms: focusMs(200), slide: slideMs(200), artBg: t.os(0.05), mutedIcon: t.os(0.3), favY: 8,
-        boldFont: uiFont('bold'), watchedBg: t.badgeWatched, onBadge: t.onBadge, loadingBg: t.os(0.07),
+        boldFont: uiFont('bold'), watchedBg: t.badgeWatched, onBadge: t.onBadge, onMark: t.onMark, loadingBg: t.os(0.07),
         titleColor: t.onSurface, subColor: t.os(0.6),
       }
       // Cards are made once per title and kept, since a page landing rebuilds the whole list.

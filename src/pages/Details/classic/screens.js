@@ -49,7 +49,7 @@ const sidePoster = (out, d, x, y, h, t) => {
   img(out, { k: 'poster', x, y, w: 220, h, r: 10, src: d.posterUrl })
   const ud = d.item.UserData || {}
   if (ud.IsFavorite) badgeDot(out, 'posterFav', x + 8, y + 8, 30, t.recordingActive, 'icons/cls_heart.webp', 16, t.onBadge)
-  if (ud.Played) badgeDot(out, 'posterWatched', x + 220 - 8 - 30, y + 8, 30, t.badgeWatched, 'icons/cls_check_compact.webp', 16, t.onBadge)
+  if (ud.Played) badgeDot(out, 'posterWatched', x + 220 - 8 - 30, y + 8, 30, t.badgeWatched, 'icons/cls_check_compact.webp', 16, t.onMark || t.onBadge)
 }
 const posterH = (it) => (it.PrimaryImageAspectRatio ? 220 / it.PrimaryImageAspectRatio : it.Type === 'Playlist' ? 220 : 330)
 

@@ -55,7 +55,7 @@ export default function EpisodeCard(props) {
           width={m().tick}
           height={m().tick}
           src="icons/d/watched.webp"
-          color={t().onBadge}
+          color={t().onMark || t().onBadge}
         />
       </view>
       <StillLabels

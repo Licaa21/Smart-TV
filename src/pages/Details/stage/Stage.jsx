@@ -228,7 +228,7 @@ export default function Stage(props) {
       }
       if (ud.Played) {
         out.rects.push({ k: 'seen', x: L + POSTER_W - 53, y: PAD_TOP + 10, w: 43, h: 43, r: 21.5, color: t.badgeWatched || '#00a4dce6', bw: 1.5, bc: onBadge })
-        out.imgs.push({ k: 'seenI', x: L + POSTER_W - 53 + 8.5, y: PAD_TOP + 18.5, w: 26, h: 26, src: 'icons/d/watched.webp', color: onBadge })
+        out.imgs.push({ k: 'seenI', x: L + POSTER_W - 53 + 8.5, y: PAD_TOP + 18.5, w: 26, h: 26, src: 'icons/d/watched.webp', color: t.onMark || onBadge })
       }
       const progress = ud.PlayedPercentage || 0
       if (progress > 0 && progress < 100) {

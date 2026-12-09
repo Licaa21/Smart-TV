@@ -51,7 +51,7 @@ const rightBadge = (e, w, t) => {
   }
   if (e.missing) return { show: 1, x: w - 39, y: 7, w: 32, r: 16, fill: '#6366f1ff', bw: 0, ring: '#00000000', ix: 3, iy: 3, iw: 26, src: 'icons/nav_seerr.webp', ink: '#ffffffff' }
   if (e.played) {
-    return { show: 1, x: w - 47, y: 10, w: 37, r: 18.5, fill: t.badgeWatched || '#00a4dce6', bw: 1.5, ring: t.onBadge || '#ffffffff', ix: 7.5, iy: 7.5, iw: 22, src: 'icons/d/watched.webp', ink: t.onBadge || '#ffffffff' }
+    return { show: 1, x: w - 47, y: 10, w: 37, r: 18.5, fill: t.badgeWatched || '#00a4dce6', bw: 1.5, ring: t.onBadge || '#ffffffff', ix: 7.5, iy: 7.5, iw: 22, src: 'icons/d/watched.webp', ink: t.onMark || t.onBadge || '#ffffffff' }
   }
   return OFF
 }

@@ -376,7 +376,7 @@ export default function TabCells(props) {
                   <view height={5} width={260 * at(k).progress} color={theme().onSurface} />
                 </view>
                 <view alpha={at(k).played ? 1 : 0} x={220} y={8} width={32} height={32} borderRadius={16} color={t().badgeWatched}>
-                  <view x={6} y={6} width={20} height={20} src="icons/d/watched.webp" color={t().onBadge} />
+                  <view x={6} y={6} width={20} height={20} src="icons/d/watched.webp" color={t().onMark || t().onBadge} />
                 </view>
                 <StillLabels w={260} h={at(k).thumbH} item={at(k).item} topRight={at(k).played ? 46 : 8} />
               </view>

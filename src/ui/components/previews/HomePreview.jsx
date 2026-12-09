@@ -348,8 +348,8 @@ export default function HomePreview(props) {
                   const bd = badges.item(k)
                   return (
                     <view x={bd().x} y={bd().y} width={bd().w} height={bd().h} borderRadius={bd().h / 2} color={t().badgeWatched} border={{ width: 1, color: hex(t().onBadge) }}>
-                      <view alpha={bd().check ? 1 : 0} x={1.5} y={1.5} width={9} height={9} src="icons/preview/check.webp" color={t().onBadge} />
-                      <text fontFamily={semi} fontSize={9} lineHeight={12} x={5} y={1} color={t().onBadge}>
+                      <view alpha={bd().check ? 1 : 0} x={1.5} y={1.5} width={9} height={9} src="icons/preview/check.webp" color={t().onMark} />
+                      <text fontFamily={semi} fontSize={9} lineHeight={12} x={5} y={1} color={t().onMark}>
                         {bd().text}
                       </text>
                     </view>

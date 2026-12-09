@@ -65,6 +65,7 @@ export const homeLook = (s) => {
     unplayed: t.badgeUnplayed,
     fav: t.recordingActive,
     onBadge: t.onBadge,
+    onMark: t.onMark,
     surface: t.surface,
     os08: t.os(0.08),
     secondaryInk: t.os(0.6),

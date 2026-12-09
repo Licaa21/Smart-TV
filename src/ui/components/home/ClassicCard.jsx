@@ -206,7 +206,7 @@ export default function ClassicCard(props) {
             border={{ width: 1, color: hex(L().onBadge) }}
             shadow={BADGE_SHADOW}
           >
-            <view x={6.5} y={6.5} width={15} height={15} src="icons/watched_check.webp" color={L().onBadge} />
+            <view x={6.5} y={6.5} width={15} height={15} src="icons/watched_check.webp" color={L().onMark} />
           </view>
         </Show>
         <Show when={c().fav}>
@@ -272,7 +272,7 @@ export default function ClassicCard(props) {
           color={L().unplayed}
           border={{ width: 1.5, color: hex(L().onBadge) }}
         >
-          <text x={countW() / 2} y={3.5} mountX={0.5} fontFamily={countFont} fontSize={20} lineHeight={28} color={L().onBadge}>
+          <text x={countW() / 2} y={3.5} mountX={0.5} fontFamily={countFont} fontSize={20} lineHeight={28} color={L().onMark}>
             {c().count}
           </text>
         </view>

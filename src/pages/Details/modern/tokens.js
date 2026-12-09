@@ -19,6 +19,7 @@ export const detailTokens = () => {
     onButtonFocused: t.onButtonFocused,
     badgeWatched: t.badgeWatched,
     onBadge: t.onBadge,
+    onMark: t.onMark,
     scrimA: (a) => withAlpha(t.scrim, a),
     surfaceA: (a) => withAlpha(t.surface, a),
     accentA: (a) => withAlpha(t.accent, a),

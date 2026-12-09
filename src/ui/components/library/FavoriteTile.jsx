@@ -52,7 +52,7 @@ export default function FavoriteTile(props) {
       <view width={bw()} height={bh()} borderRadius={r()} color={CLEAR} border={{ width: 3, color: hex(theme().focus) }} alpha={props.focused && c().image ? 1 : 0} transition={tx({ alpha: ease() })} />
       <view>
         <Show when={c().played}>
-          <Disc x={o().cardW - 36} y={8} fill={o().watchedBg} icon="icons/lib_check.webp" ink={o().onBadge} />
+          <Disc x={o().cardW - 36} y={8} fill={o().watchedBg} icon="icons/lib_check.webp" ink={o().onMark} />
         </Show>
       </view>
       <StillLabels anime w={bw()} h={bh()} item={c().raw} scale={0.85} top={c().server ? 40 : 8} topRight={c().played ? 40 : 8} />

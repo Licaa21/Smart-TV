@@ -219,7 +219,7 @@ export default function ClassicRow(props) {
         <view alpha={c().img ? 1 : 0} x={3} y={3} width={218} height={326} borderRadius={sq(9)} src={c().img || undefined} textureOptions={COVER} />
         <view width={224} height={332} borderRadius={sq(12)} color="#00000001" border={{ width: 3, color: hex(t().focus) }} alpha={p.on ? 1 : 0} />
         <view alpha={c().played ? 1 : 0} x={185} y={3 + c().markY} width={28} height={28} borderRadius={14} color={t().badgeWatched}>
-          <view x={6} y={6} width={16} height={16} src="icons/cls_check.webp" color={t().onBadge} />
+          <view x={6} y={6} width={16} height={16} src="icons/cls_check.webp" color={t().onMark || t().onBadge} />
         </view>
         <view alpha={c().unplayed ? 1 : 0} x={221 - 8 - c().countW} y={3 + c().markY} width={c().countW} height={26} borderRadius={13} color="#00000000" shadow={COUNT_SHADOW} />
         <view
@@ -232,7 +232,7 @@ export default function ClassicRow(props) {
           color={t().badgeUnplayed}
           border={{ width: 1.5, color: hex(t().onBadge) }}
         >
-          <text letterSpacing={sp()} y={-2} fontFamily={bold()} fontSize={14} lineHeight={30} maxWidth={c().countW || 1} contain="width" textAlign="center" color={t().onBadge}>
+          <text letterSpacing={sp()} y={-2} fontFamily={bold()} fontSize={14} lineHeight={30} maxWidth={c().countW || 1} contain="width" textAlign="center" color={t().onMark || t().onBadge}>
             {c().unplayed || ''}
           </text>
         </view>
@@ -281,7 +281,7 @@ export default function ClassicRow(props) {
   // A watched or favorite mark on a still, in the theme's badge colors.
   const Mark = (p) => (
     <view alpha={p.show ? 1 : 0} x={p.x} y={9} width={28} height={28} borderRadius={14} color={p.fill} border={p.ring ? { width: 1.5, color: hex(t().onBadge) } : undefined}>
-      <view x={6} y={6} width={16} height={16} src={p.icon} color={t().onBadge} />
+      <view x={6} y={6} width={16} height={16} src={p.icon} color={p.ink || t().onBadge} />
     </view>
   )
 
@@ -291,7 +291,7 @@ export default function ClassicRow(props) {
       <view x={c().x} width={302} height={224} pivot={0.5} transition={GROW} scale={p.on ? 1.03 : 1}>
         <view width={302} height={224} borderRadius={sq(8)} color={c().current ? t().accentA(0.08) : '#00000000'} />
         <Still c={c()} w={300} h={169} r={sq(7)} />
-        <Mark show={c().played} x={265} fill={t().badgeWatched} icon="icons/cls_check_compact.webp" />
+        <Mark show={c().played} x={265} fill={t().badgeWatched} ink={t().onMark} icon="icons/cls_check_compact.webp" />
         <Mark show={c().fav} x={9} fill={t().recordingActive} ring icon="icons/cls_heart.webp" />
         <StillLabels x={1} y={1} w={300} h={169} item={c().item} top={c().fav ? 42 : 8} topRight={c().played ? 42 : 8} />
         <text letterSpacing={sp()} x={13} y={181.5} fontFamily={bold()} fontSize={15} lineHeight={33} color={theme().os(0.5)}>
@@ -448,7 +448,7 @@ export default function ClassicRow(props) {
         <view alpha={edgeOn() ? 1 : 0} width={c().w} height={c().h} borderRadius={sq(12)} color="#00000000" shadow={edge().glow} />
         <view width={c().w} height={c().h} borderRadius={sq(12)} color={t().os(p.on ? 0.08 : 0.04)} />
         <Still c={c()} w={340} h={c().thumbH} r={0} dy={0} />
-        <Mark show={c().played} x={305} fill={t().badgeWatched} icon="icons/cls_check.webp" />
+        <Mark show={c().played} x={305} fill={t().badgeWatched} ink={t().onMark} icon="icons/cls_check.webp" />
         <Mark show={c().fav} x={9} fill={t().recordingActive} ring icon="icons/cls_heart.webp" />
         <StillLabels x={1} y={1} w={340} h={c().thumbH} item={c().item} top={c().fav ? 42 : 8} topRight={c().played ? 42 : 8} />
         <text x={361} y={2.5} fontFamily={bold()} fontSize={16} lineHeight={33} letterSpacing={0.5} color={theme().os(0.5)}>

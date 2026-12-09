@@ -104,7 +104,7 @@ export default function LibraryTile(props) {
         </view>
         <view>
           <Show when={c().played}>
-            <Disc x={o().cardW - 36} y={8} fill={o().watchedBg} icon="icons/lib_check.webp" ink={o().onBadge} />
+            <Disc x={o().cardW - 36} y={8} fill={o().watchedBg} icon="icons/lib_check.webp" ink={o().onMark} />
           </Show>
         </view>
         <StillLabels anime w={o().cardW} h={o().posterH} item={c().raw} scale={0.85} top={c().fav ? 40 : 8} topRight={c().played ? 40 : 8} />

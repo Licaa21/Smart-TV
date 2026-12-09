@@ -373,7 +373,7 @@ export default function Favorites(props) {
       const t = theme()
       st.opts = {
         cardW: g.itemWidth - 20, posterH: m.posterHeight, ms: focusMs(200), slide: slideMs(200),
-        watchedBg: t.badgeWatched, onBadge: t.onBadge,
+        watchedBg: t.badgeWatched, onBadge: t.onBadge, onMark: t.onMark,
       }
       const server = getServerUrl()
       const items = shownItems()

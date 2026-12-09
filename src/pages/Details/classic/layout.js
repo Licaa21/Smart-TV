@@ -324,7 +324,7 @@ export const poster = (out, d, x, y, w, h, t, round = 12) => {
   else img(out, { k: 'posterPh', x: x + (w - 64) / 2, y: y + (h - 64) / 2, w: 64, h: 64, src: d.posterIcon || 'icons/d/movieOutlined.webp', color: theme().os(0.15) })
   const ud = d.item.UserData || {}
   if (ud.IsFavorite) badgeDot(out, 'posterFav', x + 8, y + 8, 30, t.recordingActive, 'icons/cls_heart.webp', 16, t.onBadge)
-  if (ud.Played) badgeDot(out, 'posterWatched', x + w - 8 - 30, y + 8, 30, t.badgeWatched, 'icons/cls_check_compact.webp', 16, t.onBadge)
+  if (ud.Played) badgeDot(out, 'posterWatched', x + w - 8 - 30, y + 8, 30, t.badgeWatched, 'icons/cls_check_compact.webp', 16, t.onMark || t.onBadge)
 }
 
 // A round mark, a 28px fill in a 1px ring. It goes in the image layer as two plain discs, since the

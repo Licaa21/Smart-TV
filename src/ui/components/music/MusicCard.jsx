@@ -86,7 +86,7 @@ export default function MusicCard(props) {
       <view>
         <Show when={props.card.played}>
           <view x={props.size - 34} y={8} width={26} height={26} borderRadius={13} color={look().t.badgeWatched} border={{ width: 1, color: hex(look().onBadge) }}>
-            <view x={5.5} y={5.5} width={15} height={15} src="icons/watched_check.webp" color={look().onBadge} />
+            <view x={5.5} y={5.5} width={15} height={15} src="icons/watched_check.webp" color={look().t.onMark} />
           </view>
         </Show>
       </view>
