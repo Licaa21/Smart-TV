@@ -10,6 +10,7 @@ import { initStorage, getFromStorage } from './services/storage.js'
 import { loadSettings } from './state/settings.js'
 import { paceArrowKeys, registerKeys } from './utils/keys.js'
 import { watchArrowHolds, watchArrowResponse } from './utils/arrowWatch.js'
+import { watchFrames } from './utils/frameWatch.js'
 import serverLogger from './services/serverLogger.js'
 import { isTizen, isWebOS, isXbox } from './platform.js'
 import { installGamepadKeys } from './platform/xbox/keys.js'
@@ -81,6 +82,8 @@ const boot = async () => {
   // What the set sent for a held arrow and how the page answered each press, for the diagnostic report.
   watchArrowHolds(window, (hold) => serverLogger.info('Navigation', 'Arrow held', hold))
   watchArrowResponse(window, (summary) => serverLogger.info('Navigation', 'Move timing', summary), 10)
+  // How smooth the page was, for the same report: slow frames and long tasks, one line per 15 s that had any.
+  watchFrames((summary) => serverLogger.info('Navigation', 'Frame timing', summary))
   // Roboto's advances are measured before the first text lays out (ui/text.js), loading meanwhile.
   const measured = measureFonts(FONTS)
   try {
@@ -100,6 +103,7 @@ const boot = async () => {
   // straight from it has no session yet, so the app always starts over.
   if (location.hash && location.hash !== '#/') history.replaceState(null, '', location.pathname + location.search)
   await measured
+  const fontsMs = Math.round(performance.now())
 
   installColorProps()
   // textShadow={{ color, x, y, blur }} on a <text> goes to the renderer's text node as it is
@@ -162,6 +166,8 @@ const boot = async () => {
   window.__moonfin = { getActivePage, getStore, auth, router, renderer, activeElement }
 
   render(() => <App />)
+  // How long the launch took to get here, in ms since the page began loading (the report's "Boot timing" line).
+  serverLogger.info('Navigation', 'Boot timing', { fontsMeasuredMs: fontsMs, renderStartedMs: Math.round(performance.now()) })
 
   // The watch party engine loads once the first screens have drawn.
   setTimeout(() => {

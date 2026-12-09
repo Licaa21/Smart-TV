@@ -25,6 +25,7 @@ import ChannelCarousel from '../../ui/components/player/ChannelCarousel.jsx'
 import LiveFailedCard from '../../ui/components/player/LiveFailedCard.jsx'
 import LiveRecordingDialog from '../../ui/components/player/LiveRecordingDialog.jsx'
 import PlayerOsd from '../../ui/components/player/PlayerOsd.jsx'
+import PauseInfo from '../../ui/components/player/PauseInfo.jsx'
 import SubtitleSearch from '../../ui/components/modals/SubtitleSearch.jsx'
 import {
   mapSubtitleStreamsFromMediaSource,
@@ -34,7 +35,7 @@ import {
   toSubtitleLanguage,
 } from '../../ui/components/modals/remoteSubtitleUtils.js'
 import { keyed } from '../../ui/components/library/pageKit.js'
-import { cssShift, fontFor, uiFont } from '../../ui/text.js'
+import { cssShift, fontFor } from '../../ui/text.js'
 import { api, getServerType, getServerUrl } from '../../services/jellyfinApi.js'
 import { getApiForItem } from '../../services/connectionPool.js'
 import * as playback from '../../services/playback.js'
@@ -177,7 +178,6 @@ const MODALS = {
   download: 'subsearch',
   record: 'record',
 }
-const TEXT_GLOW = { color: '#000000ff', x: 0, y: 0, blur: 12 }
 // Under the controls' top bar at its tallest, 207 for a logo over a title line.
 const STATS_RAISED_Y = 216
 
@@ -751,13 +751,19 @@ export default function Player(props) {
         else controls.setRow('progress')
       }
       const title = item.SeriesName || item.Name || ''
+      // An episode adds its "S1 E2 · name" line under the title's logo.
+      const episode = item.SeriesName && item.IndexNumber != null
+      const line = item.SeriesName
+        ? (episode ? `S${item.ParentIndexNumber != null ? item.ParentIndexNumber : 1} E${item.IndexNumber}${item.Name ? ' · ' : ''}` : '') + (item.Name || '')
+        : ''
       s.pauseInfo =
         settings.get('showDescriptionOnPause') && item.Overview
           ? {
-              label: $L('Paused').toUpperCase(),
-              labelFont: uiFont('bold'),
+              logo: s.osdHead && s.osdHead.logo,
               title,
               titleFont: fontFor(title, 'bold'),
+              line,
+              lineFont: fontFor(line, 'bold'),
               text: item.Overview,
               textFont: fontFor(item.Overview, 'medium'),
             }
@@ -3835,46 +3841,7 @@ export default function Player(props) {
         onOsdEdge={onOsdEdge}
       />
 
-      <view width={1920} height={1080} transition={tx({ alpha: { duration: pauseShown() ? 300 : 0, easing: 'ease' } })} alpha={pauseShown() ? 1 : 0}>
-        <view width={1920} height={1080} colorLeft="#000000d9" colorRight="#0000004d" />
-        <text
-          fontFamily={s.pauseInfo ? s.pauseInfo.labelFont : uiFont()}
-          fontSize={26}
-          lineHeight={31.2}
-          x={96}
-          y={222.5}
-          color="#ffffffff"
-          textShadow={TEXT_GLOW}
-        >
-          {s.pauseInfo ? s.pauseInfo.label : ' '}
-        </text>
-        <text
-          fontFamily={s.pauseInfo ? s.pauseInfo.titleFont : uiFont()}
-          fontSize={64}
-          lineHeight={76.8}
-          x={96}
-          y={273.2}
-          maxWidth={920}
-          maxLines={1}
-          color="#ffffffff"
-          textShadow={TEXT_GLOW}
-        >
-          {s.pauseInfo ? s.pauseInfo.title : ' '}
-        </text>
-        <text
-          fontFamily={s.pauseInfo ? s.pauseInfo.textFont : uiFont()}
-          fontSize={30}
-          lineHeight={42}
-          x={96}
-          y={363}
-          maxWidth={920}
-          maxLines={8}
-          color="#ffffffff"
-          textShadow={TEXT_GLOW}
-        >
-          {s.pauseInfo ? s.pauseInfo.text : ' '}
-        </text>
-      </view>
+      <PauseInfo info={s.pauseInfo} shown={pauseShown()} />
 
       <view>
         <Show when={s.stats && !s.loading && !s.error}>
