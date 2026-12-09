@@ -232,6 +232,7 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
   Auto performance reads Samsung's user agent (`utils/perfTier.js`); seasonal particles follow Density alone.
 - Settings screen titles at the left edge; the watched check and unplayed count follow the surface accent (`onMark` in `ui/theme.js`); the
   Achievements rank header takes the picked accent; Incomplete badge on library cards.
-- **Not ported, waiting for the user:** Settings Size (upstream has UI Scaling), the six performance levels (this app has three), a backdrop
-  on library person pages (upstream's page was kept).
+- **Not ported, the user's choice (2026-12-09):** Settings Size (upstream's UI Scaling stands in) and the six performance levels (the app
+  keeps upstream's three).
+- **Not ported, waiting for the user:** a backdrop on library person pages (upstream's page was kept).
 - `node fork-tools/check-names.cjs` lists names used and never declared (there is no linter); it must print "0 unresolved".
