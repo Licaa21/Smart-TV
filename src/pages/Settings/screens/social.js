@@ -23,6 +23,7 @@ import * as B from '../../../ui/components/settings/social/build.js'
 import { dressCard } from '../../../ui/components/settings/social/dress.js'
 import { ACH_ICON_NAMES } from '../../../ui/components/settings/social/achNames.js'
 import { theme } from '../../../ui/theme.js'
+import { effectiveAccent } from '../../../theme/accentSurfaces.js'
 
 export const SCREENS = {}
 export const CUSTOM = {}
@@ -197,7 +198,8 @@ const rankBlock = (overview) => {
   const worn = overview.cosmetics
   let rankModel = null
   if (rank) {
-    const color = parseHexColor(rank.tier.color) || theme('achievements').accent.slice(0, 7)
+    // The server's rank colour, until an accent is picked for this screen.
+    const color = (!effectiveAccent(settings.all(), 'achievements') && parseHexColor(rank.tier.color)) || theme('achievements').accent.slice(0, 7)
     const icon = achIcon(wornAvatarIcon(worn) || rank.tier.icon)
     const name = wornTitle(worn) || rank.tier.name
     rankModel = {
