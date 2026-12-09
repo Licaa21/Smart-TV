@@ -1,5 +1,8 @@
 {
+    "Actor Page Layout": "Actor Page Layout",
+    "How an actor looks when you open them.": "How an actor looks when you open them.",
     "Refresh all libraries": "Refresh all libraries",
+    "Same as Details Screen": "Same as Details Screen",
     "Search these titles...": "Search these titles...",
     "{count} streams, and this TV plays 32 in a file, so the server remuxes it. Turn this setting on to play it as it is.": "{count} streams, and this TV plays 32 in a file, so the server remuxes it. Turn this setting on to play it as it is.",
     "{count} streams, over the usual 32. It plays as it is because this setting is on.": "{count} streams, over the usual 32. It plays as it is because this setting is on.",

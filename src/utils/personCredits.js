@@ -238,6 +238,11 @@ export const knownForBackdropPath = (cast) => {
 	return credit ? (credit.backdropPath || credit.backdrop_path) : null;
 };
 
+// Actor Page Layout: an actor can be drawn in another style than the details screen's.
+export const personPageStyle = (settings, type) => (type === 'Person' && settings.personScreenStyle && settings.personScreenStyle !== 'same'
+	? settings.personScreenStyle
+	: settings.detailScreenStyle);
+
 // The library's own stand-in when Seerr names no backdrop: the best rated movie or series held here that has one.
 export const bestRatedWithBackdrop = (items) => (Array.isArray(items) ? items : [])
 	.filter((item) => (item.Type === 'Movie' || item.Type === 'Series') && item.BackdropImageTags?.length > 0)

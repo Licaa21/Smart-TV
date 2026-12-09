@@ -25,7 +25,7 @@ import { formatDuration, getBackdropId, getImageUrl, getLogoUrl } from '../../ut
 import { formatPlaybackEndsAt } from '../../utils/playbackTimeLabels.js'
 import { formatFileSize } from '../../utils/formatFileSize.js'
 import { fetchUpcomingEpisode, formatUpcomingEpisode } from '../../utils/upcomingEpisode.js'
-import { personCalendarDate, splitFilmography } from '../../utils/personCredits.js'
+import { personCalendarDate, personPageStyle, splitFilmography } from '../../utils/personCredits.js'
 import { isRatableItemType, normalizeRatingStyle, ratingIntervalsOn } from '../../utils/personalRating.js'
 import { isKidsMode, kidsModeSettings } from '../../utils/kidsMode.js'
 import { sectionVisibility } from '../../utils/detailSectionLayout.js'
@@ -173,7 +173,7 @@ export default function Details(props) {
   // Which style draws this item. Every style but Classic hands a playlist to Modern, and a style
   // with no component falls back to Modern too.
   const styleOf = (it) => {
-    const st = settings().detailScreenStyle
+    const st = personPageStyle(settings(), it && it.Type)
     // Quick Look draws its drawer only for what Stage draws, and its full page is Modern.
     if (props.quickLook) return STYLES.v8 ? 'v8' : 'v2'
     if (st === 'v8') return 'v2'
@@ -1461,6 +1461,11 @@ export default function Details(props) {
     onItemRefreshed,
     onTracksPicked,
     onSettingsChanged: paint,
+    // The other layout mounts and draws on the next tick, and takes focus after it.
+    onLayoutChanged: () => {
+      paint()
+      setTimeout(() => focusZone('actions'), 0)
+    },
     onModalClosed: () => focusZone(untrack(zone)),
     onSubtitleAdded: (item, position) => {
       m.item = item

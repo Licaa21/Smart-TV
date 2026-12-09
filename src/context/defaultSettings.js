@@ -129,6 +129,8 @@ export const defaultSettings = {
 	// The fork's defaults here are not upstream's: popularity has no upstream equivalent.
 	personPageSortOption: 'popularity',
 	personPageGroupItems: true,
+	// Actor Page Layout: 'same' follows Details Screen Style.
+	personScreenStyle: 'same',
 	customHomeRows: [],
 	recentlyReleasedSeriesType: 'series',
 	mergeRadarrSonarrCalendars: false,

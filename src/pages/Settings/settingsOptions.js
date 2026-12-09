@@ -395,6 +395,12 @@ export const getDetailScreenStyleOptions = () => [
 	{ value: 'v1', label: $L('Classic') }
 ];
 
+// The layouts that draw an actor's page themselves.
+export const getPersonScreenStyleOptions = () => [
+	{ value: 'same', label: $L('Same as Details Screen') },
+	...getDetailScreenStyleOptions().filter((o) => ['v1', 'v2', 'v3', 'v4'].includes(o.value))
+];
+
 export const getPersonalRatingStyleOptions = () => [
 	{ value: 'thumbs', label: $L('Like / dislike') },
 	{ value: 'stars', label: $L('5 stars') },

@@ -1,4 +1,5 @@
 import $L from '../../../services/i18n.js'
+import { getPersonScreenStyleOptions } from '../../../pages/Settings/settingsOptions.js'
 import { Match, Show, Switch, batch, createSignal, onCleanup, untrack } from 'solid-js'
 import OptionSheet from './OptionSheet.jsx'
 import PanelDialog, { layoutPanelDialog } from './PanelDialog.jsx'
@@ -712,12 +713,22 @@ export default function DetailModals(props) {
               ['releaseDateDesc', $L('Release Date (Descending)')],
             ].map(([id, label]) => ({ id, label, selected: id === on })),
           )
-          .concat([{ divider: true }, { header: $L('Group Contributions') }, { id: 'group', label: $L('Group multiple roles'), selected: Boolean(s.personPageGroupItems) }]),
+          .concat([{ divider: true }, { header: $L('Group Contributions') }, { id: 'group', label: $L('Group multiple roles'), selected: Boolean(s.personPageGroupItems) }])
+          .concat(
+            [{ divider: true }, { header: $L('Layout') }],
+            getPersonScreenStyleOptions().map((o) => ({ id: `layout:${o.value}`, label: o.label, selected: o.value === (s.personScreenStyle || 'same') })),
+          ),
       }
     }
     show('sheet', {
       sheet: build(),
       onPick: (id) => {
+        // Another layout is another page, so the window closes and the page takes focus.
+        if (id.startsWith('layout:')) {
+          settings.set('personScreenStyle', id.slice(7))
+          close()
+          return p.onLayoutChanged()
+        }
         if (id === 'group') settings.set('personPageGroupItems', !settings.all().personPageGroupItems)
         else settings.set('personPageSortOption', id)
         const cur = active ? active.cur() : 0

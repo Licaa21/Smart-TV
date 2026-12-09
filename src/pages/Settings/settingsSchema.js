@@ -30,6 +30,7 @@ import {
 	getControlsHideDelayOptions,
 	getDetailOriginalTitleModeOptions,
 	getDetailScreenStyleOptions,
+	getPersonScreenStyleOptions,
 	getLibraryOriginalTitleModeOptions,
 	getDetailButtonsMaxVisibleOptions,
 	getDetailsOpacityOptions,
@@ -845,6 +846,7 @@ export const SETTINGS_SCHEMA = [
 				rows: [
 					{kind: KIND.SECTION, id: 'detailsDisplay', label: () => $L('Display')},
 					{kind: KIND.OPTION, key: 'detailScreenStyle', label: () => $L('Details Screen Style'), desc: () => $L('How a movie or show looks when you open it.'), options: getDetailScreenStyleOptions, fallback: () => $L('Modern'), icon: 'movie_outlined'},
+					{kind: KIND.OPTION, key: 'personScreenStyle', label: () => $L('Actor Page Layout'), desc: () => $L('How an actor looks when you open them.'), options: getPersonScreenStyleOptions, fallback: () => $L('Same as Details Screen'), icon: 'movie_outlined'},
 					{
 						kind: KIND.OPTION,
 						key: 'personalRatingStyle',

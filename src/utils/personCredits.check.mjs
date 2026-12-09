@@ -1,6 +1,6 @@
 import '../../scripts/extensionless.mjs'
 import assert from 'node:assert/strict'
-const { bestRatedWithBackdrop, knownForBackdropPath, knownForKey, libraryRanking, rankLibraryItems, sortCredits, splitFilmography } = await import('./personCredits.js')
+const { bestRatedWithBackdrop, knownForBackdropPath, knownForKey, libraryRanking, personPageStyle, rankLibraryItems, sortCredits, splitFilmography } = await import('./personCredits.js')
 
 // The most popular come first, a title with no popularity goes last by name, the pinned title leads.
 const credit = (id, title, popularity, extra) => ({ id, title, mediaType: 'movie', posterPath: `/${id}.jpg`, popularity, ...extra })
@@ -42,4 +42,11 @@ assert.equal(bestRatedWithBackdrop([held('a', 6), held('ep', 9, 'Episode'), held
 assert.equal(bestRatedWithBackdrop([held('a', undefined)]).Id, 'a')
 assert.equal(bestRatedWithBackdrop([held('ep', 9, 'Episode')]), null)
 assert.equal(bestRatedWithBackdrop(null), null)
+// An actor's page takes its own layout when one is picked, and everything else keeps the details style.
+const styles = (personScreenStyle) => ({ detailScreenStyle: 'v9', personScreenStyle })
+assert.equal(personPageStyle(styles('v1'), 'Person'), 'v1')
+assert.equal(personPageStyle(styles('v1'), 'Movie'), 'v9')
+assert.equal(personPageStyle(styles('same'), 'Person'), 'v9')
+assert.equal(personPageStyle(styles(undefined), 'Person'), 'v9')
+assert.equal(personPageStyle(styles('v1'), undefined), 'v9')
 console.log('personCredits ok')

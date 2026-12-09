@@ -14,6 +14,7 @@ export const kidsModeNeedsPin = (settings) => Boolean(settings?.kidsPinHash);
 const KIDS_MODE_DETAILS = {
 	// The stripped back screen, which the mode always shows.
 	detailScreenStyle: 'v5',
+	personScreenStyle: 'same',
 	detailExpandedTabs: false,
 	detailShowTechnicalDetails: false,
 	// Named for hiding, so the mode turns them on to leave every video page's description out.

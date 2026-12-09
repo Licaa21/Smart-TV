@@ -242,4 +242,7 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
   Detail Buttons. Modern has the two Seerr tabs and Guest Appearances and Music Videos tabs, and no More Like This for a person.
   Spotlight without a biography puts the cards right under the buttons. Nouveau has the round photo beside the name and one Display
   button. Keep these on a merge, and tell the user when upstream changes person pages.
+- **Actor Page Layout (`personScreenStyle`, the user asked):** Same as Details Screen (default), Classic, Modern, Spotlight or Nouveau,
+  in Settings under Details Screen Style and in the actor page's Display window (`personPageStyle` in `utils/personCredits.js`). It stays
+  on the device: the plugin has no field for it. Actors only Seerr knows (`/seerr/person`) have their own page and ignore it.
 - `node fork-tools/check-names.cjs` lists names used and never declared (there is no linter); it must print "0 unresolved".

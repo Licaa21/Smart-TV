@@ -1,5 +1,8 @@
 {
+    "Actor Page Layout": "Aranjamentul paginii actorului",
+    "How an actor looks when you open them.": "Cum arată un actor când îi deschizi pagina.",
     "Refresh all libraries": "Reîmprospătează toate bibliotecile",
+    "Same as Details Screen": "La fel ca ecranul de detalii",
     "Search these titles...": "Caută în aceste titluri...",
     "{count} streams, and this TV plays 32 in a file, so the server remuxes it. Turn this setting on to play it as it is.": "{count} fluxuri, iar acest televizor redă 32 într-un fișier, așa că serverul îl remuxează. Pornește această setare ca să fie redat așa cum este.",
     "{count} streams, over the usual 32. It plays as it is because this setting is on.": "{count} fluxuri, peste cele 32 obișnuite. Este redat așa cum este pentru că această setare este pornită.",
