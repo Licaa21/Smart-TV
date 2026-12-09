@@ -94,7 +94,8 @@ export default function SeasonalTheme(props) {
   const startParticles = (stage, parent, [effect, level, tier]) => {
     const pin = window.__moonfinSeasonal
     const seed = pin && typeof pin.seed === 'number' ? pin.seed : Math.floor(Math.random() * 0x7fffffff)
-    scene = buildScene(stage, parent, buildSeasonalParticles(effect, level, seed, tier))
+    // How many fall is the viewer's own Density setting, so the performance level does not thin them out.
+    scene = buildScene(stage, parent, buildSeasonalParticles(effect, level, seed))
     clock = 0
     scene.update(0)
     if (PAUSE_TIERS.indexOf(tier) < 0) return
