@@ -17,6 +17,8 @@ const TYPES = ['Series', 'Movie', 'Season', 'Episode', 'BoxSet']
 const FADE_MS = 2000
 const STEP_MS = 50
 
+// Titles the server has no theme song for, so coming back to one doesn't ask again (cleared when the app restarts).
+const noSongs = new Set()
 let el = null
 // The song's output goes through a Web Audio gain node, since a TV's media element can ignore its own volume
 // and then neither the fade nor the Theme Music Volume would do anything. A server that doesn't allow the
@@ -151,6 +153,8 @@ export const playThemeMusic = async (who, item, server) => {
   // There's no theme song for a title the server has never heard of.
   if (!item || isSeerrOnlyItem(item) || TYPES.indexOf(item.Type) < 0) return releaseThemeMusic(who)
   const id = (item.Type === 'Episode' || item.Type === 'Season') && item.SeriesId ? item.SeriesId : item.Id
+  // The ids of Seerr's titles and the plugin's own rows (seerr-tv-1, ext-tmdb_...) aren't on the server, which answers 400.
+  if (/^(seerr-|ext-)/.test(String(id))) return releaseThemeMusic(who)
   if (id === sourceId && el && el.getAttribute('src')) {
     fadeTo(target())
     return
@@ -158,11 +162,17 @@ export const playThemeMusic = async (who, item, server) => {
   silence()
   const my = gen
   sourceId = id
+  if (noSongs.has(id)) return
   try {
     const api = getApiForItem(server || item) || activeApi
     const res = await api.getThemeSongs(id)
     const songs = (res && res.Items) || []
-    if (my !== gen || !songs.length) return
+    if (my !== gen) return
+    if (!songs.length) {
+      noSongs.add(id)
+      if (noSongs.size > 300) noSongs.delete(noSongs.values().next().value)
+      return
+    }
     const song = songs[Math.floor(Math.random() * songs.length)]
     const url = await songUrl(api, server || item, (res && res.OwnerId) || id, song.Id)
     if (my !== gen || !url) return

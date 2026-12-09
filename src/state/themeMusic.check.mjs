@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path'
 
 const src = join(dirname(fileURLToPath(import.meta.url)), '..')
 const STUBS = {
-  'services/jellyfinApi.js': `export const api = { getThemeSongs: async () => ({ OwnerId: 'a', Items: [{ Id: 's1' }] }) }
+  'services/jellyfinApi.js': `export const api = { getThemeSongs: async (id) => { globalThis.__asked.push(id); return id === 'none' ? { Items: [] } : { OwnerId: 'a', Items: [{ Id: 's1' }] } } }
     export const getApiKey = () => 'k'
     export const getServerType = () => 'jellyfin'
     export const getServerUrl = () => 'http://jf.test'
@@ -35,6 +35,7 @@ registerHooks({
   },
 })
 
+globalThis.__asked = []
 const made = []
 globalThis.document = {
   body: { appendChild() {} },
@@ -141,6 +142,20 @@ const fresh = async () => {
   assert.equal(made[1].crossOrigin, undefined)
   assert.ok(made[1].attrs.src)
   ctxState = 'running'
+  m.releaseThemeMusic('page')
+}
+
+// 5. Ids the server doesn't know are not asked about, and a title with no theme song is asked about once.
+{
+  const m = await fresh()
+  globalThis.__asked.length = 0
+  await m.playThemeMusic('page', { Id: 'seerr-tv-1', Type: 'Series' })
+  await m.playThemeMusic('page', { Id: 'ext-tmdb_trending_movie_weekly-9', Type: 'Movie' })
+  assert.deepEqual(globalThis.__asked, [])
+  await m.playThemeMusic('page', { Id: 'none', Type: 'Series' })
+  await m.playThemeMusic('page', { Id: 'none', Type: 'Series' })
+  await m.playThemeMusic('page', { Id: 'none', Type: 'Series' })
+  assert.deepEqual(globalThis.__asked, ['none'])
   m.releaseThemeMusic('page')
 }
 
