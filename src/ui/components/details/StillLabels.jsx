@@ -11,13 +11,15 @@ import IncompleteBadge from '../home/IncompleteBadge.jsx'
 // tile: the labels for `item` in a box `w` by `h`, each corner's stack starting at `top`, `topRight`,
 // `bottom` and `bottomLeft`, at `scale` with `inset` from the sides. It watches its own item and
 // redraws only when its labels do. `anime` adds the item's anime marker pill, for a still that draws
-// none of its own. `recordings` adds the Incomplete badge of a partly recorded title. `beside` ({ w, h }) is a badge in the top left corner whose line they share.
+// none of its own. `recordings` adds the Incomplete badge of a partly recorded title.
+// `beside` ({ w, h }) is a badge in the top left corner whose line they share.
 export default function StillLabels(props) {
   const [marks, setMarks] = createSignal(0)
   const bump = () => setMarks(marks() + 1)
   let watch = null
   let watchedId = null
   let watchedMark = null
+  let watchedOwn = null
   const follow = () => {
     const it = props.item
     // An item with no server of its own is the signed-in server's.
@@ -25,10 +27,13 @@ export default function StillLabels(props) {
     const id = it ? labelsIdOf(it, settings.all(), server) : ''
     const anime = it && props.anime ? animeOf(it, settings.all(), server) : null
     const mark = anime ? anime.id : ''
-    if (watch && watchedId === id && watchedMark === mark) return
+    // An Incomplete badge is the item's own, so a reused tile watches again for its new title.
+    const own = props.recordings && it ? it.Id : ''
+    if (watch && watchedId === id && watchedMark === mark && watchedOwn === own) return
     if (watch) watch.stop()
     watchedId = id
     watchedMark = mark
+    watchedOwn = own
     watch = id || anime || (it && props.recordings) ? watchMarks({ raw: it, labelsId: id, anime }, bump) : null
     bump()
   }
