@@ -12,6 +12,10 @@ import { assetUrl } from '../utils/assetUrl.js'
 // A plain object: Chrome 38's native Set won't take a string to iterate.
 const covered = {}
 for (let i = 0; i < MSDF_CHARS.length; i++) covered[MSDF_CHARS.charAt(i)] = true
+// Romanian's comma-below ș ț (Ș Ț) aren't in the atlases. The renderer lays them out as the cedilla ş ţ (Ş Ţ) that are
+// (scripts/patch-renderer.mjs, "comma-below s and t"), so text holding them still draws from the atlas, not as canvas text.
+const COMMA_BELOW = { 'ș': 'ş', 'ț': 'ţ', 'Ș': 'Ş', 'Ț': 'Ţ' }
+for (const ch in COMMA_BELOW) covered[ch] = true
 
 export const sdfSafe = (str) => {
   if (!str) return true
@@ -75,7 +79,10 @@ export const hasDisplayFace = () => !!displayFaces()
 const faceCovers = (family, str) => {
   const gaps = MSDF_GAPS[THEME_TTF[family]]
   if (!gaps || !str) return true
-  for (let i = 0; i < str.length; i++) if (gaps.indexOf(str.charAt(i)) >= 0) return false
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charAt(i)
+    if (gaps.indexOf(COMMA_BELOW[ch] || ch) >= 0) return false
+  }
   return true
 }
 const themed = (face, str) => (sdfSafe(str) && faceCovers(face, str) ? face : face + '-web')
