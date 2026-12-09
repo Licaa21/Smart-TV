@@ -60,8 +60,14 @@ export const layoutHero = (d, t) => {
   const o = out()
   // The theme's onSurface at alpha `a`, as Core's Nouveau hero draws its text, or white without tokens.
   const ink = (a, white) => (t && t.os ? t.os(a) : white)
-  const x0 = d.left
+  // A person's round photo, with the name and facts beside it.
+  const photo = d.isPerson && d.avatar
+  let x0 = photo ? d.left + 150 : d.left
   let y = d.top
+  if (photo) {
+    o.imgs.push({ k: 'avatar', x: d.left + 3, y: d.top + 3, w: 120, h: 120, r: 60, src: d.avatar })
+    o.rects.push({ k: 'avatarRing', x: d.left, y: d.top, w: 126, h: 126, r: 63, color: '#00000001', bw: 3, bc: t.focus })
+  }
   if (d.genreLine) {
     text(o, 'genres', x0, y, d.genreLine, 14.5, 'bold', ink(0.64, '#ffffffa3'), { lh: 14.5, ls: 1.7, maxw: HERO_W, ellipsis: true })
     y += 14.5 + 17
@@ -74,7 +80,7 @@ export const layoutHero = (d, t) => {
       const last = i === 1 && lines.length > 2
       text(o, `title${i}`, x0, y + i * 41.82, ln, 41, 'bold', ink(1, '#ffffffff'), { lh: 41.82, ls: -0.9, maxw: last ? HERO_W : 0, ellipsis: last })
     })
-    y += Math.min(2, lines.length) * 41.82
+    y += Math.min(2, lines.length) * 41.82 + (photo ? 8 : 0)
   } else {
     const L = d.logo
     if (d.isSeason) {
@@ -173,6 +179,14 @@ export const layoutHero = (d, t) => {
       drawAnimePills(o, 'anime', anime.anime.marker, anime.anime.audio, x0 + mx, y + line * 24.6 - overhang)
     }
     y += (line + 1) * 24.6 - 7 + overhang
+  }
+
+  // The name and facts sit level with the photo's middle, and the rest starts under it at the left edge.
+  if (photo) {
+    const down = Math.max(0, (126 - (y - d.top)) / 2)
+    o.texts.forEach((line) => (line.y += down))
+    y = Math.max(y + down, d.top + 126)
+    x0 = d.left
   }
 
   // The incomplete line, 8px under the facts.

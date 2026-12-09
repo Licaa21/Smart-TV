@@ -237,4 +237,9 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
 - A library person page stands over the backdrop of the title they are known for, else the best rated movie or series held that has
   one (`load.js` `personBackdrop`, `bestRatedWithBackdrop`; every person layout takes it from `bag.backdropUrl`, Classic's random pick
   is gone).
+- **The actor page in each layout, the user's choices (2026-12-09):** Classic has the backdrop at 60%, small tabs, and a row of 0.8-size
+  posters from the page's left edge (`mediaRowFor` takes `inset` and `scale`; the cell carries `scale` to the card), and Favorite follows
+  Detail Buttons. Modern has the two Seerr tabs and Guest Appearances and Music Videos tabs, and no More Like This for a person.
+  Spotlight without a biography puts the cards right under the buttons. Nouveau has the round photo beside the name and one Display
+  button. Keep these on a merge, and tell the user when upstream changes person pages.
 - `node fork-tools/check-names.cjs` lists names used and never declared (there is no linter); it must print "0 unresolved".

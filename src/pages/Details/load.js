@@ -46,7 +46,7 @@ export const emptyLists = () => ({
   seasons: [], episodes: [], seriesEpisodes: [], similar: [], similarLoaded: false, playListsLoaded: false, extras: [], seasonExtras: [], cast: [],
   nextUp: [], nextEpisode: null, collectionItems: [], collectionMembers: [], missingCollectionItems: [], parentCollections: [],
   similarSource: 'jellyfin', albumTracks: [], artistAlbums: [], playlistItems: [], collectionSort: DEFAULT_SORT,
-  collectionPlaylistLoading: false, episodeRatings: {}, reviews: [], personRanking: null, personBackdrop: '', seerrTrailers: [],
+  collectionPlaylistLoading: false, episodeRatings: {}, reviews: [], personRanking: null, personCredits: null, personBackdrop: '', seerrTrailers: [],
 })
 
 // An item from another server is read, with everything under it, through that server.
@@ -353,7 +353,7 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
     const personBackdrop = own
       ? getImageUrl(own._serverUrl || data._serverUrl || getServerUrl(), own.Id, 'Backdrop', { maxWidth: 1920, quality: 90 })
       : credits && credits.backdropPath ? seerrApi.getImageUrl(credits.backdropPath, 'original') : ''
-    set(credits ? { personBackdrop, personRanking: credits.ranking } : { personBackdrop })
+    set(credits ? { personBackdrop, personRanking: credits.ranking, personCredits: credits } : { personBackdrop })
   }
 }
 

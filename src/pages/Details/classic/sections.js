@@ -43,27 +43,30 @@ export const scrollRowFor = (k, kind, title, cells, gap, extra) => {
 }
 
 // Home's Classic card at Home's Poster Size.
-const mediaCell = (k, it, i, extraCard, type = 'portrait') => {
-  const { width: w, height: h } = classicCardSize(type === 'landscape' ? 'landscape' : 'portrait', extraCard.s.homeRowsPosterSize)
+const mediaCell = (k, it, i, extraCard, type = 'portrait', scale = 1) => {
+  const size = classicCardSize(type === 'landscape' ? 'landscape' : 'portrait', extraCard.s.homeRowsPosterSize)
+  const w = Math.round(size.width * scale)
+  const h = Math.round(size.height * scale)
   const card = toCard(it, type === 'landscape' ? 'landscape' : 'poster', i)
   if (!card.image && it._externalPosterUrl) card.image = it._externalPosterUrl
   const line2 = classicCard(it, i, { s: extraCard.s, cardType: type, imageType: type === 'landscape' ? 'thumb' : 'poster', plain: true }).line2
-  return { k: `${k}${i}-${it.Id || i}`, kind: 'media', idx: i, w, h: h + (line2 ? 86 : 53), cardW: w, cardH: h, cardType: type, card, item: it, seerr: !!it._seerr }
+  return { k: `${k}${i}-${it.Id || i}`, kind: 'media', idx: i, w, h: h + (line2 ? 86 : 53), cardW: w, cardH: h, scale, cardType: type, card, item: it, seerr: !!it._seerr }
 }
 
 // A media row: its own 60px inset, a 28px title, cards 24px apart in a lane that glides each
-// focused card to the start, and 30px under it that the next row's 36 doesn't swallow.
-export const mediaRowFor = (k, title, items, s, contentW, type = 'portrait') => {
-  const cells = items.map((it, i) => mediaCell(k, it, i, { s }, type))
-  let x = 60
+// focused card to the start, and 30px under it that the next row's 36 doesn't swallow. A person's
+// row takes no inset and smaller cards.
+export const mediaRowFor = (k, title, items, s, contentW, type = 'portrait', { inset = 60, scale = 1 } = {}) => {
+  const cells = items.map((it, i) => mediaCell(k, it, i, { s }, type, scale))
+  let x = inset
   cells.forEach((c) => {
     c.x = x
     x += c.w + 24
   })
   const cardH = cells.reduce((m, c) => Math.max(m, c.h), 0)
   return {
-    k, kind: 'media', title, titleSize: 28, titleX: 60, cardsY: HEADER + SCROLL_PAD, h: HEADER + SCROLL_PAD * 2 + cardH,
-    clipX: 40, clipW: contentW - 80, clipPad: SCROLL_PAD, cells, mode: 'glide', entry: 0, marginTop: 40, marginBottom: 30,
+    k, kind: 'media', title, titleSize: 28, titleX: inset, cardsY: HEADER + SCROLL_PAD, h: HEADER + SCROLL_PAD * 2 + cardH,
+    clipX: inset - SCROLL_PAD, clipW: contentW - inset - SCROLL_PAD, clipPad: SCROLL_PAD, cells, mode: 'glide', entry: 0, marginTop: 40, marginBottom: 30,
   }
 }
 

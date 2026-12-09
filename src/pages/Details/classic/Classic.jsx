@@ -578,7 +578,7 @@ export default function Classic(props) {
       />
       <view alpha={person() ? 1 : 0} width={1920} height={1080} color="#ffffffff" linearGradient={PERSON_WASH} />
       <view alpha={scrim() ? 1 : 0} width={1920} height={1080} src={scrim() || undefined} />
-      <view alpha={personBg() ? 0.4 : 0} width={1920} height={1080} src={personBg() || undefined} textureOptions={{ resizeMode: { type: 'cover' } }} />
+      <view alpha={personBg() ? 0.6 : 0} width={1920} height={1080} src={personBg() || undefined} textureOptions={{ resizeMode: { type: 'cover' } }} />
 
       <view transition={SCROLL} y={-scroll()} alpha={painted() && !props.held ? 1 : 0} width={1920} height={contentH()}>
         <view width={1920} height={contentH()}>

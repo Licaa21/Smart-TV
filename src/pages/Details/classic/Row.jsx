@@ -40,7 +40,7 @@ const DEFAULT_T = {
 }
 const NO_ROW = { k: '', cells: [], title: '', kind: 'none', mode: 'none', cardsY: 0, clipX: 0, clipW: 0, h: 0 }
 const GONE = {
-  k: '', idx: -1, x: 0, w: 0, h: 0, cardW: 0, cardH: 0, thumbH: 0, progress: 0, numW: 0, nameW: 0, nameX: 0, roleX: 0, runX: 0, rateX: 0, countW: 0, markY: 0,
+  k: '', idx: -1, x: 0, w: 0, h: 0, cardW: 0, cardH: 0, scale: 1, thumbH: 0, progress: 0, numW: 0, nameW: 0, nameX: 0, roleX: 0, runX: 0, rateX: 0, countW: 0, markY: 0,
   textW: 0, infoX: 0, infoW: 0, durX: 0, nameY: 0, ovY: 0, ctaX: 0, pills: [], pillsX: 0, pillsY: 0, name: '', item: null, dot: null,
 }
 const GONE_PILL = { k: '', x: 0, y: 0, w: 0, vw: 0, h: 0, r: 0, font: 13, tx: 0, ty: 0, fill: '#00000000', border: '#00000000', ink: '#00000000', label: '', idx: -1, grow: 1, pvx: 0, pvy: 0 }
@@ -350,7 +350,7 @@ export default function ClassicRow(props) {
     const c = () => p.c
     return (
       <view x={c().x} width={c().cardW} height={c().h}>
-        <Card card={c().card} w={c().cardW} h={c().cardH} focused={p.on} look="media" cardType={c().cardType} />
+        <Card card={c().card} w={c().cardW} h={c().cardH} focused={p.on} look="media" cardType={c().cardType} scale={c().scale} />
       </view>
     )
   }

@@ -15,7 +15,7 @@ const STUBS = {
   personCredits: stub('export const personDateLines = (a, b) => [a, b].filter(Boolean)'),
   personFavorite: stub('export const offersFavorite = () => true'),
   detailsMedia: stub('export const hidesMediaDescription = () => false'),
-  sections: stub("export const compactAnimePills = () => null; export const scrollRowFor = () => null; export const thumbEntries = () => []; export const mediaRowFor = (k, title, items, s, w, type) => ({ k, title, n: items.length, type, h: type === 'landscape' ? 300 : 400 })"),
+  sections: stub("export const compactAnimePills = () => null; export const scrollRowFor = () => null; export const thumbEntries = () => []; export const mediaRowFor = (k, title, items, s, w, type, look) => ({ k, title, n: items.length, type, look, h: type === 'landscape' ? 300 : 400 })"),
   i18n: stub("export default (s) => s; export const currentLocale = () => 'en'"),
   actions: stub('export const classicActions = () => ({ buttons: [], behind: [] })'),
 }
@@ -79,4 +79,12 @@ for (const [focus, ink] of [['#ffffffff', '#000000de'], ['#ffcd75ff', '#000000de
 // The action pills take the accent when focused and the text color for their labels.
 const pills = paintPerson({ ...comp(0), tokens: { ...NEON, focus: '#ffd400ff' } }, d).pillsA
 assert.ok(pills.length && pills.every((x) => x.bdOn === NEON.accent && x.ink === NEON.onSurface && x.inkOn === NEON.onSurface), 'action pills')
+// Favorite follows the Detail Buttons setting. The tabs are no bigger than the buttons, and the row starts at the page's left
+// edge with smaller posters, so it fits under them.
+const ids = (settings) => paintPerson(comp(0), { ...d, settings }).pillsA.map((p) => p.id)
+assert.deepEqual(ids({}), ['favorite', 'personDisplay'])
+assert.deepEqual(ids({ hiddenDetailButtonsTv: ['favorite'] }), ['personDisplay'])
+const page = paintPerson(comp(0), d)
+assert.ok(page.pillsB.every((x) => x.h <= 44 && x.size <= 22), 'small tabs')
+assert.deepEqual(page.rows[0].look, { inset: 0, scale: 0.8 })
 console.log('person ok')

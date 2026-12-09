@@ -151,8 +151,7 @@ const seasonEndsAt = (episodes, s) => {
 
 // One worded button leads (Resume where there's somewhere to resume from, else Play), then
 // circles, with Restart joining them after a resume. Past three circles only two stay out and the
-// rest go behind More Actions, unless Action Buttons on Screen says otherwise. A person's Display
-// sits beside the heart, outside the arranged set, and the catalog's own Display stays too.
+// rest go behind More Actions, unless Action Buttons on Screen says otherwise.
 const nouveauButtons = (p) => {
   const s = p.settings
   const it = p.item
@@ -165,10 +164,6 @@ const nouveauButtons = (p) => {
   const rest = splitSlots(
     isKidsMode(s) ? kidsModeButtons(offered, true) : arrange(offered, { order: s[DETAIL_ORDER_KEY], hidden: s[DETAIL_HIDDEN_KEY] }),
   )
-  if (isPerson) {
-    const at = rest.findIndex((b) => b.id === 'favorite') + 1
-    rest.splice(at, 0, { id: 'personDisplayRow', icon: 'tune', label: $L('Display') })
-  }
   const showsResume = !p.seerrOnly && !isPerson && !isBook && Boolean(it.UserData && it.UserData.PlaybackPositionTicks > 0)
   const showsPlay = !p.seerrOnly && !isPerson && (isBook ? p.isReadableBook : true)
   let lead = null
@@ -181,9 +176,8 @@ const nouveauButtons = (p) => {
   return { buttons, overflow: split.overflow }
 }
 
-// What a Nouveau button asks the page to run: Restart plays from the start, and the person's own
-// Display opens the same sheet as the catalog's.
-const actionOf = (id) => (id === 'restart' ? 'play' : id === 'personDisplayRow' ? 'personDisplay' : id)
+// What a Nouveau button asks the page to run: Restart plays from the start.
+const actionOf = (id) => (id === 'restart' ? 'play' : id)
 
 // The footer's focusable pieces with their resting and focused looks: a studio pill, Seerr's
 // Genres and Tags chip (which grows rather than takes a ring), the facts card and the Retry link.
@@ -385,6 +379,7 @@ export default function Nouveau(props) {
         logo,
         isSeason,
         isPerson,
+        avatar: isPerson ? d.posterUrl : '',
         name: formatInlineTitle((d.bookSeriesItem ? d.bookSeriesItem.Name : it.Name) || '', eligibleOriginalTitle(d.bookSeriesItem || it), s.detailOriginalTitleMode),
         logoSubtitle: detailOriginalTitleSubtitle((d.bookSeriesItem ? d.bookSeriesItem.Name : it.Name) || '', eligibleOriginalTitle(d.bookSeriesItem || it), s.detailOriginalTitleMode, true),
         fallbackSubtitle: detailOriginalTitleSubtitle((d.bookSeriesItem ? d.bookSeriesItem.Name : it.Name) || '', eligibleOriginalTitle(d.bookSeriesItem || it), s.detailOriginalTitleMode, false),

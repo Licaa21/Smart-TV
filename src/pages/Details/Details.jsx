@@ -68,6 +68,7 @@ import {
   readCollectionTitles,
 } from './load.js'
 import { idleSeerr, loadSeerrOverlay } from './seerr.js'
+import { seerrPersonCards } from './seerrPersonCredits.js'
 import { isSeerrOnlyItem } from '../../utils/seerrTarget.js'
 import { seerrOnlySeasons } from '../../utils/seerrSeasons.js'
 import { bookSeriesFor, openBookSeries } from './bookSeries.js'
@@ -524,6 +525,9 @@ export default function Details(props) {
     const crew = showsSection('crew') ? split.crew : []
     const similar = isPerson || showsSection('moreLikeThis') ? L.similar : []
     const filmography = isPerson ? splitFilmography(L.similar, showsSection, s.personPageSortOption, L.personRanking) : null
+    // What Seerr credits the person with, for Modern's two Seerr tabs.
+    const credits = isPerson ? L.personCredits : null
+    const seerrCredits = (section, list, isCrew) => (credits && showsSection(section) ? seerrPersonCards(list, isCrew, s, credits.pinKey) : [])
     const parentCollections = showsSection('collections') ? L.parentCollections : []
     const showsMissing = s.seerrShowMissingCollectionItems !== false
     const collectionSections = parentCollections.map((c) => ({
@@ -725,6 +729,8 @@ export default function Details(props) {
       item: it, settings: s, showsSection, extras, supportsMediaSourceSelection: supportsSelection, mediaSource: ms,
       collectionSections, seasons: L.seasons.length ? L.seasons : seerrOnlySeasons(it, m.seerr.details), episodes: L.episodes, personMovies: filmography ? filmography.movies : [],
       personSeries: filmography ? filmography.series : [], albumTracks: L.albumTracks, artistAlbums: L.artistAlbums,
+      personGuest: filmography ? filmography.guestAppearances : [], personMusic: filmography ? filmography.musicVideos : [],
+      personCrew: seerrCredits('seerrPersonCrew', credits && credits.crew, true), personAppearances: seerrCredits('seerrPersonAppearances', credits && credits.cast, false),
       collectionItems, cast, crew, studios, studioCards, chapters: showsSection('chapters') ? it.Chapters : undefined,
       similar, reviews: L.reviews, seerr: m.seerr, tracks: t === 'Playlist' ? playlistTracks : L.albumTracks,
       playlistItems: t === 'BoxSet' && !showsSection('playlistOrder') ? [] : L.playlistItems,

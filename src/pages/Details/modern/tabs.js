@@ -41,6 +41,10 @@ export const tabsFor = (d) => {
   if (t === 'Person') {
     if (d.personMovies.length) list.push({ id: 'movies', label: $L('Movies') })
     if (d.personSeries.length) list.push({ id: 'series', label: $L('TV Shows') })
+    if (d.personGuest.length) list.push({ id: 'personGuest', label: $L('Guest Appearances') })
+    if (d.personMusic.length) list.push({ id: 'personMusic', label: $L('Music Videos') })
+    if (d.personCrew.length) list.push({ id: 'personCrew', label: $L('Crew Contributions (Seerr)') })
+    if (d.personAppearances.length) list.push({ id: 'personAppearances', label: $L('Appearances (Seerr)') })
   }
   if ((t === 'MusicAlbum' && d.albumTracks.length) || t === 'Playlist') list.push({ id: 'tracks', label: $L('Tracks') })
   if (t === 'MusicArtist' && d.artistAlbums.length) list.push({ id: 'albums', label: $L('Albums') })
@@ -55,7 +59,8 @@ export const tabsFor = (d) => {
   if (others.length) list.push({ id: 'extras', label: $L('Extras') })
   if (showsDetails && !d.bookSeriesItem) list.push({ id: 'details', label: $L('Details') })
   if (d.collectionSections.length) list.push({ id: 'collection', label: collectionLabel })
-  if (d.similar.length) list.push({ id: 'similar', label: $L('More Like This') })
+  // A person's similar list is all their titles, which the tabs above already show by kind.
+  if (t !== 'Person' && d.similar.length) list.push({ id: 'similar', label: $L('More Like This') })
   if (d.reviews.length) list.push({ id: 'reviews', label: $L('Reviews') })
   if (d.seerr.hasTabContent) list.push({ id: 'seerr', label: d.seerr.displayName })
   return list
@@ -231,6 +236,10 @@ export const layoutTab = (id, d) => {
     }
     case 'movies': return (put(...Object.values(grid(d.personMovies, 'portrait'))), out)
     case 'series': return (put(...Object.values(grid(d.personSeries, 'portrait'))), out)
+    case 'personGuest': return (put(...Object.values(grid(d.personGuest, 'landscape'))), out)
+    case 'personMusic': return (put(...Object.values(grid(d.personMusic, 'portrait'))), out)
+    case 'personCrew': return (put(...Object.values(grid(d.personCrew, 'portrait'))), out)
+    case 'personAppearances': return (put(...Object.values(grid(d.personAppearances, 'portrait'))), out)
     case 'albums': return (put(...Object.values(grid(d.artistAlbums, 'square'))), out)
     case 'items': return (put(...Object.values(grid(d.collectionItems, 'portrait'))), out)
     case 'similar': return (put(...Object.values(grid(d.similar, 'portrait'))), out)

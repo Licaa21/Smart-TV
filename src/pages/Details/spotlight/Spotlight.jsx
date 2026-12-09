@@ -217,12 +217,13 @@ export default function Spotlight(props) {
     setAct({ buttons: row.buttons, x: x0, y: laid.actionsY, w: HERO_W, held: !bag.settled, glass: glassFor(it, server, back, shadeColor, scrimUrl) })
     setDl({ x: x0, y: laid.downloadsY, bars })
 
-    // The band of summary cards, pinned to the bottom unless the hero pushes it further down.
+    // The band of summary cards, pinned to the bottom unless the hero pushes it further down. A person
+    // with no biography has it right under the buttons, where the bottom would leave a wide gap.
     const state = cardState(bag, backdropUrl)
     m.cardState = state
     const built = spotlightCardsFor(state)
     m.cards = built
-    const bandY = Math.max(1080 - PAD - (CARD_H + 2), laid.bottom)
+    const bandY = isPerson && !laid.overview ? laid.bottom + 32 : Math.max(1080 - PAD - (CARD_H + 2), laid.bottom)
     setContentH(Math.max(1080, bandY + CARD_H + 2 + PAD))
     setBand({ x: x0, y: bandY, viewW: 1920 - (x0 - PAD) })
     setCardList(

@@ -6,6 +6,7 @@ import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
 import { formatDuration, getImageUrl } from '../../../utils/helpers.js'
 import { personDateLines } from '../../../utils/personCredits.js'
+import { arrange, DETAIL_HIDDEN_KEY } from '../../../utils/buttonLayout.js'
 import { offersFavorite } from '../personFavorite.js'
 import { contrastRatio } from '../../../theme/themeSpec.js'
 import { hidesMediaDescription } from '../detailsMedia.js'
@@ -221,7 +222,9 @@ const personHead = (comp, d) => {
     px += pw + 16
   }
   const fav = Boolean(it.UserData && it.UserData.IsFavorite)
-  if (offersFavorite(true, d.server)) actionPill('favorite', 'icons/d/favorite.webp', fav ? $L('Favorited') : $L('Favorite'))
+  // Hidden in Detail Buttons means hidden here too.
+  const shows = arrange([{ id: 'favorite' }], { hidden: d.settings[DETAIL_HIDDEN_KEY] }).length > 0
+  if (shows && offersFavorite(true, d.server)) actionPill('favorite', 'icons/d/favorite.webp', fav ? $L('Favorited') : $L('Favorite'))
   actionPill('personDisplay', 'icons/d/tune.webp', $L('Display'))
   y += 55
   const headerBottom = Math.max(PAD_TOP + 232, y)
@@ -246,15 +249,15 @@ export const personTabs = (comp, head) => {
   if (d.showsSection('seerrPersonCrew') && credits.crew.length) tabs.push({ key: 'crew', label: $L('Crew Contributions (Seerr)'), items: credits.crew, type: 'portrait' })
   if (d.showsSection('seerrPersonAppearances') && credits.appearances.length) tabs.push({ key: 'seerr', label: $L('Appearances (Seerr)'), items: credits.appearances, type: 'portrait' })
   if (st.tab >= tabs.length) st.tab = 0
-  const y = headerBottom + 48
+  const y = headerBottom + 32
   const tabPills = []
   let tx = left
   const tabFont = uiFont('regular')
   tabs.forEach((tab, i) => {
-    const tw = 40 + textWidth(tab.label, 33)
+    const tw = 36 + textWidth(tab.label, 22)
     const active = i === st.tab
     tabPills.push({
-      id: tab.key, idx: i, x: tx, y, w: tw, h: 49, r: 8, label: tab.label, font: tabFont, size: 33, tx: 20, ty: 11,
+      id: tab.key, idx: i, x: tx, y, w: tw, h: 44, r: 8, label: tab.label, font: tabFont, size: 22, tx: 18, ty: 10,
       bg: active ? t.focus : t.os(0.06), bgOn: t.os(0.12), bd: '#00000000', bdOn: '#00000000',
       ink: active ? labelOn(t.focus) : t.os(0.7), inkOn: t.onSurface,
     })
@@ -264,9 +267,10 @@ export const personTabs = (comp, head) => {
   let contentBottom = headerBottom
   if (tabs.length) {
     const tab = tabs[st.tab]
-    const r = mediaRowFor(`person-${tab.key}`, `${tab.label} (${tab.items.length})`, tab.items, s, d.contentW, tab.type)
+    // From the photo's left edge, with smaller posters, so the row ends well above the bottom of the screen.
+    const r = mediaRowFor(`person-${tab.key}`, `${tab.label} (${tab.items.length})`, tab.items, s, d.contentW, tab.type, { inset: 0, scale: 0.8 })
     r.x = left
-    r.y = y + 49 + 24 + 8 + 40
+    r.y = y + 44 + 40
     rows.push(r)
     contentBottom = r.y + r.h
   }
