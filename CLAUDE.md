@@ -316,7 +316,11 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
 - **Frame timing and Boot timing** report lines (`utils/frameWatch.js`, check; `index.jsx`): one line per 15 s of use that had a frame over 100 ms or a
   long task, and one line at launch. They are for finding where the lag is: ask for the report from a laggy session.
 - **The user's video of Home (a phone filming the TV, Performance Mode):** posters and genre tiles fill in one by one, text and frames first. The server is not the
-  cause (20 posters at 29 KB in 0.35 s from the PC, 81 ms median cold, 1 ms cached). Experiment in 2.2.1: `textureProcessingTimeLimit` 20 ms instead of
-  the renderer's 10 (`index.jsx`, newer engines only). Keep it only if the Frame timing report shows scrolling no worse; else put 10 back.
+  cause (20 posters at 29 KB in 0.35 s from the PC, 81 ms median cold, 1 ms cached). 2.2.1 raised `textureProcessingTimeLimit` to 20 ms; its report
+  (`local/tv-report-2.2.1.log`) showed no gain, so it is back to the renderer's 10.
+- **The 2.2.1 report from the TV:** Frame timing windows of 15 s had 8.6, 7.0, 3.9 and 2.7 s in long tasks (worst frame 1.3 to 1.65 s) while Home loaded, key presses
+  took 150 to 430 ms to first move (16 ms once loading had settled), the server answered in 100 to 250 ms, no warnings. A desktop profile showed little script work
+  (0.5 s in 14 s at 4x slower), so the cost is probably graphics. **Render Quality** (`renderQuality` setting, `utils/renderQuality.js`, row under Performance; default
+  `720`, read once at launch, the canvas draws at that height and the TV scales it) is the next try; keep the default only if Frame timing and the feel improve.
 - **Not done, on purpose:** picture look-ahead and image workers (`boundsMargin`, `numImageWorkers` in `index.jsx`). Menus without pictures lag
   too, so it would be a guess; do it only if the timing lines point at pictures. Upstream's Samsung Auto tier is "low", the fork's is "mid" (Performance Mode did not help).

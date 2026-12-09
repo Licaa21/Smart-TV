@@ -7,7 +7,8 @@ import { FONTS, fontOnDemand, rendererFonts, themeFonts } from './ui/fonts.js'
 import { installColorProps } from './ui/color.js'
 import { loadStrings } from './services/i18n.js'
 import { initStorage, getFromStorage } from './services/storage.js'
-import { loadSettings } from './state/settings.js'
+import { get as getSetting, loadSettings } from './state/settings.js'
+import { renderScaleFor } from './utils/renderQuality.js'
 import { paceArrowKeys, registerKeys } from './utils/keys.js'
 import { watchArrowHolds, watchArrowResponse } from './utils/arrowWatch.js'
 import { watchFrames } from './utils/frameWatch.js'
@@ -26,7 +27,7 @@ import App from './App.jsx'
 // screen at that size, but the GPU can draw it at fewer pixels and let the browser stretch it. On a
 // panel with fewer pixels than 1080p, like a 1366x768 set, that looks the same and cuts the GPU's
 // fill by the ratio of the pixel counts, about 2.2x there.
-//   null      draw at 1920x1080
+//   null      draw at the Render Quality setting's height (1080, 900 or 720; utils/renderQuality.js)
 //   'panel'   draw at the panel's own height when it's under 1080, as the TV reports it: webOS
 //             PalmSystem.deviceInfo (the video plane, which runs at the panel's size), Tizen
 //             systeminfo DISPLAY. A set that reports 1080 or more, or nothing, draws at 1080.
@@ -59,7 +60,7 @@ const panelHeight = () =>
 // The canvas's pixels over the layout's.
 const renderScale = async () => {
   if (typeof RENDER_SCALE === 'number') return RENDER_SCALE
-  if (RENDER_SCALE !== 'panel') return 1
+  if (RENDER_SCALE !== 'panel') return renderScaleFor(getSetting('renderQuality'))
   const h = await panelHeight()
   return h > 0 && h < 1080 ? h / 1080 : 1
 }
@@ -131,10 +132,6 @@ const boot = async () => {
     // ui/text.js (cssShift, normalShift) assumes. The renderer's default centers the glyphs instead.
     textBaselineMode: 'linebox',
     boundsMargin: 300,
-    // How long a frame may spend putting new pictures on the GPU (10 ms by default). A TV that shows a row's posters one by
-    // one while its server has answered long ago is held up by this, so newer engines get 20 ms; the fork's experiment from
-    // the first TV test of 2.2.0, to be kept only if the Frame timing report shows no worse scrolling.
-    textureProcessingTimeLimit: legacy ? 10 : 20,
     // Chrome 38 has no createImageBitmap, so images decode on the main thread there.
     numImageWorkers: legacy ? 0 : 1,
     // On webOS 3, textures piling up to 120 MB had webOS reload the app. Past 59 MiB the textures no

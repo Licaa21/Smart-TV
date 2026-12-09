@@ -137,6 +137,12 @@ export const getDetailButtonsMaxVisibleOptions = () => [
 	{value: -1, label: $L('All (Horizontal Scroll)')}
 ];
 
+export const getRenderQualityOptions = () => [
+	{ value: '1080', label: $L('1080p (Sharpest)') },
+	{ value: '900', label: '900p' },
+	{ value: '720', label: $L('720p (Smoothest)') }
+];
+
 export const getPerformanceModeOptions = () => [
 	{ value: 'auto', label: $L('Auto') },
 	{ value: 'high', label: $L('High Quality') },
