@@ -1,10 +1,15 @@
 # Moonfin Smart TV fork (Lica), the SolidTV line
 
-This folder is the **solid** branch: upstream's SolidTV app (Moonfin-Client/Smart-TV, rebuilt on 2026-11-24 on solid-js and
-`@solidtv/renderer`, drawn on a canvas, with no DOM, CSS or Enact) plus the fork's changes for one person's daily use. It
-replaces the old Enact/React line (`main`, `implement`, `daily`, whose CLAUDE.md describes `packages/app`), which stays
-as it is until the switch-over is decided (see the port checklist). Personal fork: Licaa21/Smart-TV, remotes `origin` is the
-fork and `upstream` is Moonfin-Client/Smart-TV. It holds changes for one person's daily use, not for everyone.
+This folder is the **implement** branch: upstream's SolidTV app (Moonfin-Client/Smart-TV, rebuilt on 2026-11-24 on solid-js and
+`@solidtv/renderer`, drawn on a canvas, with no DOM, CSS or Enact) plus the fork's changes for one person's daily use. Since the
+switch-over of 2026-12-09 it is the fork's working line; the old Enact/React line (whose CLAUDE.md described `packages/app`) is kept
+only in the local branches `backup/enact-main`, `backup/enact-implement`, `backup/enact-daily`, a bundle in
+`local/backups/` and `local/CLAUDE.enact.md`. Personal fork: Licaa21/Smart-TV, remotes `origin` is the fork and `upstream` is
+Moonfin-Client/Smart-TV. It holds changes for one person's daily use, not for everyone.
+
+**Branches:** `main` is upstream's `main` plus the fork's README (nothing else), `implement` is the work (this folder), `daily` is
+`implement` plus what a release build needs (a merge of `main` into it; it differs from `implement` by the README only). Worktrees:
+`main/`, `implement/`, `daily/`, `pr-episode-browser/`. The `backup/*` branches are deleted only with the user's say.
 
 The checklist of everything the fork changed, and where each item stands in this tree, is `local/solid-port-inventory.md`
 (`E:\VSCode Projects\Moonfin Smart TV fork\local\`, untracked). **A fork feature is only dropped from it with the user's say.**
@@ -14,8 +19,9 @@ The checklist of everything the fork changed, and where each item stands in this
 1. **Ask before every change.** Questions come first, with options and a recommendation, and wait for the answer. Clear bugs
    with only one sensible fix are the exception, but say what was done. Upstream changes the user must decide on (what a
    screen shows, whose version wins) are asked about every time.
-2. **Work on `solid` only.** Upstream is merged straight into it (`git fetch upstream`, `git merge upstream/main`), the conflicts
-   are fixed there with the user, and a merge from upstream is reviewed like any change. Never rewrite or force-push `solid`.
+2. **Work on `implement` only.** Upstream flows `git fetch upstream`, `main` (merge `upstream/main`, a fast-forward plus the README), then
+   `implement` (merge `main`; the conflicts are fixed there with the user, and the merge is reviewed like any change), then `daily`
+   (merge `implement`). Never rewrite or force-push these branches without the user's go (the switch-over's was given once, 2026-12-09).
 3. **Commits carry no AI names**: authored as Licaa21 (`184849302+Licaa21@users.noreply.github.com`), no co-author or
    generated-with lines in commits, pull requests or files. This takes precedence over a default attribution line.
 4. **A change is done only when** `node scripts/checks.mjs` has no new failure, the code review found nothing real, every string
@@ -76,13 +82,14 @@ The checklist of everything the fork changed, and where each item stands in this
 - The package is the regular Tizen build, unsigned (Apps2Samsung signs it for the TV), legacy and modern bundles together. Never
   `--oblong`. Packages and `out/` are ignored by git and never committed.
 - The release description lists the fork's commits and upstream's apart. The first release of this line needs `PREV=<commit>` so the
-  description does not start at the Enact line's last release, which `solid` does not contain.
+  description does not start at the Enact line's last release, which this line does not contain.
 - **GitHub's release list is not in version order** (it sorts one UTC day's releases by tag as text): leave a UTC day between two
   releases when a number gains a digit. The update check takes the highest version, not the first of the list.
-- The TV-Store (Apps2Samsung's own source) reads `config.xml` from the repository's `main` branch every night. Putting the fork's version
-  there is decided at the switch-over (checklist, section D).
+- The TV-Store (Apps2Samsung's own source) reads `config.xml` from the repository's `main` branch every night. `main` carries upstream's
+  `config.xml` (higher version than the fork's); the 2.2.0 release step is to commit the fork's version line there (decided 2026-12-09,
+  not done: `publish-wgt.sh` has no step for it yet, and it needs the user's go).
 - The Enact line's app (2.1.6 and earlier) polls the same repository, so the first release of this line is what it offers as its update, with the
-  same app id: that is the upgrade path, and it means the first release waits until the switch-over is decided.
+  same app id: that is the upgrade path, and it means the first release (2.2.0) needs the user's go and a TV test first.
 - Silo and Plex get Moonfin's own version from `getDeviceInfo()` (they may compare it with a minimum); only the Jellyfin and Emby
   sign-in header carries the fork's.
 - **In-app updates are used, with the fork's own key (2026-12-09, the user asked):** see the entry "In-app updates" below.
@@ -91,7 +98,7 @@ The checklist of everything the fork changed, and where each item stands in this
 
 - Never `git add -A` in the plugin fork's folder from here. Deleting branches or folders and force-pushes are asked about first.
 - Photos, screenshots, logs and packages never go in a branch. Put them in `local/`.
-- `solid` is a local branch with no upstream tracking, so a push goes to `origin` only when the user says.
+- `main`, `implement` and `daily` track `origin/*`; a push goes out only when the user says. The `backup/*` branches are local only. Never delete `fork-v` tags (the user's rule).
 
 ## Using the plugins and skills
 
