@@ -109,8 +109,7 @@ export const BAR = {
   h: dp(56),
   titleSize: dp(22),
   titleLH: dp(28),
-  titleX: dp(72),
-  titleRootX: dp(16),
+  titleX: dp(16),
   action: dp(48),
   actionGlyph: dp(24),
 }

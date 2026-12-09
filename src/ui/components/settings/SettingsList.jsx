@@ -47,7 +47,6 @@ export default function SettingsList(props) {
   const texts = keyed(() => shown().filter((r) => r.type === 'text'), (r) => r.k)
   const lit = () => (active() ? sid() : '')
   const faces = createMemo(() => settingsFaces(props.clean))
-  const titleX = () => (props.root ? BAR.titleRootX : BAR.titleX)
 
   const stopBySid = (s) => stops().find((x) => x.sid === s) || null
   const follow = () => {
@@ -252,9 +251,9 @@ export default function SettingsList(props) {
         fontFamily={faces().title(props.title || '')}
         fontSize={faces().titleSize}
         lineHeight={46.75}
-        x={titleX()}
+        x={BAR.titleX}
         y={24.5 + faces().titleDy}
-        maxWidth={COLUMN_W - titleX() - 26.71}
+        maxWidth={COLUMN_W - BAR.titleX - 26.71}
         maxLines={1}
         letterSpacing={faces().titleSpacing}
         textShadow={faces().titleShadow}

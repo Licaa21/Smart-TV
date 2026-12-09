@@ -241,7 +241,7 @@ export default function Settings(props) {
         }))
       : [{ type: 'text', k: 'none', text: $L('No settings found') }]
     // The results take the place of the categories, under their root title.
-    return { title: $L('Settings'), root: true, entries }
+    return { title: $L('Settings'), entries }
   }
   // The drawer's root: the search field over the categories, or over what a query finds.
   // shortcut: the field scrolls with the list instead of staying under the title. Only a long
@@ -257,7 +257,7 @@ export default function Settings(props) {
       const schema = SETTINGS_SCHEMA.find((c) => c.id === cat.id) || {}
       return navEntry('cat-' + cat.id, cat.label, resolve(schema.description, ctx()), schema.icon, { cat })
     })
-    return { title: $L('Settings'), root: true, entries: head.concat(entries) }
+    return { title: $L('Settings'), entries: head.concat(entries) }
   }
   // What a view draws: its title, the title's action and its entries.
   const screenFor = (view) => {
@@ -927,7 +927,6 @@ export default function Settings(props) {
         x={enterX()}
         xMs={enterMs()}
         title={screen().title}
-        root={screen().root}
         action={screen().action}
         clean={screen().clean}
         rows={layout().rows}
