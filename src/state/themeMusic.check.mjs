@@ -1,6 +1,7 @@
 // Self-check for themeMusic.js's fade: the song's output goes through a Web Audio gain node (a TV's media element
-// can ignore its own volume), the element keeps its own volume when the audio context won't run, and a server that
-// refuses the cross-origin request gets a plain element:
+// can ignore its own volume), the element keeps its own volume when the audio context won't run, a server that
+// refuses the cross-origin request gets a plain element, the fade in waits until the song is heard, and a song fades
+// out before the next one takes its place:
 //   node --conditions=browser src/state/themeMusic.check.mjs
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
@@ -9,7 +10,7 @@ import { dirname, join } from 'node:path'
 
 const src = join(dirname(fileURLToPath(import.meta.url)), '..')
 const STUBS = {
-  'services/jellyfinApi.js': `export const api = { getThemeSongs: async (id) => { globalThis.__asked.push(id); return id === 'none' ? { Items: [] } : { OwnerId: 'a', Items: [{ Id: 's1' }] } } }
+  'services/jellyfinApi.js': `export const api = { getThemeSongs: async (id) => { globalThis.__asked.push(id); if (id === 'broken') throw new Error('down'); return id === 'none' ? { Items: [] } : { OwnerId: 'a', Items: [{ Id: 's1' }] } } }
     export const getApiKey = () => 'k'
     export const getServerType = () => 'jellyfin'
     export const getServerUrl = () => 'http://jf.test'
@@ -22,6 +23,7 @@ const STUBS = {
   'state/settings.js': `const v = { themeMusicEnabled: true, themeMusicVolume: 50, themeMusicLoop: true }
     export const get = (k) => v[k]`,
   'state/shell/shellState.js': `export const shell = { timesUp: false }`,
+  'services/serverLogger.js': `export const serverLogger = { info: (c, m, x) => globalThis.__logged.push([m, x]) }`,
 }
 registerHooks({
   resolve(spec, ctx, next) {
@@ -36,6 +38,9 @@ registerHooks({
 })
 
 globalThis.__asked = []
+globalThis.__logged = []
+// How long a song takes to be heard after play(); null leaves it loading until the test says it plays.
+let startMs = 10
 const made = []
 globalThis.document = {
   body: { appendChild() {} },
@@ -48,11 +53,14 @@ globalThis.document = {
       removed: false,
       addEventListener: (n, f) => (listeners[n] = f),
       fire: (n) => listeners[n] && listeners[n](),
-      play: () => Promise.resolve(),
+      play() {
+        if (startMs !== null) setTimeout(() => this.attrs.src && this.onplaying && this.onplaying(), startMs)
+        return Promise.resolve()
+      },
       pause() {},
       load() {},
       remove() { this.removed = true },
-      removeAttribute(n) { delete this.attrs[n] },
+      removeAttribute(n) { delete this.attrs[n]; if (n === 'crossorigin') delete this.crossOrigin },
       getAttribute(n) { return this.attrs[n] ?? null },
       set src(v) { this.attrs.src = v },
       get src() { return this.attrs.src },
@@ -66,9 +74,17 @@ const gains = []
 globalThis.window = {
   AudioContext: class {
     get state() { return ctxState }
-    resume() { return ctxState === 'running' ? Promise.resolve() : new Promise(() => {}) }
+    resume() {
+      if (ctxState === 'running') return Promise.resolve()
+      if (ctxState !== 'waking') return new Promise(() => {})
+      return new Promise((r) => setTimeout(() => r((ctxState = 'running')), 200))
+    }
     createGain() { const g = { gain: { value: 1 }, connect() {} }; gains.push(g); return g }
-    createMediaElementSource() { return { connect() {} } }
+    createMediaElementSource(a) {
+      if (a.sourced) throw new Error('InvalidStateError')
+      a.sourced = true
+      return { connect() {} }
+    }
     get destination() { return {} }
   },
 }
@@ -156,6 +172,88 @@ const fresh = async () => {
   await m.playThemeMusic('page', { Id: 'none', Type: 'Series' })
   await m.playThemeMusic('page', { Id: 'none', Type: 'Series' })
   assert.deepEqual(globalThis.__asked, ['none'])
+  m.releaseThemeMusic('page')
+}
+
+// 6. The fade starts when the song is heard, not when it is asked for: a TV takes a moment to start a stream.
+{
+  const m = await fresh()
+  startMs = null
+  globalThis.__logged.length = 0
+  await m.playThemeMusic('page', item)
+  await wait(500)
+  assert.equal(gains[0].gain.value, 0, 'nothing fades while the song is still loading')
+  await m.playThemeMusic('page', item)
+  await wait(200)
+  assert.equal(gains[0].gain.value, 0, 'asking again does not start the fade early')
+  made[0].onplaying()
+  await wait(100)
+  assert.ok(gains[0].gain.value > 0 && gains[0].gain.value < 0.25, 'it starts quiet once heard')
+  assert.equal(globalThis.__logged[0][0], 'Theme song')
+  assert.equal(globalThis.__logged[0][1].output, 'gain')
+  await until(() => gains[0].gain.value === 0.5)
+  startMs = 10
+  m.releaseThemeMusic('page')
+}
+
+// 7. Moving to another title fades the song out before the next one takes its place, and back again turns it around.
+{
+  const m = await fresh()
+  await m.playThemeMusic('page', item)
+  await until(() => gains[0].gain.value === 0.5)
+  const first = made[0].attrs.src
+  let swaps = 0
+  Object.defineProperty(made[0], 'src', { set(v) { swaps++; this.attrs.src = v }, get() { return this.attrs.src } })
+  const going = m.playThemeMusic('page', { Id: 'y', Type: 'Series' })
+  await wait(500)
+  assert.ok(gains[0].gain.value > 0 && gains[0].gain.value < 0.5, 'the first song is on its way down, not cut')
+  assert.equal(made[0].attrs.src, first)
+  assert.equal(swaps, 0)
+  await going
+  assert.equal(swaps, 1, 'then the next one loads')
+  await until(() => gains[0].gain.value === 0.5)
+  assert.equal(gains[0].gain.value, 0.5)
+  // Away and straight back: the same song carries on.
+  m.playThemeMusic('page', { Id: 'z', Type: 'Series' })
+  await wait(300)
+  await m.playThemeMusic('page', { Id: 'y', Type: 'Series' })
+  await until(() => gains[0].gain.value === 0.5)
+  assert.equal(gains[0].gain.value, 0.5)
+  await wait(2500)
+  assert.equal(swaps, 1, 'the swap that was called off never happens')
+  // A title with no theme song: the one playing fades away.
+  await m.playThemeMusic('page', { Id: 'none', Type: 'Series' })
+  assert.equal(gains[0].gain.value, 0)
+  assert.equal(made[0].attrs.src, undefined)
+  m.releaseThemeMusic('page')
+}
+
+// 8. A lookup that fails: the song playing fades away rather than looping unheard, and the title is asked again.
+{
+  const m = await fresh()
+  await m.playThemeMusic('page', item)
+  await until(() => gains[0].gain.value === 0.5)
+  globalThis.__asked.length = 0
+  await m.playThemeMusic('page', { Id: 'broken', Type: 'Series' })
+  await until(() => made[0].attrs.src === undefined)
+  assert.equal(made[0].attrs.src, undefined)
+  await m.playThemeMusic('page', { Id: 'broken', Type: 'Series' })
+  assert.deepEqual(globalThis.__asked, ['broken', 'broken'])
+  m.releaseThemeMusic('page')
+}
+
+// 9. Two titles asked for while the context is still waking: the element is routed once and keeps its cross-origin
+// request, or the second song would be silent.
+{
+  ctxState = 'waking'
+  const m = await fresh()
+  const one = m.playThemeMusic('page', item)
+  await wait(50)
+  await Promise.all([one, m.playThemeMusic('page', { Id: 'y', Type: 'Series' })])
+  assert.equal(made[0].crossOrigin, 'anonymous')
+  assert.equal(gains.length, 1)
+  await until(() => gains[0].gain.value === 0.5)
+  assert.equal(gains[0].gain.value, 0.5)
   m.releaseThemeMusic('page')
 }
 
