@@ -27,6 +27,9 @@ const LOG_CATEGORIES = {
 import packageJson from '../../package.json';
 const APP_VERSION = packageJson.version;
 
+// Taken before the report's timers wrap it (utils/timeParts.js), so the logger's own saving isn't counted as the app's.
+const {stringify} = JSON;
+
 // Tracing every request fills this fast, but these sets have little memory to spare.
 const MAX_LOG_BUFFER = 500;
 const isRequestLine = (entry) => entry.category === LOG_CATEGORIES.NETWORK && entry.level === LOG_LEVELS.DEBUG;
@@ -49,7 +52,7 @@ const persistNow = () => {
 		persistTimer = null;
 	}
 	try {
-		localStorage.setItem(PERSIST_KEY, JSON.stringify(persistableLines(logBuffer, PERSIST_MAX, isRequestLine)));
+		localStorage.setItem(PERSIST_KEY, stringify(persistableLines(logBuffer, PERSIST_MAX, isRequestLine)));
 	} catch { /* storage that is full or missing only costs the report its history */ }
 };
 const schedulePersist = () => {

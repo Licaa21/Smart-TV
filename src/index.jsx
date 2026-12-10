@@ -12,6 +12,7 @@ import { renderScaleFor } from './utils/renderQuality.js'
 import { paceArrowKeys, registerKeys } from './utils/keys.js'
 import { watchArrowHolds, watchArrowResponse } from './utils/arrowWatch.js'
 import { watchFrames } from './utils/frameWatch.js'
+import { timePageParts } from './utils/timeParts.js'
 import serverLogger from './services/serverLogger.js'
 import { isTizen, isWebOS, isXbox } from './platform.js'
 import { installGamepadKeys } from './platform/xbox/keys.js'
@@ -84,7 +85,8 @@ const boot = async () => {
   watchArrowHolds(window, (hold) => serverLogger.info('Navigation', 'Arrow held', hold))
   watchArrowResponse(window, (summary) => serverLogger.info('Navigation', 'Move timing', summary), 10)
   // How smooth the page was, for the same report: slow frames and long tasks, one line per 15 s that had any.
-  watchFrames((summary) => serverLogger.info('Navigation', 'Frame timing', summary))
+  let parts = null
+  watchFrames((summary) => serverLogger.info('Navigation', 'Frame timing', summary), { extra: () => parts && parts.take() })
   // Roboto's advances are measured before the first text lays out (ui/text.js), loading meanwhile.
   const measured = measureFonts(FONTS)
   try {
@@ -95,6 +97,14 @@ const boot = async () => {
     await Promise.all([loadSettings(), loadStrings(stored.uiLanguage || navigator.language || 'en-US')])
   } catch (e) {
     console.warn('[boot] strings', e)
+  }
+  // Recording starts here rather than with the settings sync, so the launch itself is in the report: its requests, the
+  // "Boot timing" line and where each window's time went.
+  if (getSetting('diagnosticLoggingEnabled') === true) {
+    serverLogger.setRecording(true)
+    parts = timePageParts(window)
+    parts.wrap(SdfTextRenderer, 'renderText', 'layout')
+    parts.wrap(CanvasTextRenderer, 'renderText', 'canvasText')
   }
   registerKeys()
   // The Xbox controller reaches the page as gamepad key codes, made into arrows, Enter and Escape
@@ -150,6 +160,7 @@ const boot = async () => {
       : { criticalThreshold: 150e6, targetThresholdLevel: 0.667, cleanupInterval: 5000, baselineMemoryAllocation: 25e6 },
   }
   const { renderer, render } = createRenderer(undefined, 'app')
+  if (parts) parts.wrap(renderer.stage, 'drawFrame', 'frame')
   registerDefaultShaders(renderer.stage.shManager)
   renderer.stage.renderer.textDefer = TEXT_DEFER
   loadFonts(rendererFonts(isWebOS()))

@@ -1,7 +1,8 @@
 // Says how smooth the page was, for the diagnostic report: after every `windowMs` of use, one summary when some frame took
-// over `slowMs` (how many, the worst, the average frame) or the engine reported long tasks. Frames over five seconds are the
-// app having been in the background and are left out.
-export const watchFrames = (report, { windowMs = 15000, slowMs = 100, raf = globalThis.requestAnimationFrame, observe } = {}) => {
+// over `slowMs` (how many, the worst, the average frame) or the engine reported long tasks. The time the page was
+// hidden is left out: what was counted before leaving is told, and the window starts again on coming back. `extra` is
+// asked at the end of every window, told or not, for more to put on its line (utils/timeParts.js).
+export const watchFrames = (report, { windowMs = 15000, slowMs = 100, raf = globalThis.requestAnimationFrame, observe, extra, doc = globalThis.document } = {}) => {
 	if (typeof raf !== 'function') return () => {};
 	let last = 0;
 	let start = 0;
@@ -12,6 +13,11 @@ export const watchFrames = (report, { windowMs = 15000, slowMs = 100, raf = glob
 	let taskMs = 0;
 	let stopped = false;
 	let observer = null;
+	let away = false;
+	const onVisibility = () => {
+		if (doc.hidden) away = true;
+	};
+	if (doc && doc.addEventListener) doc.addEventListener('visibilitychange', onVisibility);
 	try {
 		const make = observe || (globalThis.PerformanceObserver ? (fn) => {
 			const o = new globalThis.PerformanceObserver((list) => fn(list.getEntries()));
@@ -29,36 +35,42 @@ export const watchFrames = (report, { windowMs = 15000, slowMs = 100, raf = glob
 	} catch (e) {
 		observer = null;
 	}
+	// Tells the window that ran up to `end`, and empties the counts for the next one.
+	const close = (end) => {
+		const more = extra ? extra() : null;
+		if (slow || tasks) {
+			report({
+				...more,
+				seconds: Math.round((end - start) / 1000),
+				frames,
+				slowFrames: slow,
+				worstMs: Math.round(worst),
+				avgMs: frames ? Math.round((end - start) / frames) : 0,
+				longTasks: tasks,
+				longTaskMs: Math.round(taskMs)
+			});
+		}
+		frames = slow = worst = tasks = taskMs = 0;
+	};
 	const tick = (t) => {
 		if (stopped) return;
 		if (!start) start = t;
-		if (last) {
+		if (away) {
+			away = false;
+			close(last);
+			start = t;
+		} else if (last) {
 			const gap = t - last;
-			if (gap < 5000) {
-				frames++;
-				if (gap > slowMs) {
-					slow++;
-					if (gap > worst) worst = gap;
-				}
-			} else {
-				start = t;
+			frames++;
+			if (gap > slowMs) {
+				slow++;
+				if (gap > worst) worst = gap;
 			}
 		}
 		last = t;
 		if (t - start >= windowMs) {
-			if (slow || tasks) {
-				report({
-					seconds: Math.round((t - start) / 1000),
-					frames,
-					slowFrames: slow,
-					worstMs: Math.round(worst),
-					avgMs: frames ? Math.round((t - start) / frames) : 0,
-					longTasks: tasks,
-					longTaskMs: Math.round(taskMs)
-				});
-			}
+			close(t);
 			start = t;
-			frames = slow = worst = tasks = taskMs = 0;
 		}
 		raf(tick);
 	};
@@ -66,5 +78,6 @@ export const watchFrames = (report, { windowMs = 15000, slowMs = 100, raf = glob
 	return () => {
 		stopped = true;
 		if (observer && observer.disconnect) observer.disconnect();
+		if (doc && doc.removeEventListener) doc.removeEventListener('visibilitychange', onVisibility);
 	};
 };
