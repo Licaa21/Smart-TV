@@ -1,11 +1,13 @@
 // Theme songs, played the way Core's ThemeMusicService plays them: a random theme song of the title
-// (the show's for a season or episode), faded in over two seconds to the Theme Music Volume and looped
-// when Loop Theme Music is on. Details plays one while it's the page on top, and Home's rows do with
-// Theme Music on Home Rows. Whoever started it lets go with releaseThemeMusic, which fades it out, so
-// a page opening over another doesn't cut off the song the new page just started. The app going to
-// the background stops it, and the song comes back when the app does.
+// (the show's for a season or episode), faded in over two seconds from when it is first heard to the Theme Music
+// Volume, and looped when Loop Theme Music is on. Moving to another title fades it out before the next one
+// loads. Details plays one while it's the page on top, and Home's rows do with Theme Music on Home Rows.
+// Whoever started it lets go with releaseThemeMusic, which fades it out, so a page opening over another doesn't
+// cut off the song the new page just started. The app going to the background stops it, and the song comes back
+// when the app does.
 import { api as activeApi, getApiKey, getServerType, getServerUrl, getTokenParam } from '../services/jellyfinApi.js'
 import { getApiForItem } from '../services/connectionPool.js'
+import { serverLogger } from '../services/serverLogger.js'
 import { withPlexToken } from '../utils/plexUrls.js'
 import { isSeerrOnlyItem } from '../utils/seerrTarget.js'
 import { audio as music } from './audioPlayer.js'
@@ -28,6 +30,10 @@ let gain = null
 let corsFailed = false
 let gen = 0
 let fadeTimer = null
+// The title whose song is in the element, and whether it has made a sound yet: a TV takes a moment to start a
+// stream, and a fade run before that is over by the time it is heard.
+let loadedId = null
+let heard = false
 // The page that asked, the title the song belongs to and what it was asked with, for coming back
 // from the background.
 let owner = null
@@ -70,6 +76,11 @@ const route = async (a) => {
     if (!Ctx) return a
     if (!ctx) ctx = new Ctx()
     if (!(await awake())) return a
+    // A later song can have routed the element while this one waited, and a second source for it throws.
+    if (a.gainNode) {
+      gain = a.gainNode
+      return a
+    }
     const node = ctx.createGain()
     a.crossOrigin = 'anonymous'
     ctx.createMediaElementSource(a).connect(node)
@@ -123,15 +134,23 @@ const fadeTo = (to, then) => {
   }, STEP_MS)
 }
 
-const silence = () => {
+// Takes the song out of the element.
+const unload = () => {
   clearInterval(fadeTimer)
   fadeTimer = null
-  gen++
-  sourceId = null
+  loadedId = null
+  heard = false
   if (!el) return
+  el.onplaying = null
   el.pause()
   el.removeAttribute('src')
   el.load()
+}
+
+const silence = () => {
+  gen++
+  sourceId = null
+  unload()
 }
 
 // The song's stream: Silo hands out a link per play, Plex plays the theme's own path, and Jellyfin
@@ -155,36 +174,62 @@ export const playThemeMusic = async (who, item, server) => {
   const id = (item.Type === 'Episode' || item.Type === 'Season') && item.SeriesId ? item.SeriesId : item.Id
   // The ids of Seerr's titles and the plugin's own rows (seerr-tv-1, ext-tmdb_...) aren't on the server, which answers 400.
   if (/^(seerr-|ext-)/.test(String(id))) return releaseThemeMusic(who)
-  if (id === sourceId && el && el.getAttribute('src')) {
-    fadeTo(target())
+  if (id === loadedId) {
+    // The title whose song is in the element: a swap to another is called off and a fade out turns around.
+    if (sourceId !== id) {
+      gen++
+      sourceId = id
+    }
+    if (heard) fadeTo(target())
     return
   }
-  silence()
-  const my = gen
+  if (id === sourceId) return // on its way already
+  const my = ++gen
   sourceId = id
-  if (noSongs.has(id)) return
+  // The song before fades out while this one is looked up.
+  const faded = new Promise((done) => (heard && !el.ended ? fadeTo(0, done) : done()))
   try {
+    let url = null
+    let songs = []
     const api = getApiForItem(server || item) || activeApi
-    const res = await api.getThemeSongs(id)
-    const songs = (res && res.Items) || []
-    if (my !== gen) return
-    if (!songs.length) {
-      noSongs.add(id)
-      if (noSongs.size > 300) noSongs.delete(noSongs.values().next().value)
-      return
+    let res = null
+    if (!noSongs.has(id)) {
+      res = await api.getThemeSongs(id)
+      songs = (res && res.Items) || []
+      if (!songs.length) {
+        noSongs.add(id)
+        if (noSongs.size > 300) noSongs.delete(noSongs.values().next().value)
+      }
     }
-    const song = songs[Math.floor(Math.random() * songs.length)]
-    const url = await songUrl(api, server || item, (res && res.OwnerId) || id, song.Id)
-    if (my !== gen || !url) return
+    if (songs.length) {
+      const song = songs[Math.floor(Math.random() * songs.length)]
+      url = await songUrl(api, server || item, (res && res.OwnerId) || id, song.Id)
+    }
+    await faded
+    if (my !== gen) return
+    unload()
+    if (!url) return
     const a = await route(element())
     if (my !== gen) return
     a.loop = settings.get('themeMusicLoop') !== false
     setVol(0)
+    const since = Date.now()
+    a.onplaying = () => {
+      a.onplaying = null
+      if (loadedId !== id) return
+      heard = true
+      // The report's line for a TV: which output the song went to and how long it took to be heard.
+      serverLogger.info('Playback', 'Theme song', { output: gain ? 'gain' : 'plain', context: ctx ? ctx.state : 'none', startedMs: Date.now() - since })
+      // Not when another title has been asked for meanwhile: this one is about to give way.
+      if (owner && sourceId === id) fadeTo(target())
+    }
+    loadedId = id
     a.src = url
     const started = a.play()
     if (started && started.catch) started.catch(() => {})
-    fadeTo(target())
   } catch (e) {
+    // The song before is not left looping unheard, and this title is asked about again next time.
+    faded.then(() => my === gen && silence())
     console.warn('[themeMusic] no theme song for', id, e && e.message)
   }
 }
@@ -194,7 +239,12 @@ export const releaseThemeMusic = (who) => {
   if (owner !== who) return
   owner = null
   asked = null
-  if (!el || !el.getAttribute('src')) return silence()
+  // A song still being looked up is dropped.
+  if (sourceId !== loadedId) {
+    gen++
+    sourceId = loadedId
+  }
+  if (!heard) return silence()
   const my = gen
   fadeTo(0, () => my === gen && silence())
 }

@@ -311,10 +311,22 @@ Each entry says what upstream does, what the fork keeps, and what to do on a mer
   title in text when it has none), for an episode the "S1 E2 · episode name" line, then the description. No "PAUSED" label (the user's choice).
   Upstream draws the label, the series name and the overview. **On a merge:** keep the component and the `<PauseInfo>` line.
 - **Theme music fade** (`state/themeMusic.js`, check `themeMusic.check.mjs`): the song goes through a Web Audio gain node, since the TV's audio
-  element probably ignores its own volume (the fade was in the code and was not heard). A context that will not run, or a server that refuses
-  the cross-origin request (Jellyfin allows it), gives the plain element as before. **On a merge:** keep `route`, `getVol`, `setVol`, `onError`.
+  element may ignore its own volume. A context that will not run, or a server that refuses the cross-origin request (Jellyfin allows it),
+  gives the plain element as before. **The user still heard no fade on 2.2.3 (2026-12-10):** the fade in was started at `play()`, before the
+  song is audible, and a move to another title cut the song off. Now it fades in from the element's `playing` event, and the old song fades
+  out before the next one loads (needs the TV). The report line "Theme song" says which output was used (`gain` or `plain`) and how long the
+  song took to be heard; if songs ever go silent, that line missing means `playing` never fired. Whether the TV honours the gain node or
+  `element.volume` at all is not known: changing Theme Music Volume and hearing the difference answers it.
+  **On a merge:** keep `route`, `getVol`, `setVol`, `onError`, `loadedId`, `heard`, the `onplaying` fade and the `a.gainNode` re-check after `awake()` (two songs asked while the context wakes).
 - **Frame timing and Boot timing** report lines (`utils/frameWatch.js`, check; `index.jsx`): one line per 15 s of use that had a frame over 100 ms or a
   long task, and one line at launch. They are for finding where the lag is: ask for the report from a laggy session.
+  Both need **diagnostic recording on when the app starts** (turn it on, close the app, open it again). Since 2.2.4 recording starts at boot, so
+  "Boot timing" is kept (it was dropped before), and the frame line says where the window's time went (`utils/timeParts.js`, check, installed only
+  then, so recording off costs nothing): `frameMs` the renderer's frames, inside them `pictureMs` (pictures sent to the graphics chip),
+  `layoutMs` (atlas text) and `canvasTextMs`; outside them `jsonMs`, `saveMs` and `keyMs` (the app's work right after a key press). Long
+  tasks minus these is time in other code or in the engine. It wraps the GL upload calls, `JSON`, `Storage.setItem` and replaces
+  `Response.json()` with `text()` plus `JSON.parse`; the logger's own saving is left out. A freeze counts as a slow frame however long it is;
+  only time the page was hidden is left out. **On a merge:** keep the wiring in `index.jsx`, and `stringify` captured in `serverLogger.js`.
 - **The user's video of Home (a phone filming the TV, Performance Mode):** posters and genre tiles fill in one by one, text and frames first. The server is not the
   cause (20 posters at 29 KB in 0.35 s from the PC, 81 ms median cold, 1 ms cached). 2.2.1 raised `textureProcessingTimeLimit` to 20 ms; its report
   (`local/tv-report-2.2.1.log`) showed no gain, so it is back to the renderer's 10.
